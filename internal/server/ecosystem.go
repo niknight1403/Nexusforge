@@ -19,7 +19,7 @@ func (a *API) discoverRepositories(w http.ResponseWriter,r *http.Request){
  if token=="" {reply(w,http.StatusServiceUnavailable,map[string]string{"error":"GitHub credential not configured"});return}
  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
  defer cancel()
- inv,err:=(ecosystem.Client{Token:token}).Discover(ctx)
+ inv,err:=(ecosystem.Client{Token:token,HTTP:a.githubHTTP}).Discover(ctx)
  if err!=nil {reply(w,http.StatusBadGateway,map[string]string{"error":"GitHub inventory unavailable"});return}
  reply(w,http.StatusOK,inv)
 }
@@ -33,7 +33,7 @@ func (a *API) scanRepository(w http.ResponseWriter,r *http.Request){
  if name==""||len(name)>200||strings.Count(name,"/")!=1 {reply(w,400,map[string]string{"error":"owner/repository required"});return}
  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
  defer cancel()
- client:=ecosystem.Client{Token:token}
+ client:=ecosystem.Client{Token:token,HTTP:a.githubHTTP}
  inv,err:=client.Discover(ctx)
  if err!=nil {reply(w,502,map[string]string{"error":"GitHub inventory unavailable"});return}
  for _,repo:=range inv.Repositories {
@@ -71,7 +71,7 @@ func (a *API) candidateRequest(w http.ResponseWriter,r *http.Request,accept bool
  if source==""||target==""||strings.EqualFold(source,target)||len(source)>200||len(target)>200||len(need)>100||need=="" {reply(w,400,map[string]string{"error":"distinct source, target and explicit need required"});return}
  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
  defer cancel()
- client:=ecosystem.Client{Token:token}
+ client:=ecosystem.Client{Token:token,HTTP:a.githubHTTP}
  inv,err:=client.Discover(ctx)
  if err!=nil {reply(w,502,map[string]string{"error":"GitHub inventory unavailable"});return}
  var src,tgt *ecosystem.Repository
