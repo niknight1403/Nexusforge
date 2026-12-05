@@ -2,8 +2,8 @@ package server
 
 const indexHTML = `<!doctype html>
 <html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>NexusForge</title>
-<style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}body{background:#06080d;color:#f8fafc;padding-bottom:90px} .panel{background:#101624;border-color:#263448} button{background:#00f0ff;color:#06080d;font-weight:650} button:focus-visible,input:focus-visible{outline:2px solid #8b5cf6;outline-offset:3px} .repo{padding:14px;border:1px solid #273449;border-radius:12px;margin:9px 0;background:#0b0f19;overflow-wrap:anywhere} .repo strong{color:#67e8f9} .repo p{font-size:13px;margin:7px 0} .tabs{position:sticky;bottom:0;background:#101624;display:flex;gap:8px;padding:12px;border:1px solid #263448;border-radius:12px;z-index:2} .tabs button{flex:1;margin:0} [hidden]{display:none!important} #inventoryStatus,#scanStatus{overflow-wrap:anywhere} pre{white-space:pre-wrap;overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status">Bereit</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><div id="repoList"></div><section id="scanPanel" hidden><h3>Manifest-Analyse</h3><p id="scanStatus" role="status"></p><pre id="scanResult"></pre></section></section><section class="panel" id="chatPanel" hidden><div id="history" aria-live="polite"></div><label>Nachricht<textarea id="prompt" placeholder="Was soll NexusForge entwickeln?"></textarea></label><button id="send">Senden</button></section>
-<nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Hub</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav><script>
+<style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}body{background:#06080d;color:#f8fafc;padding-bottom:90px} .panel{background:#101624;border-color:#263448} button{background:#00f0ff;color:#06080d;font-weight:650} button:focus-visible,input:focus-visible{outline:2px solid #8b5cf6;outline-offset:3px} .repo{padding:14px;border:1px solid #273449;border-radius:12px;margin:9px 0;background:#0b0f19;overflow-wrap:anywhere} .repo strong{color:#67e8f9} .repo p{font-size:13px;margin:7px 0} .tabs{position:sticky;bottom:0;background:#101624;display:flex;gap:8px;padding:12px;border:1px solid #263448;border-radius:12px;z-index:2} .tabs button{flex:1;margin:0} [hidden]{display:none!important} #inventoryStatus,#scanStatus{overflow-wrap:anywhere} pre{white-space:pre-wrap;overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#networkCanvas{width:100%;height:auto;min-height:260px;background:#04050a;border:1px solid #263448;border-radius:12px;touch-action:pan-y}#networkCanvas text{fill:#e2e8f0;font-size:10px;pointer-events:none}#networkCanvas g[role=button]{cursor:pointer}#networkCanvas g[role=button]:focus{outline:none}#networkCanvas g[role=button]:focus circle{stroke:#fff;stroke-width:3}.networkControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.networkControls button{margin:0}.networkControls select{font:inherit;background:#101624;color:#f8fafc;padding:10px;max-width:100%}.tabs button[aria-pressed=true]{box-shadow:inset 0 -3px #8b5cf6}.networkLegend{font-size:12px;color:#94a3b8} </style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status">Bereit</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><div id="repoList"></div><section id="scanPanel" hidden><h3>Manifest-Analyse</h3><p id="scanStatus" role="status"></p><pre id="scanResult"></pre></section></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" aria-live="polite"></div><label>Nachricht<textarea id="prompt" placeholder="Was soll NexusForge entwickeln?"></textarea></label><button id="send">Senden</button></section>
+<nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Hub</button><button id="networkTab" aria-pressed="false">Netzwerk</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav><script>
 const $=id=>document.getElementById(id), messages=[];
 $('token').value=sessionStorage.getItem('nf-token')||'';
 async function request(path,body){let token=$('token').value;sessionStorage.setItem('nf-token',token);const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});const json=await res.json();if(!res.ok)throw Error(json.error||'HTTP '+res.status);return json}
@@ -11,9 +11,10 @@ $('connect').onclick=async()=>{try{const d=await request('/api/providers');$('st
 $('send').onclick=async()=>{const value=$('prompt').value.trim();if(!value)return;const btn=$('send');btn.disabled=true;const proposed=[...messages,{role:'user',content:value}];try{const d=await request('/api/chat',{messages:proposed});messages.push({role:'user',content:value},{role:'assistant',content:d.content});const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;$('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model}catch(e){$('status').textContent='Fehler: '+e.message}finally{btn.disabled=false}};
 
 let repositories=[], scanning=false, scanGeneration=0;
-function selectTab(hub){$('projectHub').hidden=!hub;$('chatPanel').hidden=hub;$('hubTab').setAttribute('aria-pressed',String(hub));$('chatTab').setAttribute('aria-pressed',String(!hub))}
-$('hubTab').onclick=()=>selectTab(true);
-$('chatTab').onclick=()=>selectTab(false);
+function selectTab(tab){for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork()}
+$('hubTab').onclick=()=>selectTab('hub');
+$('chatTab').onclick=()=>selectTab('chat');
+$('networkTab').onclick=()=>selectTab('network');
 function renderRepos(){
  const list=$('repoList');list.replaceChildren();
  const q=$('repoSearch').value.toLowerCase().trim();
@@ -29,8 +30,8 @@ function renderRepos(){
 }
 $('repoSearch').oninput=renderRepos;
 $('syncRepos').onclick=async()=>{
- const b=$('syncRepos');b.disabled=true;scanGeneration++;scanning=false;repositories=[];$('repoList').replaceChildren();$('scanPanel').hidden=true;$('scanResult').textContent='';$('inventoryStatus').textContent='Synchronisiere GitHub …';
- try{const d=await request('/api/ecosystem/repositories');if(!Array.isArray(d.repositories))throw Error('Ungültige Inventarantwort');repositories=d.repositories;$('inventoryStatus').textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');renderRepos()}
+ const b=$('syncRepos');b.disabled=true;scanGeneration++;scanning=false;repositories=[];selectedRepo=null;refreshNetworkLanguages();renderNetwork();$('repoList').replaceChildren();$('scanPanel').hidden=true;$('scanResult').textContent='';$('inventoryStatus').textContent='Synchronisiere GitHub …';
+ try{const d=await request('/api/ecosystem/repositories');if(!Array.isArray(d.repositories))throw Error('Ungültige Inventarantwort');repositories=d.repositories;refreshNetworkLanguages();renderNetwork();$('inventoryStatus').textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');renderRepos()}
  catch(e){$('inventoryStatus').textContent='Fehler: '+e.message}
  finally{b.disabled=false}
 };
@@ -40,4 +41,53 @@ async function scanRepo(r){
  catch(e){if(generation===scanGeneration)$('scanStatus').textContent='Fehler: '+e.message}
  finally{if(generation===scanGeneration){scanning=false;renderRepos()}}
 }
+
+let selectedRepo=null, networkZoom=1, networkListMode=false;
+const palette=['#38bdf8','#a855f7','#2dd4bf','#fbbf24','#ec4899','#818cf8','#34d399','#94a3b8'];
+const language=r=>r.language||'Unbekannt';
+function refreshNetworkLanguages(){
+ const select=$('networkLanguage'),previous=select.value;
+ select.replaceChildren(new Option('Alle',''));
+ for(const name of [...new Set(repositories.map(language))].sort())select.add(new Option(name,name));
+ if([...select.options].some(o=>o.value===previous))select.value=previous;
+}
+function svgEl(tag,attrs){const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el}
+function focusRepo(r){selectedRepo=r;renderNetwork()}
+function renderNetwork(){
+ const svg=$('networkCanvas'),list=$('networkList'),filter=$('networkLanguage').value;
+ svg.replaceChildren();list.replaceChildren();svg.hidden=networkListMode;list.hidden=!networkListMode;
+ const all=repositories.filter(r=>!filter||language(r)===filter);
+ const visible=all.slice(0,200);
+ if(selectedRepo&&!all.some(r=>r.id===selectedRepo.id))selectedRepo=null;
+ $('networkStatus').textContent=all.length?visible.length+' von '+all.length+' Projekten sichtbar':'Keine Projekte geladen oder passend';
+ $('networkDetail').hidden=!selectedRepo;
+ if(selectedRepo){$('networkName').textContent=selectedRepo.full_name;$('networkMeta').textContent=language(selectedRepo)+' · '+selectedRepo.default_branch}
+ const groups=[...new Set(visible.map(language))].sort();
+ const scene=svgEl('g',{});
+ const n=groups.length,columns=Math.max(1,Math.ceil(Math.sqrt(n))),rows=Math.max(1,Math.ceil(n/columns)),cellW=640/columns,cellH=480/rows;
+ let focusX=320,focusY=240;
+ groups.forEach((lang,i)=>{
+  const cx=(i%columns+.5)*cellW,cy=(Math.floor(i/columns)+.5)*cellH,color=palette[i%palette.length],members=visible.filter(r=>language(r)===lang);
+  const orbit=Math.max(12,Math.min(cellW,cellH)*.34);
+  scene.append(svgEl('ellipse',{cx,cy,rx:orbit,ry:orbit*.7,fill:color,'fill-opacity':'.05',stroke:color,'stroke-opacity':'.3'}));
+  const label=svgEl('text',{x:cx,y:cy,'text-anchor':'middle'});label.textContent=lang+' · '+members.length;scene.append(label);
+  members.forEach((r,j)=>{
+   const a=2*Math.PI*j/members.length,radial=members.length>12?orbit*(.5+.5*(j%3)/2):orbit,x=cx+Math.cos(a)*radial,y=cy+Math.sin(a)*radial*.7;
+   const active=selectedRepo&&selectedRepo.id===r.id;
+   if(active){focusX=x;focusY=y}
+   const node=svgEl('g',{role:'button',tabindex:'0','aria-label':r.full_name,opacity:selectedRepo&&!active?'.4':'1'});
+   const title=svgEl('title',{});title.textContent=r.full_name;node.append(title,svgEl('circle',{cx:x,cy:y,r:active?9:5,fill:color,stroke:active?'#fff':color,'stroke-width':active?2:1}));
+   node.addEventListener('click',()=>focusRepo(r));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusRepo(r)}});scene.append(node);
+   const button=document.createElement('button');button.textContent=r.full_name;button.onclick=()=>focusRepo(r);list.append(button);
+  });
+ });
+ svg.setAttribute('viewBox',[Math.max(0,Math.min(640-640/networkZoom,focusX-320/networkZoom)),Math.max(0,Math.min(480-480/networkZoom,focusY-240/networkZoom)),640/networkZoom,480/networkZoom].join(' '));svg.append(scene);
+}
+$('networkLanguage').onchange=()=>{selectedRepo=null;renderNetwork()};
+$('zoomIn').onclick=()=>{networkZoom=Math.min(4,networkZoom*1.25);renderNetwork()};
+$('zoomOut').onclick=()=>{networkZoom=Math.max(1,networkZoom/1.25);renderNetwork()};
+$('resetNetwork').onclick=()=>{networkZoom=1;selectedRepo=null;$('networkLanguage').value='';renderNetwork()};
+$('networkListToggle').onclick=()=>{networkListMode=!networkListMode;$('networkListToggle').setAttribute('aria-pressed',String(networkListMode));renderNetwork()};
+$('networkInspect').onclick=()=>{if(selectedRepo){selectTab('hub');scanRepo(selectedRepo)}};
+refreshNetworkLanguages();renderNetwork();
 </script></body></html>`
