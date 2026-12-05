@@ -29,6 +29,16 @@
       "real GitHub credential-backed acceptance",
       "browser or Android UI end-to-end acceptance",
       "durable deployment storage verification"
-    ]
+    ],
+    "latest_head_ci": {
+      "commit": "a50f2cfaaaca81003d6e8f737f1448a0cb11a27c",
+      "runs": [
+        47579481768,
+        47579481840,
+        47579481812
+      ],
+      "conclusion": "success",
+      "scope": "backend, secret hygiene, volume persistence; not live or Android acceptance"
+    }
   }
 }
