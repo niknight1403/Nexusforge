@@ -28,6 +28,15 @@ type Snapshot struct {
 // Scan resolves the default branch to an immutable commit before retrieving
 // a manifest. Dependency evidence is never promoted to verified capability.
 func (c Client) Scan(ctx context.Context, repo Repository)(Snapshot,error){
+ return c.scan(ctx,repo,nil)
+}
+
+// ScanCached reuses an existing snapshot only after resolving the live revision.
+func (c Client) ScanCached(ctx context.Context,repo Repository,store Store)(Snapshot,error){
+ return c.scan(ctx,repo,&store)
+}
+
+func (c Client) scan(ctx context.Context, repo Repository,store *Store)(Snapshot,error){
  parts:=strings.Split(repo.FullName,"/")
  if len(parts)!=2||!repoPart.MatchString(parts[0])||!repoPart.MatchString(parts[1])||parts[0]=="."||parts[0]==".."||parts[1]=="."||parts[1]==".."||repo.DefaultBranch=="" {return Snapshot{},errors.New("invalid repository identity")}
  base:="/repos/"+url.PathEscape(parts[0])+"/"+url.PathEscape(parts[1])
@@ -35,10 +44,17 @@ func (c Client) Scan(ctx context.Context, repo Repository)(Snapshot,error){
  _,err:=c.readJSON(ctx,base+"/commits/"+url.PathEscape(repo.DefaultBranch),&commit)
  if err!=nil{return Snapshot{},err}
  if !revisionPattern.MatchString(commit.SHA){return Snapshot{},errors.New("invalid commit revision")}
+ if store!=nil {
+  cached,err:=store.Load(repo.FullName,commit.SHA)
+  if err==nil{return cached,nil}
+ }
  result:=Snapshot{Repository:repo.FullName,Revision:commit.SHA,ScannedAt:time.Now().UTC(),Analysis:ManifestAnalysis{Stack:[]string{},Evidence:[]Evidence{}}}
  var manifest struct{Content string `json:"content"`;Encoding string `json:"encoding"`;Type string `json:"type"`}
  status,err:=c.readJSON(ctx,base+"/contents/package.json?ref="+url.QueryEscape(commit.SHA),&manifest)
- if status==http.StatusNotFound{return result,nil}
+ if status==http.StatusNotFound{
+  // GitHub may also return 404 for insufficient permissions; do not cache it.
+  return result,nil
+ }
  if err!=nil{return Snapshot{},err}
  if manifest.Type!="file"||manifest.Encoding!="base64"{return Snapshot{},errors.New("unsupported manifest encoding")}
  data,err:=base64.StdEncoding.DecodeString(manifest.Content)
@@ -46,6 +62,7 @@ func (c Client) Scan(ctx context.Context, repo Repository)(Snapshot,error){
  result.Analysis,err=AnalyzePackageJSON(data)
  if err!=nil{return Snapshot{},err}
  result.ManifestFound=true
+ if store!=nil {if err:=store.Save(result);err!=nil{return Snapshot{},errors.New("snapshot persistence failed")}}
  return result,nil
 }
 
