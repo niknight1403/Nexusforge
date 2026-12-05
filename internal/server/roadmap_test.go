@@ -38,3 +38,21 @@ func TestRoadmapHTTP(t *testing.T) {
  t.Setenv("NEXUSFORGE_ECOSYSTEM_DIR","")
  if w:=call("GET","test-token","");w.Code!=503{t.Fatalf("missing storage: %d",w.Code)}
 }
+
+func TestRoadmapFailsClosedWithoutCredentials(t *testing.T){
+ t.Setenv("NEXUSFORGE_ECOSYSTEM_DIR",t.TempDir())
+ t.Setenv("NEXUSFORGE_GITHUB_TOKEN","")
+ for _,tc:=range []struct{apiToken,header,method,path string;want int}{
+  {"","","GET","/api/ecosystem/roadmap",503},
+  {"","","POST","/api/ecosystem/roadmap",503},
+  {"configured","wrong","GET","/api/ecosystem/roadmap",401},
+  {"configured","configured","POST","/api/ecosystem/roadmap",503},
+  {"configured","configured","GET","/api/ecosystem/candidates",503},
+ }{
+  r:=httptest.NewRequest(tc.method,tc.path,strings.NewReader("{}"))
+  r.Header.Set("X-NexusForge-Token",tc.header)
+  w:=httptest.NewRecorder()
+  (&API{Token:tc.apiToken}).Handler().ServeHTTP(w,r)
+  if w.Code!=tc.want{t.Errorf("%s %s: got %d want %d",tc.method,tc.path,w.Code,tc.want)}
+ }
+}
