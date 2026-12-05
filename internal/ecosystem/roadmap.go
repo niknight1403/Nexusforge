@@ -1,0 +1,71 @@
+package ecosystem
+
+import (
+ "crypto/sha256"
+ "encoding/hex"
+ "encoding/json"
+ "errors"
+ "io"
+ "os"
+ "path/filepath"
+ "regexp"
+ "sort"
+ "strings"
+ "time"
+)
+
+type RoadmapTask struct {
+ ID string `json:"id"`
+ Blueprint Blueprint `json:"blueprint"`
+ CreatedAt time.Time `json:"created_at"`
+ Status string `json:"status"`
+}
+
+type Roadmap struct { Dir string }
+var taskIDPattern=regexp.MustCompile("^[a-f0-9]{64}$")
+
+// Accept records an investigation only; it never dispatches an agent.
+func (r Roadmap) Accept(b Blueprint)(RoadmapTask,error){
+ if r.Dir==""||b.Source==""||b.Target==""||strings.EqualFold(b.Source,b.Target)||b.Category==""||!revisionPattern.MatchString(b.Revision)||b.Status!="investigation-required"||len(b.Evidence)==0||b.Prompt=="" {return RoadmapTask{},errors.New("invalid roadmap blueprint")}
+ key:=sha256.Sum256([]byte(strings.ToLower(b.Source)+"\n"+strings.ToLower(b.Target)+"\n"+b.Revision+"\n"+b.Category))
+ id:=hex.EncodeToString(key[:])
+ dir:=filepath.Join(r.Dir,"roadmap")
+ if err:=os.MkdirAll(dir,0700);err!=nil{return RoadmapTask{},err}
+ path:=filepath.Join(dir,id+".json")
+ task:=RoadmapTask{ID:id,Blueprint:b,CreatedAt:time.Now().UTC(),Status:"planned"}
+ data,err:=json.Marshal(task);if err!=nil{return RoadmapTask{},err}
+ if len(data)>maxSnapshotBytes{return RoadmapTask{},errors.New("roadmap task too large")}
+ f,err:=os.CreateTemp(dir,".task-*");if err!=nil{return RoadmapTask{},err}
+ defer os.Remove(f.Name())
+ if _,err=f.Write(data);err!=nil{f.Close();return RoadmapTask{},err}
+ if err=f.Sync();err!=nil{f.Close();return RoadmapTask{},err}
+ if err=f.Close();err!=nil{return RoadmapTask{},err}
+ // A hard link publishes a complete file without replacing an existing task.
+ if err=os.Link(f.Name(),path);err!=nil{
+  if os.IsExist(err){return readTask(path,id)}
+  return RoadmapTask{},err
+ }
+ return task,nil
+}
+func readTask(path,id string)(RoadmapTask,error){
+ f,err:=os.Open(path);if err!=nil{return RoadmapTask{},err};defer f.Close()
+ data,err:=io.ReadAll(io.LimitReader(f,maxSnapshotBytes+1));if err!=nil{return RoadmapTask{},err}
+ var t RoadmapTask
+ if len(data)>maxSnapshotBytes||json.Unmarshal(data,&t)!=nil||t.ID!=id||t.CreatedAt.IsZero()||t.Status!="planned"{return RoadmapTask{},errors.New("invalid roadmap record")}
+ return t,nil
+}
+func(r Roadmap) List()([]RoadmapTask,error){
+ if r.Dir==""{return nil,errors.New("roadmap storage not configured")}
+ out:=make([]RoadmapTask,0)
+ dir:=filepath.Join(r.Dir,"roadmap")
+ entries,err:=os.ReadDir(dir);if os.IsNotExist(err){return out,nil};if err!=nil{return nil,err}
+ for _,e:=range entries{
+  id:=strings.TrimSuffix(e.Name(),".json")
+  if !strings.HasSuffix(e.Name(),".json")||!taskIDPattern.MatchString(id){continue}
+  if len(out)>=1000{return nil,errors.New("roadmap limit reached")}
+  if !e.Type().IsRegular(){return nil,errors.New("invalid roadmap file")}
+  t,err:=readTask(filepath.Join(dir,e.Name()),id);if err!=nil{return nil,err};out=append(out,t)
+ }
+ sort.Slice(out,func(i,j int)bool{return out[i].CreatedAt.After(out[j].CreatedAt)})
+ return out,nil
+}
