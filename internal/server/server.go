@@ -53,6 +53,8 @@ func (a *API) Handler() http.Handler {
  mux.HandleFunc("GET /api/ecosystem/repositories", a.protected(a.discoverRepositories))
  mux.HandleFunc("GET /api/ecosystem/scan", a.protected(a.scanRepository))
  mux.HandleFunc("GET /api/ecosystem/candidates", a.protected(a.integrationCandidates))
+ mux.HandleFunc("GET /api/ecosystem/roadmap", a.protected(a.listRoadmap))
+ mux.HandleFunc("POST /api/ecosystem/roadmap", a.protected(a.acceptRoadmap))
  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request){
   w.Header().Set("X-Content-Type-Options", "nosniff")
   w.Header().Set("Referrer-Policy","no-referrer")
