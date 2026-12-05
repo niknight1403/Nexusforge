@@ -8,5 +8,24 @@
   "live_acceptance": "pending",
   "next_sprint": 13,
   "milestone": "M1",
-  "milestone_status": "open"
+  "milestone_status": "open",
+  "sprint_13": {
+    "status": "backend-ci-verified-live-pending",
+    "verified_commit": "9d584fc55a581b3ef6156afef734a8b4a91f63d9",
+    "ci_runs": [
+      47567771862,
+      47567771867
+    ],
+    "evidence": [
+      "protected roadmap GET and POST",
+      "mobile match and roadmap wiring",
+      "candidate-to-persistence HTTP integration test with isolated GitHub transport",
+      "duplicate and stale revision rejection"
+    ],
+    "remaining": [
+      "real GitHub credential-backed acceptance",
+      "browser or Android UI end-to-end acceptance",
+      "durable deployment storage verification"
+    ]
+  }
 }
