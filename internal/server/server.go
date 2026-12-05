@@ -21,7 +21,7 @@ type Message struct { Role string `json:"role"`; Content string `json:"content"`
 type ChatRequest struct { Messages []Message `json:"messages"` }
 type ChatResponse struct { Provider string `json:"provider"`; Model string `json:"model"`; Content string `json:"content"` }
 type Router struct { Providers []Provider; Client *http.Client }
-type API struct { Router Router; Token string }
+type API struct { Router Router; Token string; githubHTTP *http.Client }
 var errUnavailable = errors.New("all configured routes unavailable")
 
 func configured() []Provider {
