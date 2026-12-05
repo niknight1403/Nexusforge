@@ -63,6 +63,16 @@ def main():
     check(len(revision) == 40 and all(c in "0123456789abcdef" for c in revision), "Invalid revision")
     check(candidate["status"] == "investigation-required" and bool(candidate["evidence"]), "Missing evidence")
     payload = {"source": source, "target": target, "need": need, "revision": revision}
+    if "--verify-existing" in sys.argv[1:]:
+        tasks = call("/api/ecosystem/roadmap")["tasks"]
+        matches = [task for task in tasks if task["blueprint"]["source"].casefold() == source.casefold()
+                   and task["blueprint"]["target"].casefold() == target.casefold()
+                   and task["blueprint"]["revision"] == revision
+                   and task["blueprint"]["category"] == need]
+        check(len(matches) == 1, "Previously saved task missing or duplicated")
+        check(matches[0]["status"] == "planned" and matches[0]["blueprint"]["prompt"] == candidate["prompt"], "Previously saved task differs")
+        print("PASS: previously saved task survived restart without recreation")
+        return
     first = call("/api/ecosystem/roadmap", payload)
     second = call("/api/ecosystem/roadmap", payload)
     check(first["id"] == second["id"] and first["status"] == "planned", "Idempotency failed")
