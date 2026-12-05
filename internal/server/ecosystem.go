@@ -45,3 +45,32 @@ func (a *API) scanRepository(w http.ResponseWriter,r *http.Request){
  }
  reply(w,404,map[string]string{"error":"repository not in accessible inventory"})
 }
+
+func (a *API) integrationCandidates(w http.ResponseWriter,r *http.Request){
+ w.Header().Set("Cache-Control","no-store")
+ if a.Token=="" {reply(w,503,map[string]string{"error":"NexusForge access token required"});return}
+ token:=os.Getenv("NEXUSFORGE_GITHUB_TOKEN")
+ if token=="" {reply(w,503,map[string]string{"error":"GitHub credential not configured"});return}
+ source:=strings.TrimSpace(r.URL.Query().Get("source"))
+ target:=strings.TrimSpace(r.URL.Query().Get("target"))
+ need:=strings.TrimSpace(r.URL.Query().Get("need"))
+ if source==""||target==""||strings.EqualFold(source,target)||len(source)>200||len(target)>200||len(need)>100||need=="" {reply(w,400,map[string]string{"error":"distinct source, target and explicit need required"});return}
+ ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
+ defer cancel()
+ client:=ecosystem.Client{Token:token}
+ inv,err:=client.Discover(ctx)
+ if err!=nil {reply(w,502,map[string]string{"error":"GitHub inventory unavailable"});return}
+ var src,tgt *ecosystem.Repository
+ for i:=range inv.Repositories {
+  item:=&inv.Repositories[i]
+  if strings.EqualFold(item.FullName,source){src=item}
+  if strings.EqualFold(item.FullName,target){tgt=item}
+ }
+ if src==nil||tgt==nil {reply(w,404,map[string]string{"error":"source or target not in accessible inventory"});return}
+ var snapshot ecosystem.Snapshot
+ if dir:=os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR");dir!="" {
+  snapshot,err=client.ScanCached(ctx,*src,ecosystem.Store{Dir:dir})
+ }else{snapshot,err=client.Scan(ctx,*src)}
+ if err!=nil {reply(w,502,map[string]string{"error":"source analysis unavailable"});return}
+ reply(w,200,map[string]any{"candidates":ecosystem.Candidates(snapshot,tgt.FullName,[]string{need}),"manifest_found":snapshot.ManifestFound,"revision":snapshot.Revision})
+}
