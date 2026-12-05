@@ -2,6 +2,8 @@ package server
 
 import (
  "context"
+ "encoding/json"
+ "io"
  "net/http"
  "os"
  "strings"
@@ -46,14 +48,26 @@ func (a *API) scanRepository(w http.ResponseWriter,r *http.Request){
  reply(w,404,map[string]string{"error":"repository not in accessible inventory"})
 }
 
-func (a *API) integrationCandidates(w http.ResponseWriter,r *http.Request){
+func (a *API) integrationCandidates(w http.ResponseWriter,r *http.Request){a.candidateRequest(w,r,false)}
+func (a *API) acceptRoadmap(w http.ResponseWriter,r *http.Request){a.candidateRequest(w,r,true)}
+func (a *API) candidateRequest(w http.ResponseWriter,r *http.Request,accept bool){
  w.Header().Set("Cache-Control","no-store")
  if a.Token=="" {reply(w,503,map[string]string{"error":"NexusForge access token required"});return}
  token:=os.Getenv("NEXUSFORGE_GITHUB_TOKEN")
  if token=="" {reply(w,503,map[string]string{"error":"GitHub credential not configured"});return}
+ expectedRevision:=""
  source:=strings.TrimSpace(r.URL.Query().Get("source"))
  target:=strings.TrimSpace(r.URL.Query().Get("target"))
  need:=strings.TrimSpace(r.URL.Query().Get("need"))
+ if accept {
+  if os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR")=="" {reply(w,503,map[string]string{"error":"roadmap storage not configured"});return}
+  r.Body=http.MaxBytesReader(w,r.Body,8192);defer r.Body.Close()
+  var req struct { Source string `json:"source"`; Target string `json:"target"`; Need string `json:"need"`; Revision string `json:"revision"` }
+  dec:=json.NewDecoder(r.Body);dec.DisallowUnknownFields()
+  if dec.Decode(&req)!=nil||dec.Decode(new(any))!=io.EOF||len(req.Revision)!=40 {reply(w,400,map[string]string{"error":"invalid roadmap request"});return}
+  source,target,need=strings.TrimSpace(req.Source),strings.TrimSpace(req.Target),strings.TrimSpace(req.Need)
+  expectedRevision=req.Revision
+ }
  if source==""||target==""||strings.EqualFold(source,target)||len(source)>200||len(target)>200||len(need)>100||need=="" {reply(w,400,map[string]string{"error":"distinct source, target and explicit need required"});return}
  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
  defer cancel()
@@ -72,5 +86,20 @@ func (a *API) integrationCandidates(w http.ResponseWriter,r *http.Request){
   snapshot,err=client.ScanCached(ctx,*src,ecosystem.Store{Dir:dir})
  }else{snapshot,err=client.Scan(ctx,*src)}
  if err!=nil {reply(w,502,map[string]string{"error":"source analysis unavailable"});return}
- reply(w,200,map[string]any{"candidates":ecosystem.Candidates(snapshot,tgt.FullName,[]string{need}),"manifest_found":snapshot.ManifestFound,"revision":snapshot.Revision})
+ candidates:=ecosystem.Candidates(snapshot,tgt.FullName,[]string{need})
+ if accept {
+  if snapshot.Revision!=expectedRevision||len(candidates)!=1 {reply(w,409,map[string]string{"error":"candidate changed or unavailable; analyze again"});return}
+  task,err:=(ecosystem.Roadmap{Dir:os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR")}).Accept(candidates[0])
+  if err!=nil {reply(w,503,map[string]string{"error":"roadmap persistence unavailable"});return}
+  reply(w,200,task);return
+ }
+ reply(w,200,map[string]any{"candidates":candidates,"manifest_found":snapshot.ManifestFound,"revision":snapshot.Revision})
+}
+
+func (a *API) listRoadmap(w http.ResponseWriter,r *http.Request){
+ w.Header().Set("Cache-Control","no-store")
+ if a.Token=="" {reply(w,503,map[string]string{"error":"NexusForge access token required"});return}
+ tasks,err:=(ecosystem.Roadmap{Dir:os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR")}).List()
+ if err!=nil {reply(w,503,map[string]string{"error":"roadmap storage unavailable"});return}
+ reply(w,200,map[string]any{"tasks":tasks})
 }
