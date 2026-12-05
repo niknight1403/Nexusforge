@@ -52,6 +52,7 @@ func (a *API) Handler() http.Handler {
  mux.HandleFunc("POST /api/chat", a.protected(a.chat))
  mux.HandleFunc("GET /api/ecosystem/repositories", a.protected(a.discoverRepositories))
  mux.HandleFunc("GET /api/ecosystem/scan", a.protected(a.scanRepository))
+ mux.HandleFunc("GET /api/ecosystem/candidates", a.protected(a.integrationCandidates))
  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request){
   w.Header().Set("X-Content-Type-Options", "nosniff")
   w.Header().Set("Referrer-Policy","no-referrer")
