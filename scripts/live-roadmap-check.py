@@ -6,6 +6,7 @@ Writes a real planned task to that instance, but never dispatches an agent.
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -49,6 +50,15 @@ def main():
         if not condition:
             raise RuntimeError(message)
 
+    # Exercise authentication against the real service before any writes.
+    for path in ("/api/ecosystem/repositories", "/api/ecosystem/roadmap"):
+        for headers in ({}, {"X-NexusForge-Token": "invalid-acceptance-token"}):
+            try:
+                with opener.open(urllib.request.Request(base + path, headers=headers), timeout=15):
+                    raise RuntimeError("Protected endpoint accepted missing or invalid credentials")
+            except urllib.error.HTTPError as exc:
+                if exc.code not in (401, 403):
+                    raise RuntimeError("Unexpected authentication response: HTTP " + str(exc.code)) from None
     check(call("/healthz").get("status") == "ok", "Health check failed")
     inventory = call("/api/ecosystem/repositories")
     names = {r["full_name"].casefold() for r in inventory["repositories"]}
