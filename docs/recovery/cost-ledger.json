@@ -1,0 +1,23 @@
+{
+  "currency": "EUR",
+  "scope": "NexusForge and AutoMonetizeSuite integration",
+  "new_spend_authorized": 0,
+  "new_spend_in_this_recovery_step": 0,
+  "existing_account_spend": "unverified",
+  "paid_routes": "disabled by policy; runtime acceptance pending",
+  "resources": [
+    {
+      "name": "Render Villaforge",
+      "quota": "unverified"
+    },
+    {
+      "name": "Neon automonetize-staging",
+      "quota": "unverified"
+    },
+    {
+      "name": "GitHub Actions",
+      "quota": "unverified"
+    }
+  ],
+  "gate": "Do not provision or invoke potentially billable resources until account-specific free quota and spending controls are verified."
+}
