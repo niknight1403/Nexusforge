@@ -14,3 +14,7 @@ Verified head: `7eed4741dd1883ed01131d66444be7f0e95e2818`.
 | 5–10 | Not accepted | Sequential implementation and verification |
 
 No production acceptance or merge authorization is inferred from these CI results. No credentials or raw provider diagnostics are recorded here.
+
+## Continuation gate (2026-12-06)
+
+Baseline PR #2 head `e514f61be4097eb5270e60eb5bba491bd643f419`: Go checks [47598888678](https://github.com/niknight1403/Nexusforge/actions/runs/47598888678) and secret hygiene [47598888636](https://github.com/niknight1403/Nexusforge/actions/runs/47598888636) passed. Remove the fixed sprint ceiling from persisted state; retain negative-value rejection and add round-trip coverage beyond 10 and 100. New CI and functional acceptance remain pending. No sprint completion is inferred from this change.

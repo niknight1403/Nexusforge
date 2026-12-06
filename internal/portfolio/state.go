@@ -15,7 +15,7 @@ type State struct {
 }
 
 func (s State) validate() error {
- if s.Version != 1 || s.CompletedSprint < 0 || s.CompletedSprint > 10 || s.Policy.AdvisorCalls < 0 || s.Policy.AdvisorCalls > 3 { return fmt.Errorf("invalid portfolio state") }
+ if s.Version != 1 || s.CompletedSprint < 0 || s.Policy.AdvisorCalls < 0 || s.Policy.AdvisorCalls > 3 { return fmt.Errorf("invalid portfolio state") }
  for step, hashes := range s.Policy.Failures {
   if len(hashes)>2 { return fmt.Errorf("invalid retry history") }
   var p Policy
