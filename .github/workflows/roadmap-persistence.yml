@@ -1,0 +1,36 @@
+name: Roadmap volume persistence
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  persistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify non-root persistent storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=nexusforge-persistence:test
+          volume="nexusforge-test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker volume rm "$volume" >/dev/null 2>&1 || true' EXIT
+          docker build -t "$image" .
+          docker volume create "$volume" >/dev/null
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+            -v "$volume:/var/lib/nexusforge" --entrypoint /bin/sh "$image" -ec '
+              test "$(id -u)" -ne 0
+              umask 077
+              mkdir /var/lib/nexusforge/roadmap
+              printf "persistence-check" > /var/lib/nexusforge/roadmap/probe
+              test "$(stat -c %a /var/lib/nexusforge/roadmap/probe)" = 600
+            '
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+            -v "$volume:/var/lib/nexusforge" --entrypoint /bin/sh "$image" -ec '
+              test "$(id -u)" -ne 0
+              test "$(cat /var/lib/nexusforge/roadmap/probe)" = persistence-check
+              rm /var/lib/nexusforge/roadmap/probe
+            '

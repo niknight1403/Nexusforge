@@ -21,7 +21,7 @@ type Message struct { Role string `json:"role"`; Content string `json:"content"`
 type ChatRequest struct { Messages []Message `json:"messages"` }
 type ChatResponse struct { Provider string `json:"provider"`; Model string `json:"model"`; Content string `json:"content"` }
 type Router struct { Providers []Provider; Client *http.Client }
-type API struct { Router Router; Token string }
+type API struct { Router Router; Token string; githubHTTP *http.Client }
 var errUnavailable = errors.New("all configured routes unavailable")
 
 func configured() []Provider {
@@ -31,10 +31,13 @@ func configured() []Provider {
   {"Gemini", env("GEMINI_MODEL", "gemini-2.0-flash"), "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", os.Getenv("GEMINI_API_KEY")},
  }
  out := make([]Provider, 0, len(options))
- for _, v := range options { if v.key != "" { out = append(out, Provider{Name:v.name, Model:v.model, Endpoint:v.endpoint, Key:v.key}) } }
+ allowRemote := os.Getenv("NEXUSFORGE_ALLOW_REMOTE_LLM") == "true"
+ if allowRemote {
+  for _, v := range options { if v.key != "" { out = append(out, Provider{Name:v.name, Model:v.model, Endpoint:v.endpoint, Key:v.key}) } }
+ }
  if endpoint := os.Getenv("OLLAMA_BASE_URL"); endpoint != "" {
   parsed, err := url.Parse(endpoint)
-  if err == nil && parsed.Hostname() != "" && parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" && (parsed.Scheme == "https" || (parsed.Scheme == "http" && isLoopback(parsed.Hostname()))) {
+  if err == nil && parsed.Hostname() != "" && parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" && ((isLoopback(parsed.Hostname()) && (parsed.Scheme == "http" || parsed.Scheme == "https")) || (allowRemote && parsed.Scheme == "https")) {
    out = append(out, Provider{Name:"Ollama", Model:env("OLLAMA_MODEL","llama3.2"), Endpoint:strings.TrimRight(endpoint,"/")+"/v1/chat/completions"})
   }
  }
@@ -50,6 +53,11 @@ func (a *API) Handler() http.Handler {
  mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request){ if r.URL.Path != "/" { http.NotFound(w,r);return }; w.Header().Set("Content-Type","text/html; charset=utf-8"); w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"); io.WriteString(w, indexHTML) })
  mux.HandleFunc("GET /api/providers", a.protected(func(w http.ResponseWriter, r *http.Request){ reply(w, 200, map[string]any{"providers":a.Router.Names()}) }))
  mux.HandleFunc("POST /api/chat", a.protected(a.chat))
+ mux.HandleFunc("GET /api/ecosystem/repositories", a.protected(a.discoverRepositories))
+ mux.HandleFunc("GET /api/ecosystem/scan", a.protected(a.scanRepository))
+ mux.HandleFunc("GET /api/ecosystem/candidates", a.protected(a.integrationCandidates))
+ mux.HandleFunc("GET /api/ecosystem/roadmap", a.protected(a.listRoadmap))
+ mux.HandleFunc("POST /api/ecosystem/roadmap", a.protected(a.acceptRoadmap))
  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request){
   w.Header().Set("X-Content-Type-Options", "nosniff")
   w.Header().Set("Referrer-Policy","no-referrer")

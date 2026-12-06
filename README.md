@@ -4,14 +4,14 @@ Go chat backend, mobile web UI, Android HTTPS WebView client, and selectable fre
 
 ## Run locally
 
-Requires Go 1.23+. Set one or more of `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY` or `OLLAMA_BASE_URL` and run:
+Requires Go 1.23+. For local inference set `OLLAMA_BASE_URL` and run:
 
 ```sh
 export NEXUSFORGE_ACCESS_TOKEN="choose-a-long-unique-random-secret"
 go run ./cmd/nexusforge
 ```
 
-Open http://127.0.0.1:8080 from the same machine. Providers are tried in the following order: Groq, OpenRouter, Gemini, Ollama. Model overrides: `GROQ_MODEL`, `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OLLAMA_MODEL`. For local Ollama set `OLLAMA_BASE_URL=http://127.0.0.1:11434`, start Ollama and pull a model such as `ollama pull llama3.2`. External Ollama endpoints must use HTTPS; a remote HTTP URL is deliberately rejected. Remote models have quotas, rate limits, and changing availability. No unlimited free cloud inference is guaranteed.
+Open http://127.0.0.1:8080 from the same machine. For local Ollama set `OLLAMA_BASE_URL=http://127.0.0.1:11434`, start Ollama and pull a model such as `ollama pull llama3.2`. Remote LLM routes are disabled by default, even when API keys are present, because free-tier availability does not guarantee zero cost. Only after approving potential charges, set `NEXUSFORGE_ALLOW_REMOTE_LLM=true` and configure the relevant `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY` or HTTPS `OLLAMA_BASE_URL`. Enabled providers are tried in order: Groq, OpenRouter, Gemini, Ollama. Model overrides: `GROQ_MODEL`, `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OLLAMA_MODEL`. Remote HTTP Ollama URLs are rejected. Monitor provider billing and quotas separately; this switch does not enforce a spending limit.
 
 ## Docker deployment
 

@@ -1,0 +1,10 @@
+{
+  "status": "not_released",
+  "release_commit": null,
+  "release_version": null,
+  "android_version_code": null,
+  "signed_apk": null,
+  "deployment_url": null,
+  "end_to_end_runs": [],
+  "quality_gate": "not_passed"
+}

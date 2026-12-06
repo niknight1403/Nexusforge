@@ -1,0 +1,54 @@
+{
+  "last_ci_verified_sprint": 12,
+  "verified_commit": "6dc3936d7d24a180160b05a2a2a5f11c5b88b60c",
+  "ci_runs": [
+    47535296949,
+    47535296961
+  ],
+  "live_acceptance": "pending",
+  "next_sprint": 13,
+  "milestone": "M1",
+  "milestone_status": "open",
+  "sprint_13": {
+    "status": "backend-ci-verified-live-pending",
+    "verified_commit": "e5220468f66f6d48c38686a0173ce27a09dbad85",
+    "ci_runs": [
+      47578905083,
+      47578904935,
+      47578905043
+    ],
+    "evidence": [
+      "protected roadmap GET and POST",
+      "mobile match and roadmap wiring",
+      "candidate-to-persistence HTTP integration test with isolated GitHub transport",
+      "duplicate and stale revision rejection",
+      "Opt-in live Docker acceptance workflow committed; execution not yet verified",
+      "Previous task restart verification implemented; live execution pending"
+    ],
+    "remaining": [
+      "real GitHub credential-backed acceptance",
+      "browser or Android UI end-to-end acceptance",
+      "durable deployment storage verification"
+    ],
+    "latest_head_ci": {
+      "commit": "172ba787778b4414d7c4bdebf10d647b1a95b1df",
+      "runs": [
+        47604496292,
+        47604496282,
+        47604496277,
+        47604496313
+      ],
+      "conclusion": "success",
+      "scope": "Go backend, secret hygiene, Docker volume persistence, Android debug build; real credential-backed and UI acceptance pending"
+    },
+    "integration": {
+      "branch": "v0/m1-recovery",
+      "pull_request": 3,
+      "includes_pull_requests": [
+        1,
+        2
+      ],
+      "android_artifact_id": 15968676118
+    }
+  }
+}
