@@ -128,16 +128,17 @@ $('findMatches').onclick=async()=>{
 $('copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText($('exportPrompt').value);$('exportStatus').textContent='Kopiert.'}catch(e){$('exportPrompt').focus();$('exportPrompt').select();$('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markierten Text manuell kopieren.'}};
 $('handoffChat').onclick=()=>{if(!$('exportPrompt').value)return;if($('prompt').value.trim()&&!window.confirm('Vorhandenen Chatentwurf ersetzen?'))return;$('prompt').value=$('exportPrompt').value;selectTab('chat');$('prompt').focus()};
 
+let roadmapGeneration=0;
 async function loadRoadmap(){
- const btn=$('refreshRoadmap');if(btn.disabled)return;btn.disabled=true;$('roadmapStatus').textContent='Lade Aufgaben …';$('roadmapList').replaceChildren();
- try{const d=await request('/api/ecosystem/roadmap');if(!Array.isArray(d.tasks))throw Error('Ungültige Roadmap-Antwort');
+ const btn=$('refreshRoadmap');if(btn.disabled)return;const gen=++roadmapGeneration;btn.disabled=true;$('roadmapStatus').textContent='Lade Aufgaben …';$('roadmapList').replaceChildren();
+ try{const d=await request('/api/ecosystem/roadmap');if(gen!==roadmapGeneration)return;if(!Array.isArray(d.tasks))throw Error('Ungültige Roadmap-Antwort');
  for(const task of d.tasks){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};card.append(title,meta,revision,button);$('roadmapList').append(card)}
  $('roadmapStatus').textContent=d.tasks.length+' gespeicherte Aufgaben';
- }catch(e){$('roadmapStatus').textContent='Fehler: '+e.message}finally{btn.disabled=false}
+ }catch(e){if(gen===roadmapGeneration)$('roadmapStatus').textContent='Fehler: '+e.message}finally{if(gen===roadmapGeneration)btn.disabled=false}
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
- sessionStorage.removeItem('nf-token');scanGeneration++;scanning=false;repositories=[];selectedRepo=null;messages.length=0;
+ sessionStorage.removeItem('nf-token');roadmapGeneration++;$('refreshRoadmap').disabled=false;scanGeneration++;scanning=false;repositories=[];selectedRepo=null;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
  $('roadmapList').replaceChildren();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
