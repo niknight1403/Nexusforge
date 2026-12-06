@@ -1,0 +1,8 @@
+{
+  "blockers": [
+    {"id":"M1-LIVE-CREDENTIALS","status":"open","evidence":"No NEXUSFORGE_GITHUB_TOKEN or NEXUSFORGE_ACCESS_TOKEN was available to the application; the GitHub CLI credential is not retrievable as an application secret. Listing repository Actions secrets returned HTTP 403.","impact":"Real credential-backed discovery, candidate acceptance and authenticated UI end-to-end verification remain unverified."},
+    {"id":"CONTAINER-RUNTIME","status":"open","evidence":"The Docker client is present but no usable Docker daemon was reachable in this workspace.","impact":"The local Docker restart acceptance cannot run here; prior CI evidence covers an older commit only."},
+    {"id":"ANDROID-RELEASE","status":"open","evidence":"Java, Gradle, adb and Android emulator were not available in this workspace; no authorized production signing key was verified.","impact":"Android installation, emulator acceptance and signed production APK are not verified."},
+    {"id":"REMOTE-INTEGRATIONS","status":"open","evidence":"Real DeepAgent, Agentforge2 and approved zero-cost LLM endpoints and credentials were not established.","impact":"No agent, provider or production integration can be marked verified."}
+  ]
+}

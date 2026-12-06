@@ -1,0 +1,9 @@
+{
+  "integrations": [
+    {"name":"GitHub repository discovery","implementation":"present", "live_acceptance":"not verified", "credential":"not configured for application"},
+    {"name":"Ollama","implementation":"present", "live_acceptance":"not verified", "policy":"loopback only by default"},
+    {"name":"Groq, OpenRouter, Gemini","implementation":"present", "live_acceptance":"not verified", "policy":"disabled unless cost-risk opt-in is set"},
+    {"name":"DeepAgent", "implementation":"not verified", "live_acceptance":"not verified"},
+    {"name":"Agentforge2", "implementation":"not verified", "live_acceptance":"not verified"}
+  ]
+}

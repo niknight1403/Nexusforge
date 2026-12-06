@@ -31,10 +31,13 @@ func configured() []Provider {
   {"Gemini", env("GEMINI_MODEL", "gemini-2.0-flash"), "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", os.Getenv("GEMINI_API_KEY")},
  }
  out := make([]Provider, 0, len(options))
- for _, v := range options { if v.key != "" { out = append(out, Provider{Name:v.name, Model:v.model, Endpoint:v.endpoint, Key:v.key}) } }
+ allowRemote := os.Getenv("NEXUSFORGE_ALLOW_REMOTE_LLM") == "true"
+ if allowRemote {
+  for _, v := range options { if v.key != "" { out = append(out, Provider{Name:v.name, Model:v.model, Endpoint:v.endpoint, Key:v.key}) } }
+ }
  if endpoint := os.Getenv("OLLAMA_BASE_URL"); endpoint != "" {
   parsed, err := url.Parse(endpoint)
-  if err == nil && parsed.Hostname() != "" && parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" && (parsed.Scheme == "https" || (parsed.Scheme == "http" && isLoopback(parsed.Hostname()))) {
+  if err == nil && parsed.Hostname() != "" && parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" && ((isLoopback(parsed.Hostname()) && (parsed.Scheme == "http" || parsed.Scheme == "https")) || (allowRemote && parsed.Scheme == "https")) {
    out = append(out, Provider{Name:"Ollama", Model:env("OLLAMA_MODEL","llama3.2"), Endpoint:strings.TrimRight(endpoint,"/")+"/v1/chat/completions"})
   }
  }

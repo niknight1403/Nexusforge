@@ -1,0 +1,11 @@
+{
+  "source_branch": "feat/ecosystem-discovery",
+  "source_commit": "b00a16c5f6e9fa2c8a663494f9cdb8f187b1da08",
+  "working_branch": "v0/m1-recovery",
+  "active_milestone": "M1",
+  "active_sprint": 13,
+  "status": "blocked_on_live_acceptance",
+  "completed_work": ["Disable remote LLM routes by default until explicit cost approval", "Go build, tests, race detector and vet executed locally"],
+  "next_actions": ["Provide authorized GitHub inventory credentials and NexusForge access token through protected configuration", "Execute live roadmap acceptance against two accessible repositories", "Verify persistent storage across a real restart and complete authenticated mobile acceptance"],
+  "automatic_continuation": "not configured; no independent execution service was verified"
+}

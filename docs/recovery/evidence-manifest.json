@@ -1,0 +1,15 @@
+{
+  "baseline_commit": "b00a16c5f6e9fa2c8a663494f9cdb8f187b1da08",
+  "baseline_ci": [
+    {"name":"Go backend checks","run_id":47582396516,"conclusion":"success"},
+    {"name":"Secret hygiene","run_id":47582396520,"conclusion":"success"},
+    {"name":"Roadmap volume persistence","run_id":47582396579,"conclusion":"success"}
+  ],
+  "working_tree_checks": [
+    {"name":"go vet ./...","result":"passed"},
+    {"name":"go test -race ./...","result":"passed"},
+    {"name":"go build ./...","result":"passed"},
+    {"name":"mobile browser preview","result":"partial: page and Integration Factory open; synchronization requires a configured access token"}
+  ],
+  "not_verified": ["real GitHub credential-backed M1 flow", "container restart on this software state", "Android emulator", "production deployment", "agent and LLM live acceptance", "two complete end-to-end runs"]
+}
