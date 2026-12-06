@@ -31,14 +31,24 @@
       "durable deployment storage verification"
     ],
     "latest_head_ci": {
-      "commit": "a50f2cfaaaca81003d6e8f737f1448a0cb11a27c",
+      "commit": "172ba787778b4414d7c4bdebf10d647b1a95b1df",
       "runs": [
-        47579481768,
-        47579481840,
-        47579481812
+        47604496292,
+        47604496282,
+        47604496277,
+        47604496313
       ],
       "conclusion": "success",
-      "scope": "backend, secret hygiene, volume persistence; not live or Android acceptance"
+      "scope": "Go backend, secret hygiene, Docker volume persistence, Android debug build; real credential-backed and UI acceptance pending"
+    },
+    "integration": {
+      "branch": "v0/m1-recovery",
+      "pull_request": 3,
+      "includes_pull_requests": [
+        1,
+        2
+      ],
+      "android_artifact_id": 15968676118
     }
   }
 }
