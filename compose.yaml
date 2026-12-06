@@ -7,6 +7,9 @@ services:
         required: true
     environment:
       NEXUSFORGE_ADDR: 0.0.0.0:8080
+      NEXUSFORGE_ECOSYSTEM_DIR: /var/lib/nexusforge
+    volumes:
+      - nexusforge-data:/var/lib/nexusforge
     ports:
       - "127.0.0.1:8080:8080"
     read_only: true
@@ -14,3 +17,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+volumes:
+  nexusforge-data:
