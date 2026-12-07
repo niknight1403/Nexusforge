@@ -27,8 +27,7 @@ var taskIDPattern=regexp.MustCompile("^[a-f0-9]{64}$")
 // Accept records an investigation only; it never dispatches an agent.
 func (r Roadmap) Accept(b Blueprint)(RoadmapTask,error){
  if r.Dir==""||b.Source==""||b.Target==""||strings.EqualFold(b.Source,b.Target)||b.Category==""||!revisionPattern.MatchString(b.Revision)||b.Status!="investigation-required"||len(b.Evidence)==0||b.Prompt=="" {return RoadmapTask{},errors.New("invalid roadmap blueprint")}
- key:=sha256.Sum256([]byte(strings.ToLower(b.Source)+"\n"+strings.ToLower(b.Target)+"\n"+b.Revision+"\n"+b.Category))
- id:=hex.EncodeToString(key[:])
+ id:=roadmapID(b)
  dir:=filepath.Join(r.Dir,"roadmap")
  if err:=os.MkdirAll(dir,0700);err!=nil{return RoadmapTask{},err}
  path:=filepath.Join(dir,id+".json")
@@ -47,11 +46,15 @@ func (r Roadmap) Accept(b Blueprint)(RoadmapTask,error){
  }
  return task,nil
 }
+func roadmapID(b Blueprint) string {
+ key:=sha256.Sum256([]byte(strings.ToLower(b.Source)+"\n"+strings.ToLower(b.Target)+"\n"+b.Revision+"\n"+b.Category))
+ return hex.EncodeToString(key[:])
+}
 func readTask(path,id string)(RoadmapTask,error){
  f,err:=os.Open(path);if err!=nil{return RoadmapTask{},err};defer f.Close()
  data,err:=io.ReadAll(io.LimitReader(f,maxSnapshotBytes+1));if err!=nil{return RoadmapTask{},err}
  var t RoadmapTask
- if len(data)>maxSnapshotBytes||json.Unmarshal(data,&t)!=nil||t.ID!=id||t.CreatedAt.IsZero()||t.Status!="planned"{return RoadmapTask{},errors.New("invalid roadmap record")}
+ if len(data)>maxSnapshotBytes||json.Unmarshal(data,&t)!=nil||t.ID!=id||roadmapID(t.Blueprint)!=id||t.CreatedAt.IsZero()||t.Status!="planned"{return RoadmapTask{},errors.New("invalid roadmap record")}
  return t,nil
 }
 func(r Roadmap) List()([]RoadmapTask,error){

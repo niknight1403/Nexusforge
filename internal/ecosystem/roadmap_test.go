@@ -2,6 +2,9 @@ package ecosystem
 
 import (
  "strings"
+ "encoding/json"
+ "os"
+ "path/filepath"
  "testing"
 )
 
@@ -16,4 +19,16 @@ func TestRoadmapPersistence(t *testing.T){
  items,err:=(Roadmap{Dir:dir}).List();if err!=nil||len(items)!=1||items[0].ID!=first.ID{t.Fatalf("persisted items=%+v err=%v",items,err)}
  b.Target=b.Source
  if _,err:=r.Accept(b);err==nil{t.Fatal("self integration accepted")}
+}
+
+func TestRoadmapRejectsMismatchedStoredBlueprint(t *testing.T){
+ r:=Roadmap{Dir:t.TempDir()}
+ s:=Snapshot{Repository:"owner/source",Revision:strings.Repeat("a",40),ManifestFound:true,Analysis:ManifestAnalysis{Evidence:[]Evidence{{Path:"package.json",Dependency:"bullmq",Category:"event-stream-queue"}}}}
+ b:=Candidates(s,"owner/target",[]string{"event-stream-queue"})[0]
+ task,err:=r.Accept(b);if err!=nil{t.Fatal(err)}
+ task.Blueprint.Target="owner/other"
+ data,err:=json.Marshal(task);if err!=nil{t.Fatal(err)}
+ if err=os.WriteFile(filepath.Join(r.Dir,"roadmap",task.ID+".json"),data,0600);err!=nil{t.Fatal(err)}
+ if _,err=r.List();err==nil{t.Fatal("mismatched stored blueprint accepted")}
+ if _,err=r.Accept(b);err==nil{t.Fatal("mismatched duplicate accepted")}
 }
