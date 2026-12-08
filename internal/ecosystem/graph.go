@@ -40,6 +40,7 @@ type GraphRepo struct {
  LastScannedAt time.Time `json:"lastScannedAt"`
  Stack []string `json:"stack"`
  Entrypoints []string `json:"entrypoints"`
+ Scripts []string `json:"scripts"`
  Dependencies map[string]string `json:"dependencies"`
  Capabilities []string `json:"capabilities"`
  Evidence []GraphEvidence `json:"evidence"`
@@ -138,6 +139,8 @@ var graphSafeDependency=regexp.MustCompile("^[A-Za-z0-9_@./+-]{1,160}$")
 var graphSafeVersion=regexp.MustCompile("^[vV]?[0-9.*^~<>=| ,!+-]{1,100}$")
 var graphRequirementLine=regexp.MustCompile("^([A-Za-z0-9_.-]+)(?:\\[[^]]+\\])?\\s*((?:[<>=!~].*)?)$")
 var graphQuotedRequirement=regexp.MustCompile("[\"']([A-Za-z0-9_.-]+(?:\\[[^]]+\\])?(?:\\s*[<>=!~][^\"']*)?)[\"']")
+var graphGradleDep=regexp.MustCompile("(?:implementation|api|runtimeOnly|testImplementation)\\s*\\(?\\s*[\"']([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):([^\"']+)[\"']")
+var graphWorkflowUse=regexp.MustCompile("(?m)^\\s*(?:-\\s*)?uses:\\s*['\"]?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@")
 var graphDependencySignals=map[string]string{
  "expo":"mobile-expo","react-native":"mobile-react-native","openai":"llm-routing","litellm":"llm-routing","ollama":"llm-routing","openrouter":"llm-routing","@openrouter/ai-sdk-provider":"llm-routing","@modelcontextprotocol/sdk":"mcp-tools","mcp":"mcp-tools","pg":"postgres-db","psycopg":"postgres-db","psycopg2":"postgres-db","asyncpg":"postgres-db","postgres":"postgres-db","@trpc/server":"api-interface","fastapi":"api-interface","express":"api-interface","bullmq":"event-stream-queue","stripe":"payment-integration","expo-audio":"audio-dsp","expo-av":"audio-media","react-native-midi":"hardware-audio-media","librosa":"audio-dsp","pyaudio":"audio-dsp",
 }
@@ -146,7 +149,7 @@ func graphOrdered(values map[string]bool)[]string{out:=make([]string,0,len(value
 func analyzeGraphSource(ctx context.Context,in GraphInput,src graphSource,now time.Time)(GraphRepo,error){
  r:=GraphRepo{ID:in.ID,Name:in.Name,SourceType:in.Source,Revision:src.revision,LastScannedAt:now,Dependencies:map[string]string{},Evidence:[]GraphEvidence{},Warnings:[]string{}}
  r.Hygiene=GraphHygiene{LeakedEnvFiles:[]string{},SensitivePaths:[]string{},BuildArtifacts:[]string{}}
- stacks,tags,entries,envPaths,sensitive,artifacts:=map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{}
+ stacks,tags,entries,envPaths,sensitive,artifacts,scripts:=map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{}
  add:=func(tag,path,signal string){tags[tag]=true;r.Evidence=append(r.Evidence,GraphEvidence{tag,path,signal})}
  dep:=func(path,name,version string){
   if !graphSafeDependency.MatchString(name){return}
@@ -169,19 +172,21 @@ func analyzeGraphSource(ctx context.Context,in GraphInput,src graphSource,now ti
   if strings.HasSuffix(low,".pem")||strings.HasSuffix(low,".key")||strings.HasSuffix(low,".jks")||strings.HasSuffix(low,".keystore")||name=="id_rsa"||name=="id_ed25519"{sensitive[p]=true}
   if strings.HasSuffix(low,".apk")||strings.HasSuffix(low,".aab")||strings.HasSuffix(low,".ipa")||strings.Contains("/"+low,"/node_modules/")||strings.Contains("/"+low,"/dist/")||strings.Contains("/"+low,"/build/"){artifacts[p]=true}
   switch name{case "main.go","main.py","app.py","server.py","index.ts","index.js","main.kt","mainactivity.kt","mainactivity.java","app.tsx","app.js":entries[p]=true}
+  if strings.HasPrefix(p,".github/workflows/")&&(strings.HasSuffix(name,".yml")||strings.HasSuffix(name,".yaml"))&& (e.Mode=="100644"||e.Mode=="100755"){r.Hygiene.HasCIWorkflow=true;add("ci-github-actions",p,"tracked workflow file")}
   if !graphManifestPath(p){continue}
   if e.Mode!="100644"&&e.Mode!="100755"{r.Warnings=append(r.Warnings,"non-regular manifest skipped: "+p);continue}
-  count++;if count>graphManifestLimit{return GraphRepo{},errors.New("manifest limit exceeded")}
+  count++;if count>graphManifestLimit{r.Warnings=append(r.Warnings,"manifest budget exceeded; skipped: "+p);continue}
   if e.Size>graphBlobLimit{r.Warnings=append(r.Warnings,"oversized manifest skipped: "+p);continue}
   data,err:=src.read(ctx,e);if err!=nil{return GraphRepo{},fmt.Errorf("cannot read manifest %s: %w",p,err)}
   if len(data)>graphBlobLimit{return GraphRepo{},errors.New("manifest exceeds read limit")}
   text:=string(data);lower:=strings.ToLower(text)
   switch name{
   case "package.json":
-   var manifest struct{Dependencies map[string]string `json:"dependencies"`;DevDependencies map[string]string `json:"devDependencies"`;Main string `json:"main"`}
+   var manifest struct{Dependencies map[string]string `json:"dependencies"`;DevDependencies map[string]string `json:"devDependencies"`;Main string `json:"main"`;Scripts map[string]string `json:"scripts"`}
    if !strings.HasPrefix(strings.TrimSpace(text),"{")||json.Unmarshal(data,&manifest)!=nil{r.Warnings=append(r.Warnings,"invalid JSON: "+p);continue}
    stacks["JavaScript"]=true
    for _,deps:=range []map[string]string{manifest.Dependencies,manifest.DevDependencies}{keys:=make([]string,0,len(deps));for k:=range deps{keys=append(keys,k)};sort.Strings(keys);for _,k:=range keys{dep(p,k,deps[k]);if k=="typescript"{stacks["TypeScript"]=true};if k=="expo"{stacks["Expo"]=true};if k=="react-native"{stacks["React Native"]=true}}}
+   for k:=range manifest.Scripts{if graphSafeDependency.MatchString(k){scripts[p+":"+k]=true}}
    if manifest.Main!=""&&graphSafeDependency.MatchString(manifest.Main)&&!strings.Contains(manifest.Main,".."){entries[filepath.ToSlash(filepath.Join(filepath.Dir(p),manifest.Main))]=true}
   case "requirements.txt":
    stacks["Python"]=true
@@ -199,7 +204,15 @@ func analyzeGraphSource(ctx context.Context,in GraphInput,src graphSource,now ti
     if section=="[tool.poetry.dependencies]"||strings.HasPrefix(section,"[tool.poetry.group.")&&strings.HasSuffix(section,".dependencies]"){k,v,ok:=strings.Cut(line,"=");if ok{dep(p,strings.TrimSpace(k),strings.Trim(strings.TrimSpace(v),"\"'"))}}
    }
    if inDeps{r.Warnings=append(r.Warnings,"incomplete dependency array: "+p)}
-  case "go.mod":stacks["Go"]=true
+  case "go.mod":
+   stacks["Go"]=true
+   inRequire:=false
+   for _,line:=range strings.Split(text,"\n"){
+    fields:=strings.Fields(strings.SplitN(line,"//",2)[0]);if len(fields)==0{continue}
+    if fields[0]=="require"{if len(fields)==2&&fields[1]=="("{inRequire=true;continue};if len(fields)>=3{dep(p,fields[1],fields[2])};continue}
+    if fields[0]==")"{inRequire=false;continue}
+    if inRequire&&len(fields)>=2{dep(p,fields[0],fields[1])}
+   }
   case "cargo.toml":stacks["Rust"]=true
   case "pubspec.yaml":stacks["Dart/Flutter"]=true;add("mobile-flutter",p,"pubspec.yaml")
   case "dockerfile":add("container-build",p,"Dockerfile")
@@ -207,12 +220,15 @@ func analyzeGraphSource(ctx context.Context,in GraphInput,src graphSource,now ti
    stacks["Gradle"]=true
    if strings.Contains(lower,"com.android.application")||strings.Contains(lower,"com.android.library"){stacks["Android"]=true;add("android-build",p,"Android plugin")}
    if strings.Contains(lower,"org.jetbrains.kotlin.android")||strings.Contains(lower,"kotlin-android"){stacks["Kotlin"]=true;add("android-kotlin",p,"Kotlin Android plugin")}
+   for _,m:=range graphGradleDep.FindAllStringSubmatch(text,-1){dep(p,m[1]+"/"+m[2],m[3])}
   default:
-   if strings.HasPrefix(p,".github/workflows/"){r.Hygiene.HasCIWorkflow=true;add("ci-github-actions",p,"workflow file")}
+   for _,m:=range graphWorkflowUse.FindAllStringSubmatch(text,-1){
+    switch m[1]{case "actions/setup-go":add("ci-go",p,m[1]);case "actions/setup-node":add("ci-node",p,m[1]);case "actions/setup-python":add("ci-python",p,m[1]);case "actions/setup-java","reactivecircus/android-emulator-runner":add("ci-android",p,m[1])}
+   }
   }
  }
  for _,p:=range src.unignored{envPaths[p]=true}
- r.Stack=graphOrdered(stacks);r.Entrypoints=graphOrdered(entries);r.Capabilities=graphOrdered(tags)
+ r.Stack=graphOrdered(stacks);r.Entrypoints=graphOrdered(entries);r.Scripts=graphOrdered(scripts);r.Capabilities=graphOrdered(tags)
  r.Hygiene.LeakedEnvFiles=graphOrdered(envPaths);r.Hygiene.SensitivePaths=graphOrdered(sensitive);r.Hygiene.BuildArtifacts=graphOrdered(artifacts)
  r.Hygiene.Status="green"
  if !r.Hygiene.HasReadme||!r.Hygiene.HasGitignore||!r.Hygiene.HasEnvExample||!r.Hygiene.HasCIWorkflow||len(r.Warnings)>0{r.Hygiene.Status="warn"}
