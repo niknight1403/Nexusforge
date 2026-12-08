@@ -54,7 +54,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 42 | Eine Roadmap-Karte kann ihren Speicherbeleg ausdrücklich prüfen, ohne einen Auftrag zu starten. Chromium bestätigt den realen GET-Beleg bei gleichzeitig defektem anderem Eintrag und blockierter Listenaktualisierung. |
 
-Der **nächste** Sprint macht den einzelnen geprüften Beleg als begrenzten Text exportierbar. Die restliche Reihenfolge
+| 43 | Nach erfolgreicher Einzelprüfung lässt sich ein minimaler JSON-Beleg speichern, ohne Prompt, Zugangsdaten oder Agentenstatus. Chromium prüft den tatsächlichen Download und exakte erlaubte Felder. |
+
+Der **nächste** Sprint ergänzt die unabhängige Regressionsprüfung gegen veraltete Einzelbelege bei einem Zugriffs- und Ansichtswechsel, ohne die gespeicherte Roadmap anzufassen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

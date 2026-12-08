@@ -324,12 +324,21 @@ let roadmapReceiptRequest=null;
 function resetRoadmapReceipt(){
  roadmapReceiptRequest?.abort();roadmapReceiptRequest=null;
 }
-async function verifyRoadmapReceipt(task,button,status){
+function downloadRoadmapReceipt(task){
+ const b=task.blueprint;
+ const bundle={schema:'nexusforge-roadmap-receipt/v1',id:task.id,status:task.status,created_at:task.created_at,
+  source:b.source,target:b.target,category:b.category,revision:b.revision,evidence:'stored-task-only'};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(bundle,null,2)+'\n'],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='nexusforge-beleg-'+task.id.slice(0,12)+'.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function verifyRoadmapReceipt(task,button,status,exportButton){
  if(button.disabled)return;
  resetRoadmapReceipt();
  const controller=new AbortController(), accessGen=accessGeneration;
  roadmapReceiptRequest=controller;button.disabled=true;
  const current=()=>accessGen===accessGeneration&&roadmapReceiptRequest===controller&&status.isConnected;
+ exportButton.hidden=true;exportButton.onclick=null;
  status.textContent='Prüfe einzelnen Beleg …';
  try{
   const result=await request('/api/ecosystem/roadmap/'+encodeURIComponent(task.id),undefined,controller.signal);
@@ -339,6 +348,8 @@ async function verifyRoadmapReceipt(task,button,status){
     result.blueprint.category!==task.blueprint.category||result.blueprint.revision!==task.blueprint.revision)
    throw Error('Ungültiger Beleg');
   status.textContent='Speicherung bestätigt · '+result.id.slice(0,12)+'. Keine Ausführung.';
+  exportButton.onclick=()=>{if(accessGen===accessGeneration&&exportButton.isConnected)downloadRoadmapReceipt(result)};
+  exportButton.hidden=false;
  }catch(e){
   if(!current())return;
   if(e.status===401||e.status===403){clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.'}
@@ -396,7 +407,7 @@ function renderRoadmap(){
  roadmapPage=Math.min(roadmapPage,last);
  const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
  const next=document.createDocumentFragment();
- for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',receipt.id);verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt);card.append(title,meta,revision,button,verify,receipt);next.append(card)}
+ for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
  list.replaceChildren(next);
  $('roadmapPages').hidden=last===0;
  $('roadmapPrevious').disabled=roadmapPage===0;$('roadmapNext').disabled=roadmapPage===last;

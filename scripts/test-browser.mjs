@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -138,6 +138,8 @@ try {
   assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   await statusText('roadmapList', blueprint.revision);
+  const exportReceipt=el('roadmapList').getByRole('button',{name:'Prüfbeleg als JSON speichern'});
+  assert.equal(await exportReceipt.isVisible(),false);
   const unreadablePath=join(storage,'roadmap','b'.repeat(64)+'.json');
   await writeFile(unreadablePath,'{}',{mode:0o600});
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',503);
@@ -147,6 +149,15 @@ try {
   assert.equal((await lookup).status(),200);
   await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
   assert.match(await el('roadmapReceipt-'+id).textContent(),/Keine Ausführung/);
+  const downloadWait=page.waitForEvent('download');
+  await exportReceipt.click();
+  const checkedDownload=await downloadWait;
+  assert.equal(checkedDownload.suggestedFilename(),'nexusforge-beleg-'+id.slice(0,12)+'.json');
+  const receiptJSON=JSON.parse(await readFile(await checkedDownload.path(),'utf8'));
+  assert.deepEqual(receiptJSON,{schema:'nexusforge-roadmap-receipt/v1',id,status:'planned',
+    created_at:'2026-01-01T00:00:00Z',source:blueprint.source,target:blueprint.target,
+    category:blueprint.category,revision:blueprint.revision,evidence:'stored-task-only'});
+
   await rm(unreadablePath);
   await writeFile(taskPath, '{}');
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 503);
