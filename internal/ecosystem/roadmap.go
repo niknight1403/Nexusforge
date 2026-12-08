@@ -41,10 +41,28 @@ func (r Roadmap) Accept(b Blueprint)(RoadmapTask,error){
  if err=f.Close();err!=nil{return RoadmapTask{},err}
  // A hard link publishes a complete file without replacing an existing task.
  if err=os.Link(f.Name(),path);err!=nil{
-  if os.IsExist(err){return readTask(path,id)}
+  if os.IsExist(err){
+   existing,readErr:=readTask(path,id);if readErr!=nil{return RoadmapTask{},readErr}
+   if syncErr:=syncRoadmapEntries(dir,r.Dir);syncErr!=nil{return RoadmapTask{},syncErr}
+   return existing,nil
+  }
   return RoadmapTask{},err
  }
+ if err=syncRoadmapEntries(dir,r.Dir);err!=nil{return RoadmapTask{},err}
  return task,nil
+}
+
+// Sync the published link and the roadmap-directory entry before reporting
+// success. An interrupted or uncertain write can be retried idempotently.
+func syncRoadmapEntries(paths ...string) error {
+ for _,path:=range paths {
+  d,err:=os.Open(path);if err!=nil{return err}
+  err=d.Sync()
+  closeErr:=d.Close()
+  if err!=nil{return err}
+  if closeErr!=nil{return closeErr}
+ }
+ return nil
 }
 func roadmapID(b Blueprint) string {
  key:=sha256.Sum256([]byte(strings.ToLower(b.Source)+"\n"+strings.ToLower(b.Target)+"\n"+b.Revision+"\n"+b.Category))

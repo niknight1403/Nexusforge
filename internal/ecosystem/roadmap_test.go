@@ -32,3 +32,9 @@ func TestRoadmapRejectsMismatchedStoredBlueprint(t *testing.T){
  if _,err=r.List();err==nil{t.Fatal("mismatched stored blueprint accepted")}
  if _,err=r.Accept(b);err==nil{t.Fatal("mismatched duplicate accepted")}
 }
+
+func TestRoadmapDirectorySyncRejectsMissingStorage(t *testing.T) {
+ dir:=t.TempDir()
+ if err:=syncRoadmapEntries(dir);err!=nil {t.Fatalf("temporary storage could not sync: %v",err)}
+ if err:=syncRoadmapEntries(dir,filepath.Join(dir,"missing"));!os.IsNotExist(err) {t.Fatalf("missing child was accepted: %v",err)}
+}

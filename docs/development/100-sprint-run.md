@@ -12,9 +12,10 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 3 | Lange Chats bleiben innerhalb der HTTP-Grenzen; der sichtbare Verlauf bleibt erhalten. Der echte JS-Payload-Builder mit 17 Turns und UTF-8-Grenzfall geprüft. |
 | 4 | Wiederholbares Gate für einen sauberen Git-Checkpoint. Das Gate prüft Race-Tests, Vet, Build und Chat-Payload in einer Reihenfolge. |
 | 5 | Roadmap-Aufgabe überlebt das Ende und den Neustart des HTTP-Prozesses. Zwei getrennte Loopback-Prozesse lesen dieselbe gespeicherte ID, Erstellzeit und Aufgabe. |
+| 6 | Bestätigte Roadmap-Einträge synchronisieren Datei und Verzeichnis; eine ungewisse Speicherung kann ohne Duplikate erneut versucht werden. Roadmap-Tests lokal grün. |
 
-Der **nächste** Sprint sichert die Roadmap-Verzeichniseinträge bei bestätigten Schreibvorgängen.
-Danach folgen Android-Hauptframe-Fehler, Datenlimit und
+Der **nächste** Sprint behandelt Android-Hauptframe-Fehler.
+Danach folgen Datenlimit und
 parallele Roadmap-Zugriffe, klare Trennung von Liveness und Provider-Bereitschaft,
 isolierter Browser-Abnahmepfad und Betriebsdokumentation. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
