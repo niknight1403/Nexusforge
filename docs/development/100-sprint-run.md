@@ -4,7 +4,6 @@ Dieser Lauf zählt 100 **neue** Entwicklungssprints. Er überschreibt weder die
 M1-Live-Abnahme (Sprint 13 noch offen) noch historische Portfolio-Nachweise.
 Basis: Draft #3, `e0d5567f2208dcc96d429736754754e87f704d3d`.
 Arbeitsbranch: `integration/sprint-loop-100`.
-
 | Nr. | Ergebnis und Einzelprüfung |
 |---|---|
 | 1 | Portfolio-Checkpoint akzeptiert 11 und höhere Sprintnummern. Roundtrips 10, 11, 100, 101 geprüft. |
@@ -17,24 +16,17 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 8 | Modellkatalog kennzeichnet Konfiguration statt Live-Bereitschaft; ein Test belegt, dass die Abfrage weder Inferenz aufruft noch Endpunkte oder Schlüssel ausgibt. |
 | 9 | Maximal 1.000 eindeutige Roadmap-Aufgaben auf einem privaten Volume mit gemeinsamem Dateischloss. Tests mit zwei separaten Linux-Prozessen, Wiederholung am Limit und HTTP 409 für eine neue Aufgabe. |
 | 10 | Verzögerte Antworten an frühere Zugriffssitzungen werden verworfen. Echte UI-Handler im JS-Test gegen A→B→A-Tokenwechsel und verspätete Fehler geprüft. |
-
 | 11 | Echter isolierter Chromium-Smoke-Test bei 390 px: Auth 401/200, 4 Tabs ohne Überlauf, Providerstatus und gespeicherter Roadmap-Auftrag nach Prozessneustart. Kein externer Zugriff. |
-
 | 12 | Betriebsanleitung trennt lokales Gate, CI-Container, echten GitHub-Test und Zielserver. Pfade, Token, Datenvolume und Fehlerfälle gegen Code und Workflow abgeglichen. |
-
 | 13 | Dieselben Blueprint-Regeln gelten beim Speichern, Lesen und Wiederholen. Drei beschädigte Datensätze mit unveränderter ID abgewiesen, ohne sie zu überschreiben. |
-
 | 14 | Live-Workflow bindet den Nachweis an die ID und den Hash des ganzen Auftrags vor der Container-Ersetzung. Vier lokale HTTP-Fixture-Tests, inklusive Prüfung ohne GitHub-Neuabfrage und unveränderter ID mit abweichenden Inhalten. |
-
 | 15 | Receipt- und JS-Regressionen werden als obligatorischer Teil der Go-CI ausgeführt. Skriptänderungen auf Main lösen den Workflow ebenfalls aus. Lokale Kommandos und Workflow-Syntax geprüft. |
-
 | 16 | Mobile Roadmap unterscheidet leere Liste, temporären Lesefehler und abgewiesenen Zugriff. Chromium prüft echten HTTP 503 mit sichtbarem Altstand, Erholung und HTTP 401 mit gelöschtem Export. |
-
 | 17 | Speicherbestätigung und Listenstatus getrennt; volle Roadmap, veralteter Kandidat und unbestätigter Versuch bekommen eigene Rückmeldungen. Chromium prüft POST-Antworten mit HTTP-Fixtures und echten GET-Fehler des lokalen Go-Dienstes. |
-
 | 18 | Projektgraph und Listenalternative behalten bei Tastaturaktivierung den Fokus und markieren das gewählte Projekt. Chromium bei 390 px prüft Enter, Leertaste, Tab-Reihenfolge und sichtbare Projektdetails. |
+| 19 | Projektliste paginiert alle Filtertreffer bei maximal 50 sichtbaren Einträgen; das Diagramm bleibt auf 200 begrenzt. Chromium erreicht und selektiert Projekt 201, prüft Rücknavigation und Filter-Reset. |
 
-Der **nächste** Sprint macht Projekte jenseits der Diagrammgrenze in der Liste erreichbar. Die restliche Reihenfolge
+Der **nächste** Sprint erleichtert die direkte Suche im Projektgraphen und der Projektliste. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -163,7 +163,8 @@ try {
   const candidatesPath = url => url.origin === origin && url.pathname === '/api/ecosystem/candidates';
   const roadmapPath = origin + '/api/ecosystem/roadmap';
   await page.route(repositoriesPath, route => route.fulfill({ json: {
-    repositories: [{id: 1, full_name: blueprint.source}, {id: 2, full_name: blueprint.target}],
+    repositories: [{id: 1, full_name: blueprint.source, language:'Go'}, {id: 2, full_name: blueprint.target, language:'Go'},
+      ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go'}))],
     retrieved_at: '2026-01-01T00:00:00Z',
   } }));
   await page.route(candidatesPath, route => route.fulfill({ json: {candidates: [blueprint], manifest_found: true} }));
@@ -178,7 +179,7 @@ try {
   });
   await el('hubTab').click();
   await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
-  await statusText('inventoryStatus', '2 Repositories');
+  await statusText('inventoryStatus', '201 Repositories');
   await el('networkTab').click();
   const graphSource=el('networkCanvas').getByRole('button',{name:blueprint.source});
   const graphTarget=el('networkCanvas').getByRole('button',{name:blueprint.target});
@@ -199,6 +200,21 @@ try {
   await statusText('networkName',blueprint.source);
   assert.equal(await listSource.evaluate(e=>document.activeElement===e),true);
   console.log('PASS Chromium localhost: project graph and list retain keyboard focus and expose selection');
+  await statusText('networkStatus','Projekte 1–50 von 201');
+  assert.equal(await el('networkCanvas').locator('g[role=button]').count(),200);
+  assert.equal(await el('networkList').getByRole('button').count(),50);
+  for(let i=0;i<4;i++)await el('networkNext').click();
+  await statusText('networkStatus','Projekte 201–201 von 201');
+  const lastRepo=el('networkList').getByRole('button',{name:'fixture/repo-201'});
+  assert.equal(await lastRepo.evaluate(e=>document.activeElement===e),true);
+  assert.equal(await el('networkNext').isDisabled(),true);
+  await lastRepo.click();
+  await statusText('networkName','fixture/repo-201');
+  await el('networkPrevious').click();
+  await statusText('networkStatus','Projekte 151–200 von 201');
+  await el('networkLanguage').selectOption('Go');
+  await statusText('networkStatus','Projekte 1–50 von 201');
+  console.log('PASS Chromium localhost: list reaches project 201 and resets on language change while diagram stays capped');
   await el('matchTab').click();
   await el('matchSource').selectOption(blueprint.source);
   await el('matchTarget').selectOption(blueprint.target);
