@@ -72,11 +72,27 @@ function renderRepos(){
  if(!filtered.length){const p=document.createElement('p');p.textContent='Keine passenden Projekte';list.append(p)}
 }
 $('repoSearch').oninput=renderRepos;
+function replaceInventory(next){
+ cancelScan();repositories=next;selectedRepo=null;networkPage=0;
+ clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
+ $('scanPanel').hidden=true;$('scanResult').textContent='';
+}
 $('syncRepos').onclick=async()=>{
- const b=$('syncRepos'), generation=accessGeneration;if(b.disabled)return;b.disabled=true;cancelScan();repositories=[];clearMatchResults();refreshMatchProjects();selectedRepo=null;refreshNetworkLanguages();renderNetwork();$('repoList').replaceChildren();$('scanPanel').hidden=true;$('scanResult').textContent='';$('inventoryStatus').textContent='Synchronisiere GitHub …';
- try{const d=await request('/api/ecosystem/repositories');if(generation!==accessGeneration)return;if(!Array.isArray(d.repositories))throw Error('Ungültige Inventarantwort');repositories=d.repositories;refreshMatchProjects();refreshNetworkLanguages();renderNetwork();$('inventoryStatus').textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');renderRepos()}
- catch(e){if(generation===accessGeneration)$('inventoryStatus').textContent='Fehler: '+e.message}
- finally{if(generation===accessGeneration)b.disabled=false}
+ const b=$('syncRepos'), status=$('inventoryStatus'), generation=accessGeneration;
+ if(b.disabled)return;
+ b.disabled=true;$('repoList').setAttribute('aria-busy','true');status.textContent='Synchronisiere GitHub …';
+ try{
+  const d=await request('/api/ecosystem/repositories');
+  if(generation!==accessGeneration)return;
+  if(!Array.isArray(d?.repositories))throw Error('Ungültige Inventarantwort');
+  replaceInventory(d.repositories);
+  status.textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');
+ }catch(e){
+  if(generation!==accessGeneration)return;
+  if(e.status===401||e.status===403){replaceInventory([]);status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';}
+  else status.textContent=repositories.length?'Synchronisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'
+    :'Projekte konnten nicht geladen werden. Erneut versuchen.';
+ }finally{if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
 };
 async function scanRepo(r){
  const name=r.full_name;
@@ -318,6 +334,7 @@ $('token').addEventListener('input',()=>{
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
  $('roadmapList').replaceChildren();$('roadmapList').removeAttribute('aria-busy');$('roadmapSaveStatus').textContent='';$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
+ $('repoList').removeAttribute('aria-busy');
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
  $('status').textContent='Zugriff geändert: Verbindung erneut prüfen.';
 });

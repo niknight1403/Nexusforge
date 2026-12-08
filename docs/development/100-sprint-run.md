@@ -34,8 +34,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 26 | Kandidatenansicht prüft Quelle, Ziel, Kategorie, unveränderliche Revision und Nachweise vor Anzeige oder Übernahme. Chromium weist fünf abweichende Antworten ab und unterscheidet leere von ungültigen Ergebnissen. |
 | 27 | GitHub-Inventar weist bei widersprüchlicher Zuordnung von Repo-ID und Name alle Teilergebnisse ab. Zweite Seite mit beiden Konflikttypen und zulässige Wiederholung mit anderer Großschreibung lokal geprüft. |
 | 28 | Cache akzeptiert nur vollständige positive Auswertungen und bekannte Abhängigkeitszuordnungen. Sechs ungültige Datensätze abgewiesen; lokaler Transporttest lädt eine beschädigte Auswertung anhand der festen Revision neu. |
+| 29 | Erneutes Laden des Projektinventars lässt bei einem vorübergehenden HTTP 502 den letzten Stand sichtbar. HTTP 401 leert die abhängigen Ansichten; 502, Wiederholung und 401 in Chromium geprüft. |
 
-Der **nächste** Sprint prüft die Bedienbarkeit beim erneuten Laden des Projektinventars nach vorübergehendem Ausfall. Die restliche Reihenfolge
+Der **nächste** Sprint prüft die Struktur und Identität geladener Projektdaten, bevor sie in die Oberfläche gelangen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -162,11 +162,14 @@ try {
   const repositoriesPath = origin + '/api/ecosystem/repositories';
   const candidatesPath = url => url.origin === origin && url.pathname === '/api/ecosystem/candidates';
   const roadmapPath = origin + '/api/ecosystem/roadmap';
-  await page.route(repositoriesPath, route => route.fulfill({ json: {
+  let inventoryStatus=200;
+  const healthyInventory={
     repositories: [{id: 1, full_name: blueprint.source, language:'Go'}, {id: 2, full_name: blueprint.target, language:'Go'},
       ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go',default_branch:i===198?'release-rare':'main'}))],
     retrieved_at: '2026-01-01T00:00:00Z',
-  } }));
+  };
+  await page.route(repositoriesPath,route=>route.fulfill({status:inventoryStatus,
+    json:inventoryStatus===200?healthyInventory:{error:'inventory fixture unavailable'}}));
   let candidateRequests=0;
   const acceptedCandidates={candidates:[blueprint],manifest_found:true,revision:blueprint.revision};
   let candidatesBody=acceptedCandidates;
@@ -186,6 +189,16 @@ try {
   await el('hubTab').click();
   await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
   await statusText('inventoryStatus', '201 Repositories');
+  inventoryStatus=502;
+  await clickApi('syncRepos', '/api/ecosystem/repositories', 502);
+  await statusText('inventoryStatus','Letzter geladener Stand sichtbar');
+  assert.equal(await el('repoList').locator('article').count(),201);
+  assert.equal(await el('syncRepos').isEnabled(),true);
+  inventoryStatus=200;
+  await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
+  await statusText('inventoryStatus','201 Repositories');
+  assert.equal(await el('repoList').locator('article').count(),201);
+  console.log('PASS Chromium localhost: inventory keeps previous rows on transient refresh and recovers (HTTP fixture)');
   await el('networkTab').click();
   const graphSource=el('networkCanvas').getByRole('button',{name:blueprint.source});
   const graphTarget=el('networkCanvas').getByRole('button',{name:blueprint.target});
@@ -392,6 +405,13 @@ try {
   await statusText('roadmapSaveStatus', 'Speicherung nicht bestätigt');
   assert.equal(posts, 4);
   await writeFile(taskPath, taskJson);
+  await el('hubTab').click();
+  inventoryStatus=401;
+  await clickApi('syncRepos', '/api/ecosystem/repositories', 401);
+  await statusText('inventoryStatus','Zugriff verweigert');
+  assert.equal(await el('repoList').locator('article').count(),0);
+  assert.equal(await el('matchSource').locator('option').count(),1);
+  await el('matchTab').click();
   await page.unroute(repositoriesPath);
   await page.unroute(candidatesPath);
   await page.unroute(roadmapPath);
