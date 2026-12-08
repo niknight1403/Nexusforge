@@ -168,9 +168,14 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 99 | Unvollständige Antworten der Modellliste gelten nicht als Nachweis, dass keine Routen konfiguriert sind. Chromium prüft drei unvollständige Antworten, einen gültigen leeren Katalog und die erneute echte Abfrage ohne LLM-Aufruf. |
 
-Der **nächste** Sprint fügt das maschinenlesbare Abschluss-Gate für alle 100 nachweisbaren Einträge hinzu. Die restliche Reihenfolge
-entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
-geprüfte Änderung, nicht ein abgehakter Plan.
+| 100 | Das Sprint-Gate prüft die lückenlose Reihenfolge und ob jeder Sprint einen konkreten Nachweistext im Laufprotokoll hat. Regressionen prüfen fehlende, doppelte, vertauschte und leere Einträge; der Abschlussmodus verlangt alle 100. |
+
+## Abschlussprüfung
+
+- Vollständigkeit des Protokolls: `python3 scripts/check-sprint-ledger.py --expected 100`.
+- Lokal: `scripts/sprint-gate.sh --browser` auf einem sauberen Git-Stand. Geprüft werden Go-Race-Tests, Vet, Build, Browser-Logik, Roadmap-Belege und Chromium mit lokalen HTTP-Diensten bei 390 px.
+- GitHub Actions sind ein separater Nachweis am exakten Stand des Draft-PRs.
+- Ein lokaler Modell-Testdienst ersetzt keine echte Inferenz. Die Freigabe auf `main`, ein Release, Android-Geräteabnahme und produktive M1-Abnahme sind nicht Teil dieses Laufs.
 
 ## Ablauf
 

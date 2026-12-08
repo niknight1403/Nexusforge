@@ -34,6 +34,7 @@ test -x "$scratch/nexusforge"
 node scripts/test-chat-window.mjs
 node scripts/test-access-generation.mjs
 python3 scripts/test-roadmap-receipt.py
+python3 scripts/check-sprint-ledger.py --self-test
 if [[ "$browser" == requested ]]; then
   node scripts/test-browser.mjs "$scratch/nexusforge"
   browser=pass
