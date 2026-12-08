@@ -166,7 +166,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 98 | Der gemeinsame Schutz für authentifizierte API-Routen setzt `Cache-Control: no-store` vor der Zugriffskontrolle. Go-Tests prüfen die Header für erfolgreiche und abgewiesene Modelllisten sowie für fehlerhafte Chat- und Roadmap-Antworten. |
 
-Der **nächste** Sprint prüft Äußerungen über Modellrouten bei unvollständiger Verbindungsauskunft. Die restliche Reihenfolge
+| 99 | Unvollständige Antworten der Modellliste gelten nicht als Nachweis, dass keine Routen konfiguriert sind. Chromium prüft drei unvollständige Antworten, einen gültigen leeren Katalog und die erneute echte Abfrage ohne LLM-Aufruf. |
+
+Der **nächste** Sprint fügt das maschinenlesbare Abschluss-Gate für alle 100 nachweisbaren Einträge hinzu. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

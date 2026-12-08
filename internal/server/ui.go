@@ -29,8 +29,18 @@ $('connect').onclick=async()=>{
  try{
   const d=await request('/api/providers',undefined,controller.signal);
   if(!current())return;
+  const text=v=>typeof v==='string'&&v.trim().length>0;
+  if(d?.evidence!=='configuration_only'||!Array.isArray(d.providers)||d.configured_route_count!==d.providers.length||
+   !d.providers.every(p=>text(p?.name)&&text(p.model))){
+   $('status').textContent='Modellkonfiguration nicht verifiziert: unvollständige Antwort.';
+   return;
+  }
   $('status').textContent=d.providers.length?'Konfiguriert, noch nicht live geprüft: '+d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine Modellroute konfiguriert';
- }catch(e){if(current())$('status').textContent=timedOut?'Zeitlimit der Verbindungsprüfung erreicht. Erneut versuchen.':e.message}
+ }catch(e){
+  if(!current())return;
+  if(e.status===401||e.status===403){$('modelEvidence').textContent='';$('status').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.'}
+  else $('status').textContent=timedOut?'Zeitlimit der Verbindungsprüfung erreicht. Erneut versuchen.':'Modellkonfiguration konnte nicht geladen werden. Erneut versuchen.';
+ }
  finally{clearTimeout(deadline);if(current())providerCheck=null}
 };
 // Keep the full on-screen conversation, but send only a contiguous suffix

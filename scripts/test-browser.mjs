@@ -111,10 +111,10 @@ try {
   }
 
   await clickApi('connect', '/api/providers', 401);
-  await statusText('status', 'invalid access token');
+  await statusText('status', 'Zugriff verweigert');
   await el('token').fill('incorrect-test-value');
   await clickApi('connect', '/api/providers', 401);
-  await statusText('status', 'invalid access token');
+  await statusText('status', 'Zugriff verweigert');
   await el('token').fill(token);
   const providers = await clickApi('connect', '/api/providers', 200);
   assert.equal(providers.evidence, 'configuration_only');
@@ -1132,6 +1132,24 @@ try {
   await clickApi('connect','/api/providers',200);
   assert.match(await el('status').textContent(),/Konfiguriert, noch nicht live geprüft/);
   assert.match(await el('modelEvidence').textContent(),/Letzte Chat-Antwort dieser Sitzung/);
+  const providerPath=origin+'/api/providers';
+  let catalogFixture;
+  const fakeCatalog=route=>route.fulfill({status:200,json:catalogFixture});
+  await page.route(providerPath,fakeCatalog);
+  try{
+    for(const bad of [{providers:[]},{evidence:'configuration_only',providers:[],configured_route_count:1},
+       {evidence:'configuration_only',providers:[{name:'fixture'}],configured_route_count:1}]){
+      catalogFixture=bad;
+      await clickApi('connect','/api/providers',200);
+      await el('status').filter({hasText:'Modellkonfiguration nicht verifiziert'}).waitFor();
+      assert.match(await el('modelEvidence').textContent(),/Letzte Chat-Antwort dieser Sitzung/);
+    }
+    catalogFixture={evidence:'configuration_only',providers:[],configured_route_count:0};
+    await clickApi('connect','/api/providers',200);
+    await el('status').filter({hasText:'Keine Modellroute konfiguriert'}).waitFor();
+  }finally{await page.unroute(providerPath,fakeCatalog)}
+  await clickApi('connect','/api/providers',200);
+  await el('status').filter({hasText:'Konfiguriert, noch nicht live geprüft'}).waitFor();
   assert.equal(modelRequests.length,1);
   assert.equal(await el('prompt').inputValue(),'');
   let releaseModel;
