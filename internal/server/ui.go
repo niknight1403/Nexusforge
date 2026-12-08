@@ -90,7 +90,7 @@ function validInventory(d){
 function replaceInventory(next){
  cancelScan();repositories=next;selectedRepo=null;networkPage=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
- $('scanPanel').hidden=true;$('scanResult').textContent='';
+ $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';
 }
 $('syncRepos').onclick=async()=>{
  const b=$('syncRepos'), status=$('inventoryStatus'), generation=accessGeneration;
@@ -104,7 +104,10 @@ $('syncRepos').onclick=async()=>{
   status.textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');
  }catch(e){
   if(generation!==accessGeneration)return;
-  if(e.status===401||e.status===403){replaceInventory([]);status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';}
+  if(e.status===401||e.status===403){
+   $('repoSearch').value='';$('networkSearch').value='';replaceInventory([]);
+   status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+  }
   else{
    const detail=e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
    status.textContent=detail+(repositories.length?' Letzter geladener Stand sichtbar; erneut versuchen.':' Erneut versuchen.');
@@ -348,8 +351,8 @@ async function loadRoadmap(){
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
  sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;messages.length=0;
- clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('networkSearch').value='';renderNetwork();renderRepos();
- $('scanPanel').hidden=true;$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
+ clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
+ $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
  $('roadmapList').replaceChildren();$('roadmapList').removeAttribute('aria-busy');$('roadmapSaveStatus').textContent='';$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
  $('repoList').removeAttribute('aria-busy');
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';

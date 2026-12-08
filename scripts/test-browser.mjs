@@ -436,8 +436,25 @@ try {
   assert.equal(await el('roadmapList').textContent(), '');
   assert.equal(await el('exportPrompt').inputValue(), '');
   assert.equal(await el('roadmapSaveStatus').textContent(), '');
-  await el('token').fill('');
+  await el('hubTab').click();
+  await el('repoSearch').fill('old-session-project');
+  await el('networkTab').click();
+  await el('networkSearch').fill('old-session-project');
+  await el('token').fill(randomBytes(32).toString('hex'));
   await statusText('roadmapStatus', 'Zugriff geändert');
+  assert.equal(await el('repoSearch').inputValue(),'');
+  assert.equal(await el('networkSearch').inputValue(),'');
+  await page.route(repositoriesPath,route=>route.fulfill({json:{
+    repositories:[{id:9901,full_name:'new-session/project',default_branch:'main'}],
+    retrieved_at:'2026-01-01T00:00:00Z',
+  }}));
+  await el('hubTab').click();
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
+  await statusText('repoList','new-session/project');
+  assert.doesNotMatch(await el('repoList').textContent(),/old-session-project|fixture\//);
+  await page.unroute(repositoriesPath);
+  console.log('PASS Chromium localhost: changing the access token clears both project searches (HTTP fixture)');
+  await el('token').fill('');
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');

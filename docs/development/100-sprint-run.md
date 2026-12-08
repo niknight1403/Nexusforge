@@ -36,8 +36,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 28 | Cache akzeptiert nur vollständige positive Auswertungen und bekannte Abhängigkeitszuordnungen. Sechs ungültige Datensätze abgewiesen; lokaler Transporttest lädt eine beschädigte Auswertung anhand der festen Revision neu. |
 | 29 | Erneutes Laden des Projektinventars lässt bei einem vorübergehenden HTTP 502 den letzten Stand sichtbar. HTTP 401 leert die abhängigen Ansichten; 502, Wiederholung und 401 in Chromium geprüft. |
 | 30 | Browser übernimmt nur ein Projektinventar mit gültiger Abrufzeit und eindeutigen IDs und Namen. Drei fehlerhafte HTTP-200-Antworten lassen den alten Stand sichtbar; Chromium bestätigt, dass keine Teilansicht entsteht. |
+| 31 | Wechsel oder Ablehnung des Zugriffstokens entfernt alte Suchbegriffe aus Hub und Graph. Chromium lädt ein Inventar einer neuen Testsitzung ohne Filter der alten Sitzung. |
 
-Der **nächste** Sprint macht den Wechsel der Zugriffssitzung frei von alten Projektsuchbegriffen. Die restliche Reihenfolge
+Der **nächste** Sprint begrenzt die Zahl gleichzeitig gerenderter Projektkarten im Hub. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
