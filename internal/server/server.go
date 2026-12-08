@@ -25,6 +25,7 @@ type API struct { Router Router; Token string }
 var errUnavailable = errors.New("all configured routes unavailable")
 
 func configured() []Provider {
+ if central, selected := centralProvider(); selected { if central.Name == "" { return nil }; return []Provider{central} }
  options := []struct{name, model, endpoint, key string}{
   {"Groq", env("GROQ_MODEL", "llama-3.3-70b-versatile"), "https://api.groq.com/openai/v1/chat/completions", os.Getenv("GROQ_API_KEY")},
   {"OpenRouter", env("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"), "https://openrouter.ai/api/v1/chat/completions", os.Getenv("OPENROUTER_API_KEY")},
@@ -49,6 +50,7 @@ func (a *API) Handler() http.Handler {
  mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request){ reply(w, 200, map[string]any{"status":"ok"}) })
  mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request){ if r.URL.Path != "/" { http.NotFound(w,r);return }; w.Header().Set("Content-Type","text/html; charset=utf-8"); w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"); io.WriteString(w, indexHTML) })
  mux.HandleFunc("GET /api/providers", a.protected(func(w http.ResponseWriter, r *http.Request){ reply(w, 200, map[string]any{"providers":a.Router.Names()}) }))
+ mux.HandleFunc("GET /api/hunter/capabilities", a.protected(func(w http.ResponseWriter, r *http.Request){ reply(w, 200, a.Router.Capabilities(r.Context())) }))
  mux.HandleFunc("POST /api/chat", a.protected(a.chat))
  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request){
   w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -85,7 +87,10 @@ func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,erro
   req,err:=http.NewRequestWithContext(ctx,http.MethodPost,p.Endpoint,bytes.NewReader(reqbody));if err!=nil {continue}
   if p.Key != "" { req.Header.Set("Authorization","Bearer "+p.Key) }
   req.Header.Set("Content-Type","application/json")
-  resp,err:=client.Do(req);if err!=nil {continue}
+  requestClient:=client
+  if p.Name==hunterName { req.Header.Set("X-Route-Hunter-Free-Only","1"); requestClient=noRedirectClient(client) }
+  resp,err:=requestClient.Do(req);if err!=nil {continue}
+  if p.Name==hunterName && (resp.Header.Get("X-Route-Hunter-Cost-Tier")!="free" || (resp.Header.Get("X-Route-Hunter-Stage")!="1" && resp.Header.Get("X-Route-Hunter-Stage")!="2")) {resp.Body.Close();continue}
   limited:=io.LimitReader(resp.Body,1<<20); data,readErr:=io.ReadAll(limited);resp.Body.Close()
   if readErr!=nil || resp.StatusCode!=200 {continue}
   var parsed struct { Choices []struct { Message struct { Content string `json:"content"` } `json:"message"` } `json:"choices"` }
