@@ -1,6 +1,7 @@
 package server
 
 import (
+ "bufio"
  "context"
  "encoding/json"
  "io"
@@ -39,10 +40,11 @@ func TestRequestReadTimeoutClosesStalledBody(t *testing.T) {
  request:="POST /api/chat HTTP/1.1\r\nHost: localhost\r\nX-NexusForge-Token: fixture-token\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"messages\":"
  if _,err:=io.WriteString(conn,request);err!=nil { t.Fatal(err) }
  if err:=conn.SetReadDeadline(time.Now().Add(2*time.Second));err!=nil { t.Fatal(err) }
- started:=time.Now(); response,err:=io.ReadAll(conn)
- if err!=nil { t.Fatalf("server did not close the stalled request cleanly: %v",err) }
- if elapsed:=time.Since(started);elapsed>time.Second { t.Fatalf("stalled request took %s to terminate",elapsed) }
- if !strings.Contains(string(response),"400 Bad Request") { t.Fatalf("expected timed-out body to receive a bad request response, got %q",response) }
+	started:=time.Now(); response,err:=http.ReadResponse(bufio.NewReader(conn),&http.Request{Method:http.MethodPost})
+	if err!=nil { t.Fatalf("server did not return a response for the stalled request: %v",err) }
+	if elapsed:=time.Since(started);elapsed>time.Second { t.Fatalf("stalled request took %s to terminate",elapsed) }
+	if response.StatusCode!=http.StatusBadRequest { t.Fatalf("expected timed-out body to receive HTTP 400, got %d",response.StatusCode) }
+	_ = response.Body.Close()
 }
 
 func TestFallback(t *testing.T){
