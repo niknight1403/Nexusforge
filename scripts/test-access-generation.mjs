@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const ui = readFileSync(new URL("../internal/server/ui.go", import.meta.url), "utf8");
+const first = ui.indexOf("async function request(");
+const last = ui.indexOf('// Keep the full', first);
+const firstInput = ui.indexOf("$('token').addEventListener('input'");
+const lastInput = ui.indexOf("\n</script>", firstInput);
+assert.ok(first >= 0 && last > first && firstInput >= 0 && lastInput > firstInput);
+
+const make = () => ({ value: "", disabled: false, textContent: "", replaceChildren() {},
+  addEventListener(type, cb) { this[type] = cb; } });
+const elements = new Map();
+const $ = id => { if (!elements.has(id)) elements.set(id, make()); return elements.get(id); };
+const inflight = [];
+const context = vm.createContext({
+  $, accessGeneration: 0, roadmapGeneration: 0, scanGeneration: 0, scanning: false,
+  repositories: [], selectedRepo: null, messages: [],
+  sessionStorage: { setItem() {}, removeItem() {} },
+  clearMatchResults() {}, refreshMatchProjects() {}, refreshNetworkLanguages() {},
+  renderNetwork() {}, renderRepos() {},
+  fetch: () => new Promise(resolve => inflight.push(resolve)),
+});
+vm.runInContext(ui.slice(first,last) + ui.slice(firstInput,lastInput), context);
+
+function setToken(token) {
+  $("token").value = token;
+  $("token").input();
+}
+setToken("first");
+const old = $("connect").onclick();
+setToken("second");
+setToken("first");
+const fresh = $("connect").onclick();
+inflight[1]({ ok: true, json: async () => ({ providers: [{ name: "NEW DATA", model: "fixture" }] }) });
+await fresh;
+const expected = $("status").textContent;
+assert.match(expected, /NEW DATA/);
+inflight[0]({ ok: true, json: async () => ({ providers: [{ name: "OLD DATA", model: "fixture" }] }) });
+await old;
+assert.equal($("status").textContent, expected);
+assert.doesNotMatch($("status").textContent, /OLD DATA/);
+
+const oldFailure = $("connect").onclick();
+setToken("another");
+inflight[2]({ ok: false, status: 401, json: async () => ({ error: "OLD LOCAL ERROR" }) });
+await oldFailure;
+assert.match($("status").textContent, /Zugriff geändert/);
+assert.doesNotMatch($("status").textContent, /OLD LOCAL ERROR/);
+console.log("PASS: stale A→B→A success and old error cannot overwrite authenticated state");

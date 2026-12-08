@@ -24,5 +24,6 @@ go vet ./...
 go build -o "$scratch/nexusforge" ./cmd/nexusforge
 test -x "$scratch/nexusforge"
 node scripts/test-chat-window.mjs
+node scripts/test-access-generation.mjs
 require_clean
 printf 'PASS local_checkpoint=%s scope=go-race-vet-build-browser-logic\n' "$start"

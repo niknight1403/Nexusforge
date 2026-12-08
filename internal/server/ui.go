@@ -6,8 +6,23 @@ const indexHTML = `<!doctype html>
 <nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Hub</button><button id="matchTab" aria-pressed="false">Match</button><button id="networkTab" aria-pressed="false">Netzwerk</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav><script>
 const $=id=>document.getElementById(id), messages=[];
 $('token').value=sessionStorage.getItem('nf-token')||'';
-async function request(path,body){let token=$('token').value;sessionStorage.setItem('nf-token',token);const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});const json=await res.json();if(!res.ok)throw Error(json.error||'HTTP '+res.status);if(token!==$('token').value)throw Error('Zugriffstoken wurde geändert');return json}
-$('connect').onclick=async()=>{try{const d=await request('/api/providers');$('status').textContent=d.providers.length?'Konfiguriert, noch nicht live geprüft: '+d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine Modellroute konfiguriert';}catch(e){$('status').textContent=e.message}};
+async function request(path,body){
+ const token=$('token').value, generation=accessGeneration;
+ sessionStorage.setItem('nf-token',token);
+ const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});
+ const json=await res.json();
+ if(generation!==accessGeneration||token!==$('token').value)throw Error('Zugriffstoken wurde geändert');
+ if(!res.ok)throw Error(json.error||'HTTP '+res.status);
+ return json;
+}
+$('connect').onclick=async()=>{
+ const generation=accessGeneration;
+ try{
+  const d=await request('/api/providers');
+  if(generation!==accessGeneration)return;
+  $('status').textContent=d.providers.length?'Konfiguriert, noch nicht live geprüft: '+d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine Modellroute konfiguriert';
+ }catch(e){if(generation===accessGeneration)$('status').textContent=e.message}
+};
 // Keep the full on-screen conversation, but send only a contiguous suffix
 // of complete exchanges that fits both server limits.
 function chatPayload(value){
@@ -23,7 +38,19 @@ function chatPayload(value){
  }
  return {messages:selected};
 }
-$('send').onclick=async()=>{const value=$('prompt').value.trim();if(!value)return;const btn=$('send');if(btn.disabled)return;btn.disabled=true;try{const d=await request('/api/chat',chatPayload(value));messages.push({role:'user',content:value},{role:'assistant',content:d.content});const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;$('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model}catch(e){$('status').textContent='Fehler: '+e.message}finally{btn.disabled=false}};
+$('send').onclick=async()=>{
+ const value=$('prompt').value.trim(), btn=$('send'), generation=accessGeneration;
+ if(!value||btn.disabled)return;
+ btn.disabled=true;
+ try{
+  const d=await request('/api/chat',chatPayload(value));
+  if(generation!==accessGeneration)return;
+  messages.push({role:'user',content:value},{role:'assistant',content:d.content});
+  const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;
+  $('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model;
+ }catch(e){if(generation===accessGeneration)$('status').textContent='Fehler: '+e.message}
+ finally{if(generation===accessGeneration)btn.disabled=false}
+};
 
 let repositories=[], scanning=false, scanGeneration=0;
 function selectTab(tab){for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
@@ -45,10 +72,10 @@ function renderRepos(){
 }
 $('repoSearch').oninput=renderRepos;
 $('syncRepos').onclick=async()=>{
- const b=$('syncRepos');b.disabled=true;scanGeneration++;scanning=false;repositories=[];clearMatchResults();refreshMatchProjects();selectedRepo=null;refreshNetworkLanguages();renderNetwork();$('repoList').replaceChildren();$('scanPanel').hidden=true;$('scanResult').textContent='';$('inventoryStatus').textContent='Synchronisiere GitHub …';
- try{const d=await request('/api/ecosystem/repositories');if(!Array.isArray(d.repositories))throw Error('Ungültige Inventarantwort');repositories=d.repositories;refreshMatchProjects();refreshNetworkLanguages();renderNetwork();$('inventoryStatus').textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');renderRepos()}
- catch(e){$('inventoryStatus').textContent='Fehler: '+e.message}
- finally{b.disabled=false}
+ const b=$('syncRepos'), generation=accessGeneration;if(b.disabled)return;b.disabled=true;scanGeneration++;scanning=false;repositories=[];clearMatchResults();refreshMatchProjects();selectedRepo=null;refreshNetworkLanguages();renderNetwork();$('repoList').replaceChildren();$('scanPanel').hidden=true;$('scanResult').textContent='';$('inventoryStatus').textContent='Synchronisiere GitHub …';
+ try{const d=await request('/api/ecosystem/repositories');if(generation!==accessGeneration)return;if(!Array.isArray(d.repositories))throw Error('Ungültige Inventarantwort');repositories=d.repositories;refreshMatchProjects();refreshNetworkLanguages();renderNetwork();$('inventoryStatus').textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');renderRepos()}
+ catch(e){if(generation===accessGeneration)$('inventoryStatus').textContent='Fehler: '+e.message}
+ finally{if(generation===accessGeneration)b.disabled=false}
 };
 async function scanRepo(r){
  if(scanning)return;scanning=true;const generation=++scanGeneration;renderRepos();$('scanPanel').hidden=false;$('scanStatus').textContent='Analysiere '+r.full_name+' …';$('scanResult').textContent='';
@@ -153,11 +180,12 @@ async function loadRoadmap(){
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
- sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;scanGeneration++;scanning=false;repositories=[];selectedRepo=null;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;$('send').disabled=false;$('syncRepos').disabled=false;scanGeneration++;scanning=false;repositories=[];selectedRepo=null;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
  $('roadmapList').replaceChildren();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
+ $('status').textContent='Zugriff geändert: Verbindung erneut prüfen.';
 });
 
 </script></body></html>`
