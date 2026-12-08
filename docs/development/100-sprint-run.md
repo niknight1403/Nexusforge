@@ -70,7 +70,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 50 | Ein verweigerter Einzelbeleg leert private Kartendaten und vorherige Prompt-Exporte und führt den Fokus nach Tastaturaktivierung zum Zugriffsfeld zurück. Chromium prüft echten HTTP 401 am lokalen Server und die Wiederherstellung mit gültigem Zugriff. |
 
-Der **nächste** Sprint untersucht, wie die Bedienoberfläche laufende Listenabfragen beim Verlassen der Roadmap begrenzt. Die restliche Reihenfolge
+| 51 | Beim Verlassen der Roadmap endet ein laufender Listenabruf sofort. Der letzte gültige Stand bleibt bis zum erneuten Laden sichtbar. Chromium bestätigt Netzwerkabbruch, Rückkehr zur Liste und echten erneuten Abruf. |
+
+Der **nächste** Sprint beendet Listenabrufe auch beim Zugriffstokenwechsel. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

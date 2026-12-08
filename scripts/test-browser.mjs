@@ -181,6 +181,31 @@ try {
   await rm(unreadablePath);
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  const roadmapListUrl=origin+'/api/ecosystem/roadmap';
+  async function expectRoadmapLoadAbort(interrupt){
+    let release,done,sawRoute=false;
+    const held=new Promise(resolve=>{release=resolve});
+    const finished=new Promise(resolve=>{done=resolve});
+    const block=async route=>{sawRoute=true;try{await held;await route.fulfill({json:{tasks:[]}})}catch{}finally{done()}};
+    await page.route(roadmapListUrl,block);
+    try{
+      const started=page.waitForRequest(request=>request.url()===roadmapListUrl);
+      await el('refreshRoadmap').click();
+      await started;
+      await statusText('roadmapStatus','Lade Aufgaben');
+      assert.equal(await el('roadmapList').getAttribute('aria-busy'),'true');
+      const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===roadmapListUrl});
+      await interrupt();
+      await aborted;
+      assert.equal(await el('roadmapList').getAttribute('aria-busy'),null);
+      assert.equal(await el('refreshRoadmap').isEnabled(),true);
+    }finally{release();if(sawRoute)await finished;await page.unroute(roadmapListUrl,block)}
+  }
+  await expectRoadmapLoadAbort(()=>el('hubTab').click());
+  await el('matchTab').click();
+  await statusText('roadmapStatus','Abruf abgebrochen. Letzter geladener Stand sichtbar.');
+  assert.equal(await el('roadmapList').locator('article').count(),1);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   const secondBlueprint={...blueprint,target:'fixture/second'};
   const secondID=createHash('sha256').update([secondBlueprint.source,secondBlueprint.target,secondBlueprint.revision,secondBlueprint.category].join('\n')).digest('hex');
   const secondPath=join(storage,'roadmap',secondID+'.json');

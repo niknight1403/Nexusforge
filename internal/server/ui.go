@@ -55,7 +55,7 @@ $('send').onclick=async()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;}
-function selectTab(tab){if(tab!=='match'&&!$('matchPanel').hidden)renderRoadmap();for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+function selectTab(tab){if(tab!=='match'&&!$('matchPanel').hidden){cancelRoadmapLoad(true);renderRoadmap()}for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
@@ -466,12 +466,22 @@ function validRoadmapResponse(data){
  }
  return true;
 }
+let roadmapLoadController=null;
+function cancelRoadmapLoad(announce=false){
+ const active=roadmapLoadController;
+ if(!active)return;
+ roadmapGeneration++;roadmapLoadController=null;active.abort();
+ $('refreshRoadmap').disabled=false;$('roadmapList').removeAttribute('aria-busy');
+ if(announce)$('roadmapStatus').textContent=roadmapTasks!==null
+  ? 'Abruf abgebrochen. Letzter geladener Stand sichtbar.'
+  : 'Abruf abgebrochen. Aufgaben erneut laden.';
+}
 async function loadRoadmap(){
  const btn=$('refreshRoadmap'), list=$('roadmapList'), status=$('roadmapStatus');
  if(btn.disabled)return;
- const gen=++roadmapGeneration;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
+ const gen=++roadmapGeneration, controller=new AbortController();roadmapLoadController=controller;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
  try{
-  const d=await request('/api/ecosystem/roadmap');
+  const d=await request('/api/ecosystem/roadmap',undefined,controller.signal);
   if(gen!==roadmapGeneration)return;
   if(!validRoadmapResponse(d))
    throw Error('Ungültige Roadmap-Antwort');
@@ -487,7 +497,7 @@ async function loadRoadmap(){
      ? 'Aktualisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'
      : 'Aufgaben konnten nicht geladen werden. Erneut versuchen.';
   }
- }finally{if(gen===roadmapGeneration){btn.disabled=false;list.removeAttribute('aria-busy')}}
+ }finally{if(gen===roadmapGeneration){roadmapLoadController=null;btn.disabled=false;list.removeAttribute('aria-busy')}}
 
 }
 $('refreshRoadmap').onclick=loadRoadmap;
