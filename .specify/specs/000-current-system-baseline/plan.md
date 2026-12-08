@@ -56,3 +56,9 @@ aktuellen Sitzung. Match übernimmt einen Hinweis, führt aber nichts aus.
 
 Siehe den [Schnittstellenvertrag](../../../docs/development/repository-contracts.md)
 für Repo-Grenzen, lokalen Scanner, Ausnahmen und CI-Prüfumfang.
+
+## WP-05: Vergleich von Capability-Befunden
+
+Der Hub vergleicht zwei ausgewählte Sitzungssnapshots mit gleicher Parser-Version.
+Die Gruppen sind Beobachtungen, keine Kompatibilitätsprüfung; beide Revisionen
+und Grenzen des Scans stehen direkt beim Vergleich.
