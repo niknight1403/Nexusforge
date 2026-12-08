@@ -48,7 +48,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 39 | Die Roadmap ersetzt den letzten verifizierten Anzeigestand nur bei vollständig gültiger Antwort. Chromium prüft HTTP 200 mit ungültigem Zeitstempel, doppelter ID oder ungepinnter Revision sowie die anschließende Wiederherstellung. |
 
-Der **nächste** Sprint verknüpft die Speicherbestätigung mit der tatsächlich angeforderten Quellrevision. Die restliche Reihenfolge
+| 40 | Eine Speicherbestätigung gilt nur für die angefragte Quelle, das Ziel, die Kategorie und die gepinnte Revision. Chromium erhält HTTP 200 für einen anderen Commit, meldet keine Speicherung und bestätigt erst die passende Wiederholungsantwort. |
+
+Der **nächste** Sprint macht den Abruf eines bereits gespeicherten einzelnen Auftrags unabhängig von einer vollständigen Roadmap-Liste. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -335,7 +335,9 @@ async function saveRoadmap(payload,button){
  try{
   const task=await request('/api/ecosystem/roadmap',payload,controller.signal);
   if(!current())return;
-  if(typeof task?.id!=='string'||!/^[a-f0-9]{64}$/.test(task.id)||task.status!=='planned')throw Error('Ungültige Aufgabenantwort');
+  if(!validRoadmapResponse({tasks:[task]})||task.blueprint.source.toLowerCase()!==payload.source.toLowerCase()
+    ||task.blueprint.target.toLowerCase()!==payload.target.toLowerCase()||task.blueprint.category!==payload.need
+    ||task.blueprint.revision!==payload.revision)throw Error('Ungültige Aufgabenantwort');
   retry.hidden=true;
   feedback.textContent='Auftrag gespeichert: '+task.id.slice(0,12)+'.';
   await loadRoadmap();
