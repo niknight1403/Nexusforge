@@ -59,7 +59,7 @@ func (c Client) Discover(ctx context.Context) (Inventory, error) {
   resp,err:=client.Do(req)
   if err!=nil{return Inventory{},fmt.Errorf("GitHub request failed: %w",ctxErr(ctx))}
   var batch []Repository
-  if resp.StatusCode!=http.StatusOK {resp.Body.Close();return Inventory{},fmt.Errorf("GitHub returned HTTP %d",resp.StatusCode)}
+  if resp.StatusCode!=http.StatusOK {resp.Body.Close();return Inventory{},graphHTTPError(resp.StatusCode,resp.Header)}
   const maxBytes=8<<20
   body,err:=io.ReadAll(io.LimitReader(resp.Body,maxBytes+1))
   resp.Body.Close()
