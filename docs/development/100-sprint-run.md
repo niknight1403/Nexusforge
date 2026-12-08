@@ -90,7 +90,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 60 | Ein per Tastatur geöffneter Auftrag führt zur fokussierten Prompt-Vorschau mit benanntem Quell- und Zielprojekt. Chromium prüft den Fokus, die zugängliche Beschreibung und dass der Chat ohne ausdrückliche Übergabe leer bleibt. |
 
-Der **nächste** Sprint verhindert die Übergabe eines nach dem Listenabgleich nachweislich veralteten gespeicherten Auftrags. Die restliche Reihenfolge
+| 61 | Wird ein ausgewählter gespeicherter Prompt geändert oder entfernt, leert ein gültiger Listenabgleich nur diese Vorschau und sperrt Kopie und Übergabe. Chromium ändert eine echte lokale Aufgabendatei und verifiziert, dass erst die erneute Auswahl die Übergabe freigibt. |
+
+Der **nächste** Sprint unterscheidet im Prompt-Bereich einen zuletzt gültigen Stand von einer frisch geladenen Liste. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

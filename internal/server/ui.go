@@ -266,6 +266,7 @@ refreshNetworkLanguages();renderNetwork();
 
 let matchGeneration=0, matchRequest=null;
 function clearMatchResults(){
+ roadmapExportSnapshot=null;
  matchGeneration++;matchRequest?.abort();matchRequest=null;$('findMatches').disabled=false;
  $('matchResults').replaceChildren();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('matchStatus').textContent='Noch keine aktuelle Analyse.'}
 function refreshMatchProjects(){
@@ -307,7 +308,7 @@ $('findMatches').onclick=async()=>{
    const meta=document.createElement('p');meta.textContent=item.category+' · Prüfung erforderlich · '+item.revision;
    const evidence=document.createElement('p');evidence.textContent=item.evidence.map(e=>e.dependency+' ('+e.path+')').join(', ');
    const steps=document.createElement('ol');for(const s of item.steps){const li=document.createElement('li');li.textContent=s;steps.append(li)}
-   const b=document.createElement('button');b.textContent='Prompt übernehmen';b.onclick=()=>{$('exportPrompt').value=item.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Entwicklungsauftrag ausgewählt.'};
+   const b=document.createElement('button');b.textContent='Prompt übernehmen';b.onclick=()=>{roadmapExportSnapshot=null;$('exportPrompt').value=item.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Entwicklungsauftrag ausgewählt.'};
    const save=document.createElement('button');save.textContent='In Roadmap übernehmen';
    save.onclick=()=>saveRoadmap({source:item.source,target:item.target,need:item.category,revision:item.revision},save);
    card.append(title,meta,evidence,steps,b,save);$('matchResults').append(card)
@@ -416,8 +417,19 @@ async function saveRoadmap(payload,button){
 }
 $('roadmapRetry').onclick=()=>{if(pendingRoadmapSave)saveRoadmap(pendingRoadmapSave,$('roadmapRetry'))};
 
+let roadmapExportSnapshot=null;
+function recheckRoadmapPrompt(tasks){
+ const selected=roadmapExportSnapshot;
+ if(!selected)return;
+ const stored=tasks.find(task=>task.id===selected.id);
+ if(stored&&stored.created_at===selected.createdAt&&stored.blueprint.prompt===selected.prompt)return;
+ roadmapExportSnapshot=null;
+ $('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;
+ $('exportStatus').textContent='Der gespeicherte Auftrag hat sich geändert oder fehlt. Wähle einen aktuellen Auftrag.';
+}
 function openStoredRoadmapPrompt(task){
  const b=task.blueprint, preview=$('exportPrompt');
+ roadmapExportSnapshot={id:task.id,createdAt:task.created_at,prompt:b.prompt};
  preview.value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;
  $('exportStatus').textContent='Gespeicherter Auftrag: '+b.source+' → '+b.target+'. Noch nicht an den Chat übergeben.';
  preview.setAttribute('aria-describedby','exportStatus');preview.focus();
@@ -457,7 +469,7 @@ function changeRoadmapPage(delta){
 $('roadmapPrevious').onclick=()=>changeRoadmapPage(-1);
 $('roadmapNext').onclick=()=>changeRoadmapPage(1);
 function clearRoadmapAccess(){
- cancelRoadmapLoad();resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
+ roadmapExportSnapshot=null;cancelRoadmapLoad();resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
 }
 function validRoadmapTimestamp(value){
  if(typeof value!=='string')return false;
@@ -507,7 +519,7 @@ async function loadRoadmap(){
   if(gen!==roadmapGeneration)return;
   if(!validRoadmapResponse(d))
    throw Error('Ungültige Roadmap-Antwort');
-  roadmapTasks=d.tasks;renderRoadmap(true);
+  roadmapTasks=d.tasks;recheckRoadmapPrompt(d.tasks);renderRoadmap(true);
   status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';
  }catch(e){
   if(gen!==roadmapGeneration)return;
