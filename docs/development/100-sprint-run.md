@@ -29,8 +29,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 21 | Projektgraph öffnet die richtige Manifest-Analyse mit sichtbarer, fokussierter Überschrift vor der Projektliste. Bei 390 px mit Tastatur und HTTP-Fixture für Projekt 201 geprüft. |
 | 22 | Eine neue Projektwahl bricht die alte Manifest-Abfrage ab. Der Browser prüft einen verzögerten Auftrag A, den Wechsel zu B und dass A die Anzeige nicht überschreibt. |
 | 23 | Manifest-Ansicht unterscheidet Abhängigkeitshinweise, fehlende Zuordnung, fehlende Datei und ungültige Projektdaten. Strukturierte Darstellung und Identitätsabgleich mit Chromium-Fixtures geprüft. |
+| 24 | Aus einem Manifest-Hinweis lassen sich Quelle und Bedarf als Entwurf in die Integration Factory übernehmen. Chromium prüft Zielwahl, Fokus und dass noch keine Analyse angefordert wird. |
 
-Der **nächste** Sprint prüft den Übergang von der Manifest-Auswertung zur Integration Factory. Die restliche Reihenfolge
+Der **nächste** Sprint bricht veraltete Kandidatenabfragen bei geändertem Auftrag ab. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

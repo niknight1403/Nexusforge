@@ -167,7 +167,11 @@ try {
       ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go',default_branch:i===198?'release-rare':'main'}))],
     retrieved_at: '2026-01-01T00:00:00Z',
   } }));
-  await page.route(candidatesPath, route => route.fulfill({ json: {candidates: [blueprint], manifest_found: true} }));
+  let candidateRequests=0;
+  await page.route(candidatesPath, route=>{
+    candidateRequests++;
+    return route.fulfill({json:{candidates:[blueprint],manifest_found:true,revision:blueprint.revision}});
+  });
   let postStatus = 200, postBody = JSON.parse(taskJson), posts = 0;
   await page.route(roadmapPath, async route => {
     if (route.request().method() !== 'POST') return route.fallback();
@@ -291,6 +295,18 @@ try {
   console.log('PASS Chromium localhost: selection B cancels delayed scan A and keeps B evidence (HTTP fixture)');
   await statusText('scanResult','Erkannter Stack: JavaScript');
   assert.match(await el('scanResult').getByRole('listitem').textContent(),/bullmq.*package.json/);
+  await el('matchTab').click();
+  await el('matchTarget').selectOption(blueprint.target); // must be cleared when this becomes the source
+  await el('hubTab').click();
+  await el('scanResult').getByRole('button',{name:'Queues und Streams untersuchen'}).click();
+  assert.equal(await el('matchTab').getAttribute('aria-pressed'),'true');
+  assert.equal(await el('matchSource').inputValue(),blueprint.target);
+  assert.equal(await el('matchNeed').inputValue(),blueprint.category);
+  assert.equal(await el('matchTarget').inputValue(),'');
+  assert.equal(await el('matchTarget').evaluate(e=>e===document.activeElement),true);
+  assert.equal(candidateRequests,0);
+  await el('hubTab').click();
+  console.log('PASS Chromium localhost: manifest prepares an editable candidate draft without issuing a request');
   let snapshot={repository:blueprint.target,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:[]}};
   await page.route(scanPath,route=>route.fulfill({json:snapshot}));
   await el('repoSearch').fill(blueprint.target);

@@ -111,14 +111,34 @@ function renderManifest(name,snapshot){
   if(evidence.length){
    paragraph('Gefundene Abhängigkeiten sind Hinweise, keine geprüften Integrationen.');
    const list=document.createElement('ul');
-   for(const e of evidence){const li=document.createElement('li');li.textContent=e.dependency+' · '+e.category+' ('+e.path+')';list.append(li);}
+   const categories=new Set();
+   for(const e of evidence){
+    const li=document.createElement('li');li.textContent=e.dependency+' · '+e.category+' ('+e.path+')';list.append(li);categories.add(e.category);
+   }
    content.append(list);
+   for(const option of $('matchNeed').options){
+    if(!categories.has(option.value))continue;
+    const action=document.createElement('button');action.type='button';
+    action.textContent=option.textContent+' untersuchen';
+    action.onclick=()=>openCandidateDraft(snapshot.repository,option.value);
+    content.append(action);
+   }
   }else{
    paragraph('Manifest vorhanden, aber keine Abhängigkeiten für bekannte Fähigkeiten gefunden.');
   }
  }
  result.replaceChildren(content);
  $('scanStatus').textContent=snapshot.repository+' · '+snapshot.revision;
+}
+function openCandidateDraft(repository,category){
+ const source=repositories.find(r=>r.full_name.toLowerCase()===repository.toLowerCase());
+ if(!source)return;
+ selectTab('match');clearMatchResults();
+ $('matchSource').value=source.full_name;
+ if($('matchTarget').value===source.full_name)$('matchTarget').value='';
+ $('matchNeed').value=category;
+ $('matchStatus').textContent='Quelle und Bedarf übernommen. Ziel wählen und Analyse starten.';
+ $('matchTarget').focus();
 }
 let selectedRepo=null, networkZoom=1, networkListMode=false, networkPage=0;
 const networkPageSize=50;
