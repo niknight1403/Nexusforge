@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2 # sprint-gate.sh compares HEAD with its first parent.
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
