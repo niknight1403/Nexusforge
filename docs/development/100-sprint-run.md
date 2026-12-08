@@ -142,7 +142,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 86 | Ein Wechsel des Server-Zugriffstokens bricht eine laufende Chat-Anfrage ab. Chromium prüft den Browser- und Backend-Abbruch bis zum lokalen Modell-Testdienst sowie einen neuen Chat ohne alten Verlauf. |
 
-Der **nächste** Sprint prüft ein Zeitlimit für einen hängenden Chat-Abruf. Die restliche Reihenfolge
+| 87 | Für eine hängende Chat-Anfrage gibt es zusätzlich zur Server-Frist ein 60-Sekunden-Limit im Browser. Chromium prüft den Grenzwert, den erhaltenen Entwurf und erneutes Senden ohne doppelten Eintrag. |
+
+Der **nächste** Sprint ergänzt einen manuellen Abbruch direkt im Chat. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -1182,6 +1182,27 @@ try {
   await clickApi('send','/api/chat',200);
   await el('history').filter({hasText:'Du: Neue Sitzung'}).waitFor();
   assert.deepEqual(modelRequests.at(-1).payload.messages,[{role:'user',content:'Neue Sitzung'}]);
+  let releaseTimedChat;
+  modelGate=new Promise(resolve=>{releaseTimedChat=resolve});
+  const timedChatEntered=new Promise(resolve=>{notifyModelEntered=resolve});
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+1000);
+  try{
+    await el('prompt').fill('Entwurf mit Zeitlimit');
+    const canceled=page.waitForEvent('requestfailed',{predicate:req=>req.url()===origin+'/api/chat'});
+    await el('send').evaluate(button=>button.click());
+    await timedChatEntered;
+    await page.clock.runFor(59999);
+    assert.equal(await el('send').isDisabled(),true);
+    await page.clock.runFor(1);
+    await canceled;
+    await el('chatStatus').filter({hasText:'Zeitlimit für die Modellantwort erreicht'}).waitFor();
+    assert.equal(await el('send').isEnabled(),true);
+    assert.equal(await el('prompt').inputValue(),'Entwurf mit Zeitlimit');
+    assert.equal(await el('history').locator('.msg').count(),1);
+  }finally{releaseTimedChat();modelGate=null;notifyModelEntered=null;await page.clock.resume()}
+  await clickApi('send','/api/chat',200);
+  await el('history').filter({hasText:'Du: Entwurf mit Zeitlimit'}).waitFor();
+  assert.equal(await el('history').locator('.msg').count(),2);
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');

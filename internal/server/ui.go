@@ -49,6 +49,8 @@ $('send').onclick=async()=>{
  if(!value||btn.disabled)return;
  const status=$('chatStatus'),controller=new AbortController();
  chatRequest=controller;
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},60000);
  btn.disabled=true;status.textContent='Warte auf Modellantwort …';
  try{
   const d=await request('/api/chat',chatPayload(value),controller.signal);
@@ -59,11 +61,12 @@ $('send').onclick=async()=>{
   status.textContent='Antwort von '+d.provider+' ('+d.model+').';
  }catch(e){
   if(generation!==accessGeneration)return;
-  status.textContent=e.status===401||e.status===403?'Zugriff verweigert. Prüfe den Server-Zugriffstoken.':
+  status.textContent=timedOut?'Zeitlimit für die Modellantwort erreicht. Der Entwurf bleibt erhalten.':
+   e.status===401||e.status===403?'Zugriff verweigert. Prüfe den Server-Zugriffstoken.':
    e.status===503?'Keine Modellroute hat geantwortet. Der Entwurf bleibt erhalten. Erneut senden.':
    e.message==='Diese Nachricht ist zu lang.'?e.message:'Nachricht nicht bestätigt. Der Entwurf bleibt erhalten.';
  }
- finally{if(chatRequest===controller){chatRequest=null;btn.disabled=false}}
+ finally{clearTimeout(deadline);if(chatRequest===controller){chatRequest=null;btn.disabled=false}}
 };
 
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
