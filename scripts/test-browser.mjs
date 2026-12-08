@@ -1252,6 +1252,18 @@ try {
   await clickApi('send','/api/chat',200);
   await el('history').filter({hasText:'Du: Entwurf trotz ungültiger Antwort'}).waitFor();
   assert.equal(await el('history').locator('.msg').count(),4);
+  for(let turn=5;turn<=16;turn++){
+    await el('prompt').fill('Kontexttest '+turn);
+    await clickApi('send','/api/chat',200);
+    await el('history').filter({hasText:'Du: Kontexttest '+turn}).waitFor();
+    if(turn===14)assert.equal(await el('chatContextStatus').textContent(),'');
+    if(turn===15)assert.equal(await el('chatContextStatus').textContent(),'');
+  }
+  await el('chatContextStatus').filter({hasText:'Ein älterer Austausch wurde nicht an das Modell gesendet'}).waitFor();
+  assert.equal(await el('history').locator('.msg').count(),16);
+  assert.equal(modelRequests.at(-1).payload.messages.length,29);
+  assert.equal(modelRequests.at(-1).payload.messages[0].content,'Entwurf mit Zeitlimit');
+  assert.match(await el('history').locator('.msg').first().textContent(),/Neue Sitzung/);
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');

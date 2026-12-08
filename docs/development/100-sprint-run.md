@@ -154,7 +154,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 92 | HTTP 200 allein genügt im Chat nicht: Provider, Modell und Antworttext müssen vorhanden sein. Chromium prüft drei unvollständige Antworten ohne falschen Verlaufseintrag und eine danach erfolgreiche reale lokale Anfrage. |
 
-Der **nächste** Sprint macht sichtbar, wenn der Chat nicht den gesamten Verlauf an das Modell sendet. Die restliche Reihenfolge
+| 93 | Der Chat meldet nach erfolgreicher Antwort, wenn ältere Austausche nicht an das Modell gesendet wurden. Ein Chromium-Test mit 16 echten lokalen Chat-Aufrufen prüft den sichtbaren vollständigen Verlauf und die tatsächlich übergebenen 29 Nachrichten. |
+
+Der **nächste** Sprint prüft eine Tastaturaktion zum Senden, ohne mehrzeiliges Schreiben zu stören. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
