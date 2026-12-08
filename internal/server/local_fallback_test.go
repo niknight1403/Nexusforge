@@ -1,7 +1,9 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -54,5 +56,42 @@ func TestChatFallsBackFromBlankProviderResponse(t *testing.T) {
 		result != (ChatResponse{Provider: "Ollama", Model: "loopback-fixture", Content: "Antwort vom lokalen Testdienst"}) ||
 		firstCalls.Load() != 1 || localCalls.Load() != 1 {
 		t.Fatalf("local fallback did not answer exactly once (%d, %d/%d calls)", response.Code, firstCalls.Load(), localCalls.Load())
+	}
+}
+
+func TestLocalFallbackRejectsOversizeProviderResponse(t *testing.T) {
+	const reply = `{"choices":[{"message":{"content":"first response"}}]}`
+	for _, tc := range []struct {
+		name     string
+		size     int
+		provider string
+	}{
+		{name: "exact limit", size: 1 << 20, provider: "first"},
+		{name: "one byte too many", size: (1 << 20) + 1, provider: "local"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var localCalls atomic.Int32
+			first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, reply+strings.Repeat(" ", tc.size-len(reply)))
+			}))
+			defer first.Close()
+			local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				localCalls.Add(1)
+				_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"local response"}}]}`)
+			}))
+			defer local.Close()
+			router := Router{Providers: []Provider{{Name: "first", Endpoint: first.URL}, {Name: "local", Endpoint: local.URL}}, Client: &http.Client{Timeout: 2 * time.Second}}
+			got, err := router.Chat(context.Background(), []Message{{Role: "user", Content: "bounded response"}})
+			if err != nil || got.Provider != tc.provider {
+				t.Fatalf("expected %s, got route %s, error %v", tc.provider, got.Provider, err)
+			}
+			wantCalls := int32(0)
+			if tc.provider == "local" {
+				wantCalls = 1
+			}
+			if localCalls.Load() != wantCalls {
+				t.Fatalf("unexpected local request count: %d", localCalls.Load())
+			}
+		})
 	}
 }

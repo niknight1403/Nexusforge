@@ -132,7 +132,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 81 | Der Chat-Router wertet eine nur aus Leerraum bestehende Modellantwort nicht als Erfolg. Ein API-Test mit zwei lokalen HTTP-Testdiensten prüft die Ausweichroute, die tatsächliche Weitergabe des Auftrags und getrennte Zugangsdaten. Kein externes Modell wurde aufgerufen. |
 
-Der **nächste** Sprint prüft, wie der Router zu große Modellantworten behandelt. Die restliche Reihenfolge
+| 82 | Provider-Antworten über 1 MiB werden abgelehnt, auch wenn der abgeschnittene Anfang gültiges JSON ergibt. Echte lokale HTTP-Tests prüfen die bytegenaue Grenze und die anschließende Ausweichroute. Nicht erfolgreiche Antworten werden nicht eingelesen. |
+
+Der **nächste** Sprint prüft den vollständigen Browser-zu-Backend-Pfad mit einem lokalen Ollama-Protokoll-Testdienst. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

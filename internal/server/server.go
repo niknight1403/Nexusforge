@@ -94,6 +94,8 @@ func (r Router) Names() []map[string]string {
  for _,p:=range r.Providers { result=append(result,map[string]string{"name":p.Name,"model":p.Model}) }
  return result
 }
+const maxProviderResponseBytes = 1 << 20
+
 func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,error) {
  client:=r.Client; if client==nil {client=&http.Client{Timeout:25*time.Second}}
  // Never move prompts or credentials beyond the configured provider route.
@@ -106,8 +108,10 @@ func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,erro
   if p.Key != "" { req.Header.Set("Authorization","Bearer "+p.Key) }
   req.Header.Set("Content-Type","application/json")
   resp,err:=strictClient.Do(req);if err!=nil {continue}
-  limited:=io.LimitReader(resp.Body,1<<20); data,readErr:=io.ReadAll(limited);resp.Body.Close()
-  if readErr!=nil || resp.StatusCode!=200 {continue}
+  if resp.StatusCode!=http.StatusOK {resp.Body.Close();continue}
+  limited:=io.LimitReader(resp.Body,maxProviderResponseBytes+1)
+  data,readErr:=io.ReadAll(limited);resp.Body.Close()
+  if readErr!=nil || len(data)>maxProviderResponseBytes {continue}
   var parsed struct { Choices []struct { Message struct { Content string `json:"content"` } `json:"message"` } `json:"choices"` }
   if json.Unmarshal(data,&parsed)!=nil || len(parsed.Choices)==0 || strings.TrimSpace(parsed.Choices[0].Message.Content)=="" {continue}
   return ChatResponse{Provider:p.Name,Model:p.Model,Content:parsed.Choices[0].Message.Content},nil
