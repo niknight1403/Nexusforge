@@ -247,7 +247,15 @@ try {
   const secondPath=join(storage,'roadmap',secondID+'.json');
   await writeFile(secondPath,JSON.stringify({...JSON.parse(taskJson),id:secondID,blueprint:secondBlueprint}),{mode:0o600});
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
-  const cardOf=taskID=>el('roadmapReceipt-'+taskID).locator('..');
+  const firstAccessibleCard=el('roadmapList').getByRole('article',{name:'fixture/source → fixture/target'});
+  const secondAccessibleCard=el('roadmapList').getByRole('article',{name:'fixture/source → fixture/second'});
+  assert.equal(await firstAccessibleCard.count(),1);
+  assert.equal(await secondAccessibleCard.count(),1);
+  const ariaDescription=await secondAccessibleCard.evaluate(article=>article.getAttribute('aria-describedby').split(' ')
+    .map(id=>document.getElementById(id).textContent).join(' '));
+  assert.match(ariaDescription,/planned · event-stream-queue/);
+  assert.match(ariaDescription,new RegExp(blueprint.revision));
+  const cardOf=taskID=>taskID===id?firstAccessibleCard:secondAccessibleCard;
   const firstCheck=cardOf(id).getByRole('button',{name:'Speicherbeleg prüfen'});
   let releaseFirst,finishFirst;
   const firstHeld=new Promise(resolve=>{releaseFirst=resolve});

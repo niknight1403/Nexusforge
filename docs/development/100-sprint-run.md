@@ -84,7 +84,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 57 | Eine nach Tabwechsel bestätigte Speicherung bleibt bestätigt, löst aber keinen versteckten Listenabruf aus. Chromium hält die POST-Bestätigung zurück, zählt die Netzwerkanfragen und prüft das bewusste Nachladen beim Zurückkehren. |
 
-Der **nächste** Sprint macht die einzelnen Roadmap-Karten im Screenreader unterscheidbar. Die restliche Reihenfolge
+| 58 | Roadmap-Karten haben einen zugänglichen Projektnamen, Kontext zu Status und Revision sowie kontextbezogene Aktionsbeschreibungen. Chromium findet zwei ähnliche Karten über ihre berechneten zugänglichen Namen und prüft ihre Beschreibungen. |
+
+Der **nächste** Sprint prüft die Rückkehr zum passenden Bedienelement nach einer Roadmap-Listenaktualisierung. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
