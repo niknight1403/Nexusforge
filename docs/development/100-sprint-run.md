@@ -25,8 +25,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 17 | Speicherbestätigung und Listenstatus getrennt; volle Roadmap, veralteter Kandidat und unbestätigter Versuch bekommen eigene Rückmeldungen. Chromium prüft POST-Antworten mit HTTP-Fixtures und echten GET-Fehler des lokalen Go-Dienstes. |
 | 18 | Projektgraph und Listenalternative behalten bei Tastaturaktivierung den Fokus und markieren das gewählte Projekt. Chromium bei 390 px prüft Enter, Leertaste, Tab-Reihenfolge und sichtbare Projektdetails. |
 | 19 | Projektliste paginiert alle Filtertreffer bei maximal 50 sichtbaren Einträgen; das Diagramm bleibt auf 200 begrenzt. Chromium erreicht und selektiert Projekt 201, prüft Rücknavigation und Filter-Reset. |
+| 20 | Lokale Konstellationssuche nach Organisation, Projekt und Branch filtert vor Diagrammgrenze und Pagination. Chromium findet Projekt 201 direkt, prüft leere Suche und Reset. |
 
-Der **nächste** Sprint erleichtert die direkte Suche im Projektgraphen und der Projektliste. Die restliche Reihenfolge
+Der **nächste** Sprint prüft die Navigation von einem ausgewählten Projekt zur Manifest-Analyse mit Tastatur und mobiler Ansicht. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

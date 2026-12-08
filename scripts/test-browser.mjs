@@ -164,7 +164,7 @@ try {
   const roadmapPath = origin + '/api/ecosystem/roadmap';
   await page.route(repositoriesPath, route => route.fulfill({ json: {
     repositories: [{id: 1, full_name: blueprint.source, language:'Go'}, {id: 2, full_name: blueprint.target, language:'Go'},
-      ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go'}))],
+      ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go',default_branch:i===198?'release-rare':'main'}))],
     retrieved_at: '2026-01-01T00:00:00Z',
   } }));
   await page.route(candidatesPath, route => route.fulfill({ json: {candidates: [blueprint], manifest_found: true} }));
@@ -215,6 +215,25 @@ try {
   await el('networkLanguage').selectOption('Go');
   await statusText('networkStatus','Projekte 1–50 von 201');
   console.log('PASS Chromium localhost: list reaches project 201 and resets on language change while diagram stays capped');
+  await el('networkSearch').fill('   RELEASE-RARE   ');
+  await statusText('networkStatus','Projekte 1–1 von 1');
+  assert.equal(await lastRepo.isVisible(),true);
+  await el('networkListToggle').click();
+  await statusText('networkStatus','1 von 1 Projekten im Diagramm');
+  const searchedNode=el('networkCanvas').getByRole('button',{name:'fixture/repo-201'});
+  assert.equal(await searchedNode.count(),1);
+  await searchedNode.focus();
+  await page.keyboard.press('Enter');
+  await statusText('networkName','fixture/repo-201');
+  await el('networkSearch').fill('not-in-fixture');
+  await statusText('networkStatus','Keine Projekte entsprechen');
+  assert.equal(await el('networkCanvas').locator('g[role=button]').count(),0);
+  assert.equal(await el('networkDetail').isVisible(),false);
+  await el('resetNetwork').click();
+  assert.equal(await el('networkSearch').inputValue(),'');
+  await statusText('networkStatus','200 von 201 Projekten im Diagramm');
+  console.log('PASS Chromium localhost: local project search runs before graph cap, combines with language and resets cleanly');
+
   await el('matchTab').click();
   await el('matchSource').selectOption(blueprint.source);
   await el('matchTarget').selectOption(blueprint.target);
