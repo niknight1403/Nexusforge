@@ -96,7 +96,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 63 | Der Speicherbeleg lehnt geänderte Prompts, Schritte oder Belege unter derselben ID und Erstellzeit ab. Chromium prüft Änderungen auf der Festplatte, den gesperrten Download sowie erneute Bestätigung nach Listenabgleich. Das exportierte Belegschema bleibt unverändert. |
 
-Der **nächste** Sprint prüft, ob sich dieselbe Inhaltskontrolle für die Prompt-Vorschau nutzen lässt. Die restliche Reihenfolge
+| 64 | Auch die Prompt-Vorschau verwirft nach gültigem Listenabruf denselben Auftrag bei geänderten Schritten oder Belegen trotz identischem Prompt. Chromium prüft Änderungen auf der Festplatte und blockiert Kopie sowie Chat-Übergabe bis zur erneuten Auswahl. |
+
+Der **nächste** Sprint gleicht eine einzelne negative Belegprüfung mit einer noch geöffneten Vorschau ab. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -370,14 +370,19 @@ try {
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await el('exportFreshness').waitFor({state:'hidden'});
   assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
-  await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),blueprint:{...blueprint,prompt:'Updated fixture prompt'}}));
-  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
-  await statusText('exportStatus','Der gespeicherte Auftrag hat sich geändert');
-  assert.equal(await el('exportPrompt').inputValue(),'');
-  assert.equal(await el('handoffChat').isEnabled(),false);
-  assert.equal(await el('copyPrompt').isEnabled(),false);
-  await writeFile(taskPath,taskJson);
-  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  for(const change of sameIDChanges){
+    await openStoredPrompt.click();
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+    await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),blueprint:{...blueprint,...change}}));
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await el('exportStatus').filter({hasText:'Der gespeicherte Auftrag hat sich geändert'}).waitFor();
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+    assert.equal(await el('copyPrompt').isEnabled(),false);
+    assert.equal(await el('prompt').inputValue(),'');
+    await writeFile(taskPath,taskJson);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  }
   await openStoredPrompt.click();
   await el('handoffChat').click();
   assert.equal(await el('chatTab').getAttribute('aria-pressed'), 'true');

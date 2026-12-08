@@ -436,14 +436,15 @@ function recheckRoadmapPrompt(tasks){
  const selected=roadmapExportSnapshot;
  if(!selected)return;
  const stored=tasks.find(task=>task.id===selected.id);
- if(stored&&stored.created_at===selected.createdAt&&stored.blueprint.prompt===selected.prompt)return;
+ if(stored&&stored.created_at===selected.created_at&&stored.blueprint.source===selected.blueprint.source&&
+   stored.blueprint.target===selected.blueprint.target&&sameRoadmapContent(selected,stored))return;
  roadmapExportSnapshot=null;
  $('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;
  $('exportStatus').textContent='Der gespeicherte Auftrag hat sich geändert oder fehlt. Wähle einen aktuellen Auftrag.';
 }
 function openStoredRoadmapPrompt(task){
  const b=task.blueprint, preview=$('exportPrompt');
- roadmapExportSnapshot={id:task.id,createdAt:task.created_at,prompt:b.prompt};
+ roadmapExportSnapshot=task;
  preview.value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;
  $('exportStatus').textContent='Gespeicherter Auftrag: '+b.source+' → '+b.target+'. Noch nicht an den Chat übergeben.';
  preview.setAttribute('aria-describedby','exportStatus exportFreshness');renderRoadmapExportFreshness();preview.focus();
