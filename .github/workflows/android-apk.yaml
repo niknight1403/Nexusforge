@@ -36,6 +36,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: NexusForge-v0.7.0-debug-apk
+          name: NexusForge-debug-apk
           path: android-app/app/build/outputs/apk/debug/
           if-no-files-found: error
