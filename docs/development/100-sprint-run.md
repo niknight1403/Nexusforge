@@ -44,7 +44,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 36 | Roadmap zeigt bis zu 20 Karten pro Seite und sucht über alle gelesenen Aufgaben. Chromium prüft mit 25 echten lokalen Datensätzen zweite Seite, Fokus, Suche ohne Treffer und Öffnen des richtigen Prompts. |
 | 37 | Wiederholter POST für exakt dieselbe gespeicherte Revision liefert den alten Auftrag auch bei GitHub-Ausfall. Lokaler API-Test unterscheidet Wiederholung, falsche Zugangsdaten, ungültige Revision und neuen Auftrag. |
 
-Der **nächste** Sprint macht die Prüfung eines unbestätigten Speichervorgangs im Browser direkt erreichbar. Die restliche Reihenfolge
+| 38 | Der Browser bietet für nicht bestätigte Roadmap-Speicherungen eine explizite Wiederholung mit unverändertem Auftrag. Chromium prüft den identischen POST nach einer geänderten Auswahl und dass Ablehnungen keinen Wiederholungsbutton zeigen. |
+
+Der **nächste** Sprint prüft vollständige Roadmap-Antworten, bevor die Anzeige aktualisiert wird. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
