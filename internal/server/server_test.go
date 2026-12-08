@@ -37,3 +37,29 @@ func TestFallback(t *testing.T){
  resp,err:=router.Chat(context.Background(),[]Message{{Role:"user",Content:"ping"}})
  if err!=nil || resp.Provider!="second" || resp.Content!="ready" {t.Fatalf("fallback: %+v %v",resp,err)}
 }
+
+func TestProviderRedirectIsNotFollowed(t *testing.T) {
+ unexpected := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+  t.Error("an unconfigured destination received a provider request")
+  w.WriteHeader(http.StatusBadGateway)
+ }))
+ defer unexpected.Close()
+ moved := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  http.Redirect(w,r,unexpected.URL,http.StatusTemporaryRedirect)
+ }))
+ defer moved.Close()
+ fallback := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  if r.Header.Get("Authorization")!="" {t.Error("previous route credential leaked into fallback")}
+  _,_ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+ }))
+ defer fallback.Close()
+
+ client:=&http.Client{Timeout:3*time.Second}
+ router:=Router{Providers:[]Provider{
+  {Name:"old", Endpoint:moved.URL, Key:"unit-fixture"},
+  {Name:"allowed", Endpoint:fallback.URL},
+ },Client:client}
+ result,err:=router.Chat(context.Background(),[]Message{{Role:"user", Content:"fixture"}})
+ if err!=nil || result.Provider!="allowed" || result.Content!="ok" {t.Fatalf("fallback not served: %v",err)}
+ if client.CheckRedirect!=nil {t.Fatal("borrowed HTTP client policy was changed")}
+}

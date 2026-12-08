@@ -88,12 +88,16 @@ func (r Router) Names() []map[string]string {
 }
 func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,error) {
  client:=r.Client; if client==nil {client=&http.Client{Timeout:25*time.Second}}
+ // Never move prompts or credentials beyond the configured provider route.
+ // A value copy preserves caller transport/timeouts without mutating its policy.
+ strictClient:=*client
+ strictClient.CheckRedirect=func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
  for _,p:=range r.Providers {
   reqbody,_:=json.Marshal(map[string]any{"model":p.Model,"messages":messages,"max_tokens":1024})
   req,err:=http.NewRequestWithContext(ctx,http.MethodPost,p.Endpoint,bytes.NewReader(reqbody));if err!=nil {continue}
   if p.Key != "" { req.Header.Set("Authorization","Bearer "+p.Key) }
   req.Header.Set("Content-Type","application/json")
-  resp,err:=client.Do(req);if err!=nil {continue}
+  resp,err:=strictClient.Do(req);if err!=nil {continue}
   limited:=io.LimitReader(resp.Body,1<<20); data,readErr:=io.ReadAll(limited);resp.Body.Close()
   if readErr!=nil || resp.StatusCode!=200 {continue}
   var parsed struct { Choices []struct { Message struct { Content string `json:"content"` } `json:"message"` } `json:"choices"` }
