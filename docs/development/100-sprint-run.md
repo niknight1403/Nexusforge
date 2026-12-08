@@ -64,7 +64,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 47 | Der Browser unterscheidet beim Speicherbeleg einen fehlenden Auftrag von nicht verfügbarem Speicher und weist bestätigte Speicherung nicht als Live-Abnahme aus. Chromium prüft echte 404/503 am lokalen Go-Dienst und einen gesperrten Download. |
 
-Der **nächste** Sprint prüft den Wechsel zwischen parallelen Speicherbeleg-Anfragen. Die restliche Reihenfolge
+| 48 | Startet eine zweite Einzelprüfung, wird die vorige sichtbar abgebrochen und wieder bedienbar. Der Browser-Test hält die erste Antwort zurück, bestätigt den Netzwerkabbruch und lässt nur den zweiten Nachweis zum Export zu. |
+
+Der **nächste** Sprint bindet die Speicherprüfung an den Zeitstempel der angezeigten Aufgabe. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

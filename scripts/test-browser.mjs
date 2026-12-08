@@ -181,6 +181,32 @@ try {
   await rm(unreadablePath);
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  const secondBlueprint={...blueprint,target:'fixture/second'};
+  const secondID=createHash('sha256').update([secondBlueprint.source,secondBlueprint.target,secondBlueprint.revision,secondBlueprint.category].join('\n')).digest('hex');
+  const secondPath=join(storage,'roadmap',secondID+'.json');
+  await writeFile(secondPath,JSON.stringify({...JSON.parse(taskJson),id:secondID,blueprint:secondBlueprint}),{mode:0o600});
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  const cardOf=taskID=>el('roadmapReceipt-'+taskID).locator('..');
+  const firstCheck=cardOf(id).getByRole('button',{name:'Speicherbeleg prüfen'});
+  let releaseFirst,finishFirst;
+  const firstHeld=new Promise(resolve=>{releaseFirst=resolve});
+  const firstFinished=new Promise(resolve=>{finishFirst=resolve});
+  const slowFirst=async route=>{try{await firstHeld;await route.fulfill({json:JSON.parse(taskJson)})}catch{}finally{finishFirst()}};
+  await page.route(receiptPath,slowFirst);
+  const firstStarted=page.waitForRequest(request=>request.url()===receiptPath);
+  const firstAborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===receiptPath});
+  try{
+    await firstCheck.click();
+    await firstStarted;
+    await cardOf(secondID).getByRole('button',{name:'Speicherbeleg prüfen'}).click();
+    await firstAborted;
+    await statusText('roadmapReceipt-'+id,'Prüfung abgebrochen. Kein Beleg.');
+    await statusText('roadmapReceipt-'+secondID,'Speicherung bestätigt');
+    assert.equal(await firstCheck.isEnabled(),true);
+    assert.equal(await cardOf(id).getByRole('button',{name:'Prüfbeleg als JSON speichern'}).isVisible(),false);
+    assert.equal(await cardOf(secondID).getByRole('button',{name:'Prüfbeleg als JSON speichern'}).isVisible(),true);
+  }finally{releaseFirst();await firstFinished;await page.unroute(receiptPath,slowFirst);await rm(secondPath)}
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await writeFile(taskPath, '{}');
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 503);
   await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');

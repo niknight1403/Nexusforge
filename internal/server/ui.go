@@ -322,7 +322,9 @@ let roadmapGeneration=0, accessGeneration=0, roadmapTasks=null, roadmapPage=0;
 const roadmapPageSize=20;
 let roadmapReceiptRequest=null;
 function resetRoadmapReceipt(){
- roadmapReceiptRequest?.abort();roadmapReceiptRequest=null;
+ const previous=roadmapReceiptRequest;roadmapReceiptRequest=null;
+ if(previous){previous.controller.abort();previous.button.disabled=false;
+  if(previous.status.isConnected)previous.status.textContent='Prüfung abgebrochen. Kein Beleg.'}
 }
 function downloadRoadmapReceipt(task){
  const b=task.blueprint;
@@ -336,8 +338,9 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
  if(button.disabled)return;
  resetRoadmapReceipt();
  const controller=new AbortController(), accessGen=accessGeneration;
- roadmapReceiptRequest=controller;button.disabled=true;
- const current=()=>accessGen===accessGeneration&&roadmapReceiptRequest===controller&&status.isConnected;
+ const active={controller,button,status};
+ roadmapReceiptRequest=active;button.disabled=true;
+ const current=()=>accessGen===accessGeneration&&roadmapReceiptRequest===active&&status.isConnected;
  exportButton.hidden=true;exportButton.onclick=null;
  status.textContent='Prüfe einzelnen Beleg …';
  try{
@@ -357,8 +360,7 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
   else if(e.status===503)status.textContent='Speicherprüfung derzeit nicht verfügbar. Kein Beleg.';
   else status.textContent='Beleg konnte nicht verifiziert werden.';
  }finally{
-  if(current())roadmapReceiptRequest=null;
-  button.disabled=false;
+  if(current()){roadmapReceiptRequest=null;button.disabled=false}
  }
 }
 
