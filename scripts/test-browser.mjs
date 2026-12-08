@@ -168,9 +168,11 @@ try {
     retrieved_at: '2026-01-01T00:00:00Z',
   } }));
   let candidateRequests=0;
+  const acceptedCandidates={candidates:[blueprint],manifest_found:true,revision:blueprint.revision};
+  let candidatesBody=acceptedCandidates;
   await page.route(candidatesPath, route=>{
     candidateRequests++;
-    return route.fulfill({json:{candidates:[blueprint],manifest_found:true,revision:blueprint.revision}});
+    return route.fulfill({json:candidatesBody});
   });
   let postStatus = 200, postBody = JSON.parse(taskJson), posts = 0;
   await page.route(roadmapPath, async route => {
@@ -353,12 +355,27 @@ try {
     await oldCanceled;
     assert.equal(await el('findMatches').isEnabled(),true);
     await el('findMatches').click();
-    await statusText('matchStatus','1 Untersuchungskandidaten');
+    await statusText('matchStatus','1 Untersuchungskandidat');
   }finally{releaseCandidate()}
   await oldCandidate;
   await page.unroute(candidatesPath,delayedCandidate);
-  await statusText('matchStatus','1 Untersuchungskandidaten');
+  await statusText('matchStatus','1 Untersuchungskandidat');
   console.log('PASS Chromium localhost: changing the integration need cancels the stale candidate request');
+  for(const changed of [{source:'fixture/other'},{target:blueprint.source},{category:'tool-integration'},
+      {revision:'c'.repeat(40)},{evidence:[{...blueprint.evidence[0],category:'tool-integration'}]}]){
+    candidatesBody={...acceptedCandidates,candidates:[{...blueprint,...changed}]};
+    await el('findMatches').click();
+    await statusText('matchStatus','Ungültige Kandidatenantwort');
+    assert.equal(await el('matchResults').locator('article').count(),0);
+    assert.equal(await el('exportPrompt').inputValue(),'');
+  }
+  candidatesBody={...acceptedCandidates,candidates:[]};
+  await el('findMatches').click();
+  await statusText('matchStatus','kein Hinweis für diesen Bedarf');
+  candidatesBody=acceptedCandidates;
+  await el('findMatches').click();
+  await statusText('matchStatus','1 Untersuchungskandidat');
+  console.log('PASS Chromium localhost: candidates must match requested repositories, category and pinned revision (HTTP fixtures)');
   const save = page.getByRole('button', {name:'In Roadmap übernehmen'});
   await writeFile(taskPath, '{}');
   await save.click();

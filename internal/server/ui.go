@@ -229,6 +229,17 @@ function refreshMatchProjects(){
 }
 $('matchTab').onclick=()=>selectTab('match');
 for(const id of ['matchSource','matchTarget','matchNeed'])$(id).onchange=clearMatchResults;
+function validCandidateResponse(d,source,target,need){
+ const nonempty=v=>typeof v==='string'&&v.trim().length>0;
+ const sameRepo=(a,b)=>nonempty(a)&&a.toLowerCase()===b.toLowerCase();
+ if(typeof d?.manifest_found!=='boolean'||typeof d.revision!=='string'||!/^[a-f0-9]{40}$/.test(d.revision)
+    ||!Array.isArray(d.candidates)||d.candidates.length>1)return false;
+ return d.candidates.every(item=>d.manifest_found&&sameRepo(item?.source,source)&&sameRepo(item?.target,target)
+    &&item.category===need&&item.revision===d.revision&&item.status==='investigation-required'&&nonempty(item.prompt)
+    &&Array.isArray(item.steps)&&item.steps.length>0&&item.steps.every(nonempty)
+    &&Array.isArray(item.evidence)&&item.evidence.length>0
+    &&item.evidence.every(e=>e?.path==='package.json'&&e.category===need&&nonempty(e.dependency)));
+}
 $('findMatches').onclick=async()=>{
  clearMatchResults();
  const source=$('matchSource').value,target=$('matchTarget').value,need=$('matchNeed').value;
@@ -238,8 +249,9 @@ $('findMatches').onclick=async()=>{
  try{
   const d=await request('/api/ecosystem/candidates?'+new URLSearchParams({source,target,need}).toString(),undefined,controller.signal);
   if(gen!==matchGeneration)return;
-  if(!Array.isArray(d.candidates))throw Error('Ungültige Kandidatenantwort');
-  $('matchStatus').textContent=d.candidates.length+' Untersuchungskandidaten · '+(d.manifest_found?'Manifest gefunden':'Manifest nicht verfügbar');
+  if(!validCandidateResponse(d,source,target,need))throw Error('Ungültige Kandidatenantwort');
+  $('matchStatus').textContent=d.candidates.length?'1 Untersuchungskandidat · Manifest gefunden'
+    :d.manifest_found?'Manifest gefunden, aber kein Hinweis für diesen Bedarf.':'Manifest nicht verfügbar.';
   for(const item of d.candidates){
    const card=document.createElement('article');card.className='repo';
    const title=document.createElement('strong');title.textContent=item.source+' → '+item.target;
