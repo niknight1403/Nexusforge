@@ -118,7 +118,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 74 | Der Projekt-Hub bricht eine laufende Manifest-Analyse beim Tabwechsel sofort ab. Chromium prüft den Netzwerkabbruch vor jeder weiteren Projektwahl, die Meldung bei Rückkehr und anschließend die intakten Manifest-Daten von Projekt B. |
 
-Der **nächste** Sprint überprüft den maschinenlesbaren Ladezustand der Manifest-Analyse. Die restliche Reihenfolge
+| 75 | Der benannte Manifest-Ergebnisbereich kennzeichnet seinen Ladezustand maschinenlesbar und setzt ihn bei Tabwechsel, Zeitlimit und Erfolg zurück. Chromium prüft den vollständigen Zustandswechsel. Eine native TalkBack-Abnahme ist separat offen. |
+
+Der **nächste** Sprint prüft den Umgang mit einem abgewiesenen Zugriff beim Manifest-Abruf. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

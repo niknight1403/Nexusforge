@@ -665,10 +665,12 @@ try {
     await el('repoList').getByRole('button',{name:'Manifest analysieren'}).click();
     await firstScan;
     await statusText('scanStatus','Analysiere '+blueprint.source);
+    assert.equal(await page.getByRole('region',{name:'Ergebnisse der Manifest-Analyse'}).getAttribute('aria-busy'),'true');
     await el('networkTab').click();
     await firstScanCanceled;
     await el('hubTab').click();
     await el('scanStatus').filter({hasText:'beim Tabwechsel abgebrochen'}).waitFor();
+    assert.equal(await el('scanResult').getAttribute('aria-busy'),'false');
     assert.equal(await el('scanResult').textContent(),'');
     await el('networkTab').click();
     await el('networkSearch').fill(blueprint.target);
@@ -729,11 +731,13 @@ try {
     await page.clock.runFor(1);
     await aborted;
     await el('scanStatus').filter({hasText:'Zeitlimit der Manifest-Analyse erreicht'}).waitFor();
+    assert.equal(await el('scanResult').getAttribute('aria-busy'),'false');
     assert.equal(await el('scanResult').textContent(),'');
   }finally{releaseScanDeadline();if(seenScanDeadline)await scanDeadlineDone;await page.unroute(scanPath,slowScan);await page.clock.resume()}
   snapshot={repository:blueprint.target,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:[]}};
   await analyze.click();
   await el('scanResult').filter({hasText:'Erkannter Stack: JavaScript'}).waitFor();
+  assert.equal(await el('scanResult').getAttribute('aria-busy'),'false');
   await page.unroute(scanPath);
   console.log('PASS Chromium localhost: manifest evidence, unmapped, missing and mismatched responses remain distinct (HTTP fixtures)');
 
