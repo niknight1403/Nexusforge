@@ -30,7 +30,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 16 | Mobile Roadmap unterscheidet leere Liste, temporären Lesefehler und abgewiesenen Zugriff. Chromium prüft echten HTTP 503 mit sichtbarem Altstand, Erholung und HTTP 401 mit gelöschtem Export. |
 
-Der **nächste** Sprint trennt die Speicherbestätigung vom Aktualisieren der Liste. Die restliche Reihenfolge
+| 17 | Speicherbestätigung und Listenstatus getrennt; volle Roadmap, veralteter Kandidat und unbestätigter Versuch bekommen eigene Rückmeldungen. Chromium prüft POST-Antworten mit HTTP-Fixtures und echten GET-Fehler des lokalen Go-Dienstes. |
+
+Der **nächste** Sprint prüft die mobile Bedienbarkeit des Projektgraphen und priorisiert einen belegten Fehler. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

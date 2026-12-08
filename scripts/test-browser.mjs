@@ -157,6 +157,52 @@ try {
   assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
 
+  // Explicit local HTTP fixtures for GitHub candidate and POST responses;
+  // the failed refresh below still comes from the real Go storage handler.
+  const repositoriesPath = origin + '/api/ecosystem/repositories';
+  const candidatesPath = url => url.origin === origin && url.pathname === '/api/ecosystem/candidates';
+  const roadmapPath = origin + '/api/ecosystem/roadmap';
+  await page.route(repositoriesPath, route => route.fulfill({ json: {
+    repositories: [{id: 1, full_name: blueprint.source}, {id: 2, full_name: blueprint.target}],
+    retrieved_at: '2026-01-01T00:00:00Z',
+  } }));
+  await page.route(candidatesPath, route => route.fulfill({ json: {candidates: [blueprint], manifest_found: true} }));
+  let postStatus = 200, postBody = JSON.parse(taskJson), posts = 0;
+  await page.route(roadmapPath, async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    posts++;
+    assert.deepEqual(route.request().postDataJSON(), {
+      source: blueprint.source, target: blueprint.target, need: blueprint.category, revision: blueprint.revision,
+    });
+    await route.fulfill({status: postStatus, json: postBody});
+  });
+  await el('hubTab').click();
+  await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
+  await statusText('inventoryStatus', '2 Repositories');
+  await el('matchTab').click();
+  await el('matchSource').selectOption(blueprint.source);
+  await el('matchTarget').selectOption(blueprint.target);
+  await el('findMatches').click();
+  const save = page.getByRole('button', {name:'In Roadmap übernehmen'});
+  await writeFile(taskPath, '{}');
+  await save.click();
+  await statusText('roadmapSaveStatus', 'Auftrag gespeichert: ' + id.slice(0,12));
+  await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');
+  postStatus = 409; postBody = {error:'roadmap capacity reached', code:'roadmap_capacity'};
+  await save.click();
+  await statusText('roadmapSaveStatus', 'Roadmap voll');
+  postBody = {error:'candidate changed or unavailable'};
+  await save.click();
+  await statusText('roadmapSaveStatus', 'Kandidat nicht mehr aktuell');
+  postStatus = 503; postBody = {error:'roadmap persistence unavailable'};
+  await save.click();
+  await statusText('roadmapSaveStatus', 'Speicherung nicht bestätigt');
+  assert.equal(posts, 4);
+  await writeFile(taskPath, taskJson);
+  await page.unroute(repositoriesPath);
+  await page.unroute(candidatesPath);
+  await page.unroute(roadmapPath);
+  console.log('PASS Chromium localhost: POST acknowledgment and capacity message (HTTP fixtures); actual Go refresh 503 kept separate');
   await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
   assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
   await stopApp();
@@ -165,6 +211,7 @@ try {
   await statusText('roadmapStatus', 'Zugriff verweigert');
   assert.equal(await el('roadmapList').textContent(), '');
   assert.equal(await el('exportPrompt').inputValue(), '');
+  assert.equal(await el('roadmapSaveStatus').textContent(), '');
   await el('token').fill('');
   await statusText('roadmapStatus', 'Zugriff geändert');
   assert.deepEqual(errors, []);
