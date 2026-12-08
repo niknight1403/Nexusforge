@@ -242,6 +242,19 @@ try {
   await timedReceiptButton.click();
   await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
   assert.equal(await exportReceipt.isVisible(),true);
+  async function refreshFromRoadmapFocus(){
+    const reply=page.waitForResponse(response=>response.url()===roadmapListUrl);
+    await el('refreshRoadmap').evaluate(e=>e.click());
+    assert.equal((await reply).status(),200);
+    await el('roadmapList').locator('article').first().waitFor({state:'visible'});
+    await page.locator('#refreshRoadmap:enabled').waitFor({state:'attached'});
+  }
+  await el('roadmapVerify-'+id).focus();
+  await refreshFromRoadmapFocus();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'roadmapVerify-'+id);
+  await el('roadmapSearch').focus();
+  await refreshFromRoadmapFocus();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'roadmapSearch');
   const secondBlueprint={...blueprint,target:'fixture/second'};
   const secondID=createHash('sha256').update([secondBlueprint.source,secondBlueprint.target,secondBlueprint.revision,secondBlueprint.category].join('\n')).digest('hex');
   const secondPath=join(storage,'roadmap',secondID+'.json');

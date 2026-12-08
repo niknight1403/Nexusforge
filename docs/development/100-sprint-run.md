@@ -86,7 +86,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 58 | Roadmap-Karten haben einen zugänglichen Projektnamen, Kontext zu Status und Revision sowie kontextbezogene Aktionsbeschreibungen. Chromium findet zwei ähnliche Karten über ihre berechneten zugänglichen Namen und prüft ihre Beschreibungen. |
 
-Der **nächste** Sprint prüft die Rückkehr zum passenden Bedienelement nach einer Roadmap-Listenaktualisierung. Die restliche Reihenfolge
+| 59 | Ein gültiger Listenabruf erhält bei unveränderter Karte den Fokus auf derselben Aktion. Fehlt die Aktion, bleibt Fokus auf Karte oder Suche; fremder Fokus wird nicht verschoben. Chromium prüft echten HTTP-Abruf und beide Fokusfälle. |
+
+Der **nächste** Sprint führt bei Auswahl eines gespeicherten Auftrags direkt zur Prompt-Vorschau. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -416,17 +416,25 @@ async function saveRoadmap(payload,button){
 }
 $('roadmapRetry').onclick=()=>{if(pendingRoadmapSave)saveRoadmap(pendingRoadmapSave,$('roadmapRetry'))};
 
-function renderRoadmap(){
+function renderRoadmap(restoreFocus=false){
+ const list=$('roadmapList'), previous=document.activeElement;
+ const previousID=restoreFocus&&list.contains(previous)?previous.id:'';
+ const previousCard=previousID?previous.closest('article')?.getAttribute('aria-labelledby'):'';
  resetRoadmapReceipt();
- const list=$('roadmapList'),query=$('roadmapSearch').value.trim().toLowerCase();
+ const query=$('roadmapSearch').value.trim().toLowerCase();
  const matches=(roadmapTasks||[]).filter(t=>[t.blueprint.source,t.blueprint.target,t.blueprint.category,t.blueprint.revision,t.id]
    .some(v=>typeof v==='string'&&v.toLowerCase().includes(query)));
  const last=Math.max(0,Math.ceil(matches.length/roadmapPageSize)-1);
  roadmapPage=Math.min(roadmapPage,last);
  const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
  const next=document.createDocumentFragment();
- for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;title.id='roadmapTitle-'+task.id;card.setAttribute('aria-labelledby',title.id);const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;revision.id='roadmapRevision-'+task.id;meta.id='roadmapMeta-'+task.id;card.setAttribute('aria-describedby',meta.id+' '+revision.id);const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.setAttribute('aria-describedby',title.id);button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',title.id+' '+receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.setAttribute('aria-describedby',title.id);download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
+ for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;title.id='roadmapTitle-'+task.id;card.setAttribute('aria-labelledby',title.id);const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;revision.id='roadmapRevision-'+task.id;meta.id='roadmapMeta-'+task.id;card.setAttribute('aria-describedby',meta.id+' '+revision.id);const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.id='roadmapPrompt-'+task.id;button.setAttribute('aria-describedby',title.id);button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';verify.id='roadmapVerify-'+task.id;const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',title.id+' '+receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.id='roadmapDownload-'+task.id;download.setAttribute('aria-describedby',title.id);download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
  list.replaceChildren(next);
+ if(previousID){
+  const replacement=$(previousID);
+  const target=replacement&&!replacement.hidden&&!replacement.disabled?replacement:$(previousCard)||$('roadmapSearch');
+  target.focus({preventScroll:true});
+ }
  $('roadmapPages').hidden=last===0;
  $('roadmapPrevious').disabled=roadmapPage===0;$('roadmapNext').disabled=roadmapPage===last;
  $('roadmapPageStatus').textContent=matches.length?'Aufgaben '+(offset+1)+'–'+(offset+rows.length)+' von '+matches.length
@@ -493,7 +501,7 @@ async function loadRoadmap(){
   if(gen!==roadmapGeneration)return;
   if(!validRoadmapResponse(d))
    throw Error('Ungültige Roadmap-Antwort');
-  roadmapTasks=d.tasks;renderRoadmap();
+  roadmapTasks=d.tasks;renderRoadmap(true);
   status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';
  }catch(e){
   if(gen!==roadmapGeneration)return;
