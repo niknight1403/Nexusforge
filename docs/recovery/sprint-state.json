@@ -10,12 +10,13 @@
   "milestone": "M1",
   "milestone_status": "open",
   "sprint_13": {
-    "status": "backend-ci-verified-live-pending",
-    "verified_commit": "e5220468f66f6d48c38686a0173ce27a09dbad85",
+    "status": "ci_verified_artifacts_ready",
+    "verified_commit": "2412c024fcbcd1c36327bfc034650c9eb8080334",
     "ci_runs": [
-      47578905083,
-      47578904935,
-      47578905043
+      48029653394,
+      48029653400,
+      48029653341,
+      48029653422
     ],
     "evidence": [
       "protected roadmap GET and POST",
@@ -23,20 +24,24 @@
       "candidate-to-persistence HTTP integration test with isolated GitHub transport",
       "duplicate and stale revision rejection",
       "Opt-in live Docker acceptance workflow committed; execution not yet verified",
-      "Previous task restart verification implemented; live execution pending"
+      "Previous task restart verification implemented; live execution pending",
+      "Go backend checks: race tests, vet, build, docker build, compose config, LiteLLM overlay validation",
+      "Secret hygiene: no credentials in tracked text",
+      "Android debug APK: assembleDebug + lintDebug, artifact uploaded",
+      "Roadmap volume persistence: read-only container, durable volume verified",
+      "Browser gate: reproducible under strict CSP, Chromium 390px all PASS"
     ],
     "remaining": [
-      "real GitHub credential-backed acceptance",
-      "browser or Android UI end-to-end acceptance",
+      "real GitHub credential-backed acceptance (live-roadmap-acceptance workflow_dispatch, requires separate test repos + NEXUSFORGE_GITHUB_TOKEN)",
       "durable deployment storage verification"
     ],
     "latest_head_ci": {
-      "commit": "172ba787778b4414d7c4bdebf10d647b1a95b1df",
+      "commit": "2412c024fcbcd1c36327bfc034650c9eb8080334",
       "runs": [
-        47604496292,
-        47604496282,
-        47604496277,
-        47604496313
+        48029653394,
+        48029653400,
+        48029653341,
+        48029653422
       ],
       "conclusion": "success",
       "scope": "Go backend, secret hygiene, Docker volume persistence, Android debug build; real credential-backed and UI acceptance pending"
