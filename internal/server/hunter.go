@@ -16,6 +16,24 @@ const hunterName = "Free Route Hunter"
 var hunterToken = regexp.MustCompile("^[A-Za-z0-9._~+/-]+=*$")
 var hunterID = regexp.MustCompile("^[A-Za-z0-9._-]{1,128}$")
 var hunterRevision = regexp.MustCompile("^[a-f0-9]{64}$")
+var zeroPrice = regexp.MustCompile(`^-?0(\.0+)?([eE][+-]?[0-9]+)?package server
+
+import (
+ "context"
+ "encoding/json"
+ "io"
+ "net/http"
+ "net/url"
+ "os"
+ "regexp"
+ "strings"
+ "time"
+)
+
+const hunterName = "Free Route Hunter"
+var hunterToken = regexp.MustCompile("^[A-Za-z0-9._~+/-]+=*$")
+var hunterID = regexp.MustCompile("^[A-Za-z0-9._-]{1,128}$")
+)
 
 // A partial central configuration is exclusive and fails closed.
 func centralProvider() (Provider, bool) {
@@ -61,13 +79,13 @@ func (r Router) Capabilities(ctx context.Context) CapabilityStatus {
   Policy string `json:"policy"`
   Revision string `json:"revision"`
   LiveVerified *bool `json:"live_verified"`
-  Routes []struct { ID string `json:"id"`; Kind string `json:"kind"`; Cost *float64 `json:"cost"`; Free bool `json:"free_only"`; Execution string `json:"execution"` } `json:"routes"`
+  Routes []struct { ID string `json:"id"`; Kind string `json:"kind"`; Cost *json.Number `json:"cost"`; Free bool `json:"free_only"`; Execution string `json:"execution"` } `json:"routes"`
  }
  if json.Unmarshal(body,&data)!=nil || data.Schema!=1 || data.Policy!="STRICT_FREE_ONLY" || !hunterRevision.MatchString(data.Revision) ||
     data.LiveVerified==nil || *data.LiveVerified || data.Routes==nil || len(data.Routes)>2000 { return unavailable }
  ids:=map[string]bool{}
  for _,row:=range data.Routes {
-  if !hunterID.MatchString(row.ID)||ids[row.ID]||row.Cost==nil||*row.Cost!=0||!row.Free||row.Execution!="cli_only" {return unavailable}
+  if !hunterID.MatchString(row.ID)||ids[row.ID]||row.Cost==nil||!zeroPrice.MatchString(string(*row.Cost))||!row.Free||row.Execution!="cli_only" {return unavailable}
   switch row.Kind {case "llm","api","mcp","plugin","plugins":default:return unavailable}
   ids[row.ID]=true
  }
