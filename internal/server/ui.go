@@ -316,8 +316,17 @@ $('findMatches').onclick=async()=>{
    save.onclick=()=>saveRoadmap({source:item.source,target:item.target,need:item.category,revision:item.revision},save);
    card.append(title,meta,evidence,steps,b,save);$('matchResults').append(card)
   }
- }catch(e){if(gen===matchGeneration)$('matchStatus').textContent='Fehler: '+e.message}
- finally{if(gen===matchGeneration){btn.disabled=false;matchRequest=null}}
+ }catch(e){
+  if(gen!==matchGeneration)return;
+  if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===btn||document.activeElement===document.body;
+   clearRoadmapAccess();
+   $('matchStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   $('roadmapStatus').textContent='Zugriff verweigert. Lade die Aufgaben nach erneuter Anmeldung.';
+   if(restoreFocus)$('token').focus();
+  }else if(e.message==='Ungültige Kandidatenantwort')$('matchStatus').textContent=e.message;
+  else $('matchStatus').textContent='Kandidatenanalyse derzeit nicht verfügbar. Erneut versuchen.';
+ }finally{if(gen===matchGeneration){btn.disabled=false;matchRequest=null}}
 };
 $('copyPrompt').onclick=async()=>{
  const preview=$('exportPrompt'),button=$('copyPrompt'),value=preview.value;

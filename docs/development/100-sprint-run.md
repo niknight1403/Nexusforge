@@ -106,7 +106,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 68 | Andere Kandidatenfilter oder eine erneute Analyse verwerfen nur die Kandidatenergebnisse, nicht den ausgewählten gespeicherten Auftrag. Chromium prüft eine unvollständige und eine erfolgreiche Analyse mit weiterhin sichtbarer Vorschau und unverändert leerem Chat. |
 
-Der **nächste** Sprint prüft den Umgang mit abgewiesenem Zugriff bei der Kandidatenanalyse. Die restliche Reihenfolge
+| 69 | Ein abgewiesener Kandidatenabruf entfernt gespeicherte Roadmap-Inhalte und die Prompt-Übergabe; die Tastatur landet wieder am Zugriffsfeld. Chromium prüft echten HTTP 401 und das autorisierte Neuladen. Sonstige Fehler zeigen keine externen Fehlertexte an. |
+
+Der **nächste** Sprint prüft ein festes Zeitlimit für die Kandidatenanalyse. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
