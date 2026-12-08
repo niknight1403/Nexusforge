@@ -16,24 +16,7 @@ const hunterName = "Free Route Hunter"
 var hunterToken = regexp.MustCompile("^[A-Za-z0-9._~+/-]+=*$")
 var hunterID = regexp.MustCompile("^[A-Za-z0-9._-]{1,128}$")
 var hunterRevision = regexp.MustCompile("^[a-f0-9]{64}$")
-var zeroPrice = regexp.MustCompile(`^-?0(\.0+)?([eE][+-]?[0-9]+)?package server
-
-import (
- "context"
- "encoding/json"
- "io"
- "net/http"
- "net/url"
- "os"
- "regexp"
- "strings"
- "time"
-)
-
-const hunterName = "Free Route Hunter"
-var hunterToken = regexp.MustCompile("^[A-Za-z0-9._~+/-]+=*$")
-var hunterID = regexp.MustCompile("^[A-Za-z0-9._-]{1,128}$")
-)
+var zeroPrice = regexp.MustCompile(`^-?0(\.0+)?([eE][+-]?[0-9]+)?$`)
 
 // A partial central configuration is exclusive and fails closed.
 func centralProvider() (Provider, bool) {
