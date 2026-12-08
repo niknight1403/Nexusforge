@@ -483,6 +483,7 @@ function cancelRoadmapLoad(announce=false){
 async function loadRoadmap(){
  const btn=$('refreshRoadmap'), list=$('roadmapList'), status=$('roadmapStatus');
  if(btn.disabled)return;
+ const hadRefreshFocus=document.activeElement===btn;
  const gen=++roadmapGeneration, controller=new AbortController();roadmapLoadController=controller;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
  let timedOut=false;
  const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
@@ -500,8 +501,10 @@ async function loadRoadmap(){
     ? 'Zeitlimit beim Laden erreicht. Letzter geladener Stand sichtbar.'
     : 'Zeitlimit beim Laden erreicht. Aufgaben erneut laden.';
   }else if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===btn||(hadRefreshFocus&&document.activeElement===document.body);
    clearRoadmapAccess();
    status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
   }else{
    status.textContent=roadmapTasks!==null
      ? 'Aktualisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'

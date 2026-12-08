@@ -80,7 +80,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 55 | Die Einzelprüfung bricht nach zehn Sekunden ohne vollständige Antwort ab, ohne einen Beleg freizugeben oder den Listenstatus zu ändern. Chromium prüft den Netzwerkabbruch und eine nachfolgende echte erfolgreiche Einzelprüfung. |
 
-Der **nächste** Sprint verbessert die Tastaturnavigation nach verweigertem Listenabruf. Die restliche Reihenfolge
+| 56 | Verweigert der Server einen per Tastatur gestarteten Listenabruf, landet der Fokus am Tokenfeld. Eine abgewiesene Hintergrundaktualisierung stiehlt keinen fremden Fokus. Chromium prüft beide echten 401-Antworten nach Serverneustart. |
+
+Der **nächste** Sprint verhindert einen versteckten Listenabruf, wenn ein Speichervorgang nach Tabwechsel bestätigt wird. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
