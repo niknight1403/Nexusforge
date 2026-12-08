@@ -233,6 +233,28 @@ try {
   assert.equal(await el('networkSearch').inputValue(),'');
   await statusText('networkStatus','200 von 201 Projekten im Diagramm');
   console.log('PASS Chromium localhost: local project search runs before graph cap, combines with language and resets cleanly');
+  const scanPath = url => url.origin===origin && url.pathname==='/api/ecosystem/scan';
+  const inspectRepo='fixture/repo-201';
+  await page.route(scanPath, route => {
+    assert.equal(new URL(route.request().url()).searchParams.get('repository'),inspectRepo);
+    return route.fulfill({ json: { repository:inspectRepo, revision:blueprint.revision,
+      manifest_found:true, analysis:{evidence:blueprint.evidence} } });
+  });
+  await el('networkSearch').fill(inspectRepo);
+  await searchedNode.focus();
+  await page.keyboard.press('Enter');
+  await el('networkInspect').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await el('hubTab').getAttribute('aria-pressed'),'true');
+  await statusText('scanStatus',inspectRepo+' · '+blueprint.revision);
+  assert.equal(await el('scanHeading').evaluate(e=>{
+    const rect=e.getBoundingClientRect();
+    return document.activeElement===e && rect.top>=0 && rect.bottom<=window.innerHeight;
+  }),true);
+  await statusText('scanResult','package.json');
+  await page.unroute(scanPath);
+  console.log('PASS Chromium localhost: graph opens selected manifest at the focused, visible heading (HTTP fixture)');
+
 
   await el('matchTab').click();
   await el('matchSource').selectOption(blueprint.source);

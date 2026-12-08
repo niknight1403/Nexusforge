@@ -27,7 +27,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 19 | Projektliste paginiert alle Filtertreffer bei maximal 50 sichtbaren Einträgen; das Diagramm bleibt auf 200 begrenzt. Chromium erreicht und selektiert Projekt 201, prüft Rücknavigation und Filter-Reset. |
 | 20 | Lokale Konstellationssuche nach Organisation, Projekt und Branch filtert vor Diagrammgrenze und Pagination. Chromium findet Projekt 201 direkt, prüft leere Suche und Reset. |
 
-Der **nächste** Sprint prüft die Navigation von einem ausgewählten Projekt zur Manifest-Analyse mit Tastatur und mobiler Ansicht. Die restliche Reihenfolge
+| 21 | Projektgraph öffnet die richtige Manifest-Analyse mit sichtbarer, fokussierter Überschrift vor der Projektliste. Bei 390 px mit Tastatur und HTTP-Fixture für Projekt 201 geprüft. |
+
+Der **nächste** Sprint lässt einen bewusst gewählten neuen Manifest-Auftrag die noch laufende Analyse ablösen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
