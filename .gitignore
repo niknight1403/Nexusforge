@@ -45,3 +45,8 @@ __pycache__/
 !/.agents/skills/speckit-tasks/
 /.agents/skills/speckit-tasks/*
 !/.agents/skills/speckit-tasks/SKILL.md
+
+# Local repository inventory (may contain private identifiers)
+/data/nexus-graph.json
+/node_modules/
+/dist/

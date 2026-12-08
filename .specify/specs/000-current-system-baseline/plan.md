@@ -35,3 +35,8 @@
   secret-hygiene workflow; exact CI recipes are under `.github/workflows/`.
   For live acceptance, use the separate workflow and an authorized isolated
   project; see `docs/development/operations.md`.
+
+## WP-01 audit export
+
+`cmd/nexus-scan` exports a versioned, local-only graph from pinned Git snapshots.
+The established authenticated GitHub portfolio and HTTP contracts are unchanged.
