@@ -18,8 +18,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 9 | Maximal 1.000 eindeutige Roadmap-Aufgaben auf einem privaten Volume mit gemeinsamem Dateischloss. Tests mit zwei separaten Linux-Prozessen, Wiederholung am Limit und HTTP 409 für eine neue Aufgabe. |
 | 10 | Verzögerte Antworten an frühere Zugriffssitzungen werden verworfen. Echte UI-Handler im JS-Test gegen A→B→A-Tokenwechsel und verspätete Fehler geprüft. |
 
-Der **nächste** Sprint verankert den isolierten Browser-Abnahmepfad.
-Danach folgt die Betriebsdokumentation. Die restliche Reihenfolge
+| 11 | Echter isolierter Chromium-Smoke-Test bei 390 px: Auth 401/200, 4 Tabs ohne Überlauf, Providerstatus und gespeicherter Roadmap-Auftrag nach Prozessneustart. Kein externer Zugriff. |
+
+Der **nächste** Sprint ergänzt die Betriebsdokumentation. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

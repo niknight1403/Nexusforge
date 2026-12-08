@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Verify one clean development checkpoint; never publish or deploy.
 set -euo pipefail
+browser=not-requested
+if (( $# > 0 )); then
+  if [[ $# != 1 || "$1" != --browser ]]; then
+    printf '%s\n' 'Usage: scripts/sprint-gate.sh [--browser]' >&2
+    exit 2
+  fi
+  browser=requested
+fi
 export GOTOOLCHAIN=local GOPROXY=off
 root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 cd "$root"
@@ -25,5 +33,9 @@ go build -o "$scratch/nexusforge" ./cmd/nexusforge
 test -x "$scratch/nexusforge"
 node scripts/test-chat-window.mjs
 node scripts/test-access-generation.mjs
+if [[ "$browser" == requested ]]; then
+  node scripts/test-browser.mjs "$scratch/nexusforge"
+  browser=pass
+fi
 require_clean
-printf 'PASS local_checkpoint=%s scope=go-race-vet-build-browser-logic\n' "$start"
+printf 'PASS local_checkpoint=%s scope=go-race-vet-build-browser-logic browser=%s\n' "$start" "$browser"
