@@ -74,6 +74,8 @@ func gitOutput(ctx context.Context,dir string,args ...string)([]byte,error) {
 }
 func localGraphSource(ctx context.Context,location string)(graphSource,error){
  dir,err:=filepath.Abs(location);if err!=nil{return graphSource{},err}
+ root,err:=gitOutput(ctx,dir,"rev-parse","--show-toplevel");if err!=nil{return graphSource{},err}
+ dir=strings.TrimSuffix(string(root),"\n");if dir==""{return graphSource{},errors.New("missing Git root")}
  rev,err:=gitOutput(ctx,dir,"rev-parse","--verify","HEAD");if err!=nil{return graphSource{},err}
  revision:=strings.TrimSpace(string(rev));if !revisionPattern.MatchString(revision){return graphSource{},errors.New("invalid local revision")}
  data,err:=gitOutput(ctx,dir,"ls-tree","-r","-l","-z",revision);if err!=nil{return graphSource{},err}
@@ -173,6 +175,12 @@ func analyzeGraphSource(ctx context.Context,in GraphInput,src graphSource,now ti
   if strings.HasSuffix(low,".apk")||strings.HasSuffix(low,".aab")||strings.HasSuffix(low,".ipa")||strings.Contains("/"+low,"/node_modules/")||strings.Contains("/"+low,"/dist/")||strings.Contains("/"+low,"/build/"){artifacts[p]=true}
   switch name{case "main.go","main.py","app.py","server.py","index.ts","index.js","main.kt","mainactivity.kt","mainactivity.java","app.tsx","app.js":entries[p]=true}
   if strings.HasPrefix(p,".github/workflows/")&&(strings.HasSuffix(name,".yml")||strings.HasSuffix(name,".yaml"))&& (e.Mode=="100644"||e.Mode=="100755"){r.Hygiene.HasCIWorkflow=true;add("ci-github-actions",p,"tracked workflow file")}
+  // Path-level signals are explicitly weaker than inspected dependency evidence.
+  switch {
+  case low=="compose.litellm.yaml"||low=="config/litellm/config.yaml":add("llm-routing",p,"routing configuration path")
+  case strings.Contains(low,"free-route-hunter")||strings.Contains(low,"free_route_hunter"):if !strings.Contains(low,"test")&&!strings.HasSuffix(low,".md"){add("llm-routing",p,"routing component path")}
+  case name=="tool_catalog.py"||name=="dottoolcatalog.kt"||name=="capability_manifest.py":add("tool-catalog",p,"tool catalog component path")
+  }
   if !graphManifestPath(p){continue}
   if e.Mode!="100644"&&e.Mode!="100755"{r.Warnings=append(r.Warnings,"non-regular manifest skipped: "+p);continue}
   count++;if count>graphManifestLimit{r.Warnings=append(r.Warnings,"manifest budget exceeded; skipped: "+p);continue}
@@ -223,7 +231,7 @@ func analyzeGraphSource(ctx context.Context,in GraphInput,src graphSource,now ti
    for _,m:=range graphGradleDep.FindAllStringSubmatch(text,-1){dep(p,m[1]+"/"+m[2],m[3])}
   default:
    for _,m:=range graphWorkflowUse.FindAllStringSubmatch(text,-1){
-    switch m[1]{case "actions/setup-go":add("ci-go",p,m[1]);case "actions/setup-node":add("ci-node",p,m[1]);case "actions/setup-python":add("ci-python",p,m[1]);case "actions/setup-java","reactivecircus/android-emulator-runner":add("ci-android",p,m[1])}
+    switch m[1]{case "actions/setup-go":add("ci-go",p,m[1]);case "actions/setup-node":add("ci-node",p,m[1]);case "actions/setup-python":add("ci-python",p,m[1]);case "actions/setup-java":add("ci-java",p,m[1]);case "reactivecircus/android-emulator-runner":add("ci-android",p,m[1])}
    }
   }
  }
