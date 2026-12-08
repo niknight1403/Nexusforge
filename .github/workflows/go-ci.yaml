@@ -12,11 +12,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - run: go test -race ./...
       - run: go vet ./...
+      - name: WP-01 scan actual clean checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          go build ./...
+          go run ./cmd/nexus-scan --local . --out "$RUNNER_TEMP/nexus-graph.json"
+          python3 -c 'import json,sys,os; p=sys.argv[1]; g=json.load(open(p)); assert g["schemaVersion"]=="1.0.0" and g["summary"]["totalRepos"]==1; assert g["repos"][0]["revision"]==os.environ["GITHUB_SHA"]; assert "Go" in g["repos"][0]["stack"]; assert "llm-routing" in g["repos"][0]["capabilities"]; assert os.stat(p).st_mode & 0o777==0o600' "$RUNNER_TEMP/nexus-graph.json"
+          git check-ignore data/nexus-graph.json
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - name: Verify native browser and clean checkpoint gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/nexus-browser" --no-audit --no-fund --save-exact playwright@1.56.1
+          "$RUNNER_TEMP/nexus-browser/node_modules/.bin/playwright" install --with-deps chromium
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/nexus-browser/node_modules/playwright" bash scripts/sprint-gate.sh --browser
       - name: Run offline browser logic and roadmap receipt regressions
         shell: bash
         run: |
