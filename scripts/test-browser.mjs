@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
+import { createServer as createHTTPServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -18,7 +19,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODUL
 const token = randomBytes(32).toString('hex');
 const storage = await mkdtemp(join(tmpdir(), 'nexusforge-browser-'));
 
-let app, browser;
+let app, browser, modelFixture;
 async function stopApp(signal='SIGKILL') {
   if (!app || app.exitCode !== null || app.signalCode !== null || !app.pid) return;
   const exited = once(app, 'exit');
@@ -51,13 +52,13 @@ try {
   const taskJson = JSON.stringify({id, blueprint, created_at: '2026-01-01T00:00:00Z', status: 'planned'});
   await writeFile(taskPath, taskJson, { mode: 0o600 });
 
-  async function startApp(accessToken = token) {
-    // Drop inherited credentials and proxy variables. The Ollama entry is
-    // deliberately config-only; the test does not send chat or provider probes.
+  async function startApp(accessToken = token, modelOrigin = 'http://127.0.0.1:1') {
+    // Drop inherited credentials and proxy variables. Only the optional
+    // loopback protocol fixture may receive a model request.
     app = spawn(resolve(executable), [], {
       env: {
         NEXUSFORGE_ADDR: '127.0.0.1:' + port, NEXUSFORGE_ACCESS_TOKEN: accessToken,
-        NEXUSFORGE_ECOSYSTEM_DIR: storage, OLLAMA_BASE_URL: 'http://127.0.0.1:1',
+        NEXUSFORGE_ECOSYSTEM_DIR: storage, OLLAMA_BASE_URL: modelOrigin,
         OLLAMA_MODEL: 'local-browser-smoke',
       },
       stdio: 'ignore',
@@ -123,10 +124,10 @@ try {
   }
 
   await clickApi('connect', '/api/providers', 401);
-  await statusText('status', 'invalid access token');
+  await statusText('status', 'Zugriff verweigert');
   await el('token').fill('incorrect-test-value');
   await clickApi('connect', '/api/providers', 401);
-  await statusText('status', 'invalid access token');
+  await statusText('status', 'Zugriff verweigert');
   await el('token').fill(token);
   const providers = await clickApi('connect', '/api/providers', 200);
   assert.equal(providers.evidence, 'configuration_only');
@@ -255,6 +256,19 @@ try {
   await timedReceiptButton.click();
   await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
   assert.equal(await exportReceipt.isVisible(),true);
+  async function refreshFromRoadmapFocus(){
+    const reply=page.waitForResponse(response=>response.url()===roadmapListUrl);
+    await el('refreshRoadmap').evaluate(e=>e.click());
+    assert.equal((await reply).status(),200);
+    await el('roadmapList').locator('article').first().waitFor({state:'visible'});
+    await page.locator('#refreshRoadmap:enabled').waitFor({state:'attached'});
+  }
+  await el('roadmapVerify-'+id).focus();
+  await refreshFromRoadmapFocus();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'roadmapVerify-'+id);
+  await el('roadmapSearch').focus();
+  await refreshFromRoadmapFocus();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'roadmapSearch');
   const secondBlueprint={...blueprint,target:'fixture/second'};
   const secondID=createHash('sha256').update([secondBlueprint.source,secondBlueprint.target,secondBlueprint.revision,secondBlueprint.category].join('\n')).digest('hex');
   const secondPath=join(storage,'roadmap',secondID+'.json');
@@ -311,12 +325,85 @@ try {
   await checkReceipt.click();
   await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
   assert.equal(await exportReceipt.isVisible(),true);
+  const sameIDChanges=[
+    {prompt:'A revised investigation prompt.'},
+    {steps:['Do a different first step.']},
+    {evidence:[{...blueprint.evidence[0],dependency:'different-queue'}]},
+  ];
+  for(const change of sameIDChanges){
+    await writeFile(taskPath,taskJson);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),blueprint:{...blueprint,...change}}));
+    const requested=page.waitForResponse(response=>response.url()===receiptPath);
+    await checkReceipt.click();
+    assert.equal((await requested).status(),200);
+    await statusText('roadmapReceipt-'+id,'Der Speicherstand hat sich geändert. Aufgaben erneut laden.');
+    assert.equal(await exportReceipt.isVisible(),false);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await checkReceipt.click();
+    await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
+    assert.equal(await exportReceipt.isVisible(),true);
+  }
   await writeFile(taskPath,taskJson);
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   assert.equal(await el('roadmapList').locator('article').count(), 1);
 
-  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  const selectedPrompt=el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'});
+  for(const changedTask of [null,{...JSON.parse(taskJson),blueprint:{...blueprint,steps:['Updated steps from storage.']}}]){
+    await selectedPrompt.click();
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+    assert.equal(await el('handoffChat').isEnabled(),true);
+    if(changedTask)await writeFile(taskPath,JSON.stringify(changedTask));
+    else await rm(taskPath);
+    const requested=page.waitForResponse(response=>response.url()===receiptPath);
+    await checkReceipt.click();
+    assert.equal((await requested).status(),changedTask?200:404);
+    await el('exportStatus').filter({hasText:'Der gespeicherte Auftrag hat sich geändert oder fehlt'}).waitFor();
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+    assert.equal(await el('copyPrompt').isEnabled(),false);
+    assert.equal(await exportReceipt.isVisible(),false);
+    assert.equal(await selectedPrompt.getAttribute('aria-disabled'),'true');
+    await selectedPrompt.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    await el('roadmapSearch').fill('source');
+    assert.equal(await selectedPrompt.getAttribute('aria-disabled'),'true');
+    await el('roadmapSearch').fill('');
+    await writeFile(taskPath,taskJson);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    assert.equal(await selectedPrompt.getAttribute('aria-disabled'),null);
+  }
+  await selectedPrompt.click();
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText(value){
+      return new Promise((resolve,reject)=>{window.finishCopy={value,resolve,reject}});
+    }}});
+  });
+  for(const fails of [false,true]){
+    await el('copyPrompt').click();
+    assert.equal(await page.evaluate(()=>window.finishCopy.value),blueprint.prompt);
+    await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),blueprint:{...blueprint,steps:['Different while copying.']}}));
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await el('exportStatus').filter({hasText:'Der gespeicherte Auftrag hat sich geändert'}).waitFor();
+    await el('roadmapSearch').focus();
+    await page.evaluate(async reject=>{
+      const copy=window.finishCopy;delete window.finishCopy;
+      if(reject)copy.reject(new Error('Clipboard unavailable'));else copy.resolve();
+      await Promise.resolve();
+    },fails);
+    assert.match(await el('exportStatus').textContent(),/Der gespeicherte Auftrag hat sich geändert/);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'roadmapSearch');
+    await writeFile(taskPath,taskJson);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await selectedPrompt.click();
+  }
+  await el('copyPrompt').click();
+  await page.evaluate(()=>{window.finishCopy.reject(new Error('Clipboard unavailable'));delete window.finishCopy});
+  await el('exportStatus').filter({hasText:'Markierten Text manuell kopieren'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'exportPrompt');
+  await page.evaluate(()=>{delete navigator.clipboard});
   const invalidReceiptHeader=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
   await page.route(receiptPath,invalidReceiptHeader);
   try{
@@ -334,8 +421,37 @@ try {
   }finally{await page.unroute(receiptPath,invalidReceiptHeader)}
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
 
-  await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
+  const openStoredPrompt=el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' });
+  await openStoredPrompt.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'exportPrompt');
+  assert.equal(await el('exportPrompt').getAttribute('aria-describedby'),'exportOrigin exportStatus exportFreshness');
+  await statusText('exportOrigin','Gespeicherter Auftrag: fixture/source → fixture/target.');
   assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
+  assert.equal(await el('prompt').inputValue(),'');
+  await writeFile(taskPath,'{}');
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',503);
+  await statusText('exportFreshness','Noch nicht erneut bestätigt');
+  assert.equal(await el('exportFreshness').isVisible(),true);
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  await writeFile(taskPath,taskJson);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await el('exportFreshness').waitFor({state:'hidden'});
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  for(const change of sameIDChanges){
+    await openStoredPrompt.click();
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+    await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),blueprint:{...blueprint,...change}}));
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await el('exportStatus').filter({hasText:'Der gespeicherte Auftrag hat sich geändert'}).waitFor();
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+    assert.equal(await el('copyPrompt').isEnabled(),false);
+    assert.equal(await el('prompt').inputValue(),'');
+    await writeFile(taskPath,taskJson);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  }
+  await openStoredPrompt.click();
   await el('handoffChat').click();
   assert.equal(await el('chatTab').getAttribute('aria-pressed'), 'true');
   assert.equal(await el('prompt').inputValue(), blueprint.prompt);
@@ -430,6 +546,32 @@ try {
   await el('hubTab').click();
   await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
   await statusText('inventoryStatus', '201 Repositories');
+  let releaseInventoryDeadline,finishInventoryDeadline,seenInventoryDeadline=false;
+  const inventoryDeadlineHold=new Promise(resolve=>{releaseInventoryDeadline=resolve});
+  const inventoryDeadlineDone=new Promise(resolve=>{finishInventoryDeadline=resolve});
+  const slowInventory=async route=>{
+    seenInventoryDeadline=true;
+    await inventoryDeadlineHold;
+    try{await route.fulfill({json:healthyInventory})}catch{}
+    finally{finishInventoryDeadline()}
+  };
+  await page.route(repositoriesPath,slowInventory);
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+1000);
+  try{
+    const pending=page.waitForRequest(request=>request.url()===repositoriesPath);
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===repositoriesPath});
+    await el('syncRepos').evaluate(button=>button.click());
+    await pending;
+    await page.clock.runFor(34999);
+    assert.equal(await el('syncRepos').isDisabled(),true);
+    await page.clock.runFor(1);
+    await aborted;
+    await el('inventoryStatus').filter({hasText:'Zeitlimit der Projektliste erreicht. Letzter geladener Stand sichtbar'}).waitFor();
+    assert.equal(await el('syncRepos').isEnabled(),true);
+    assert.equal(await el('repoList').locator('article').count(),50);
+  }finally{releaseInventoryDeadline();if(seenInventoryDeadline)await inventoryDeadlineDone;await page.unroute(repositoriesPath,slowInventory);await page.clock.resume()}
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
+  await el('inventoryStatus').filter({hasText:'201 Repositories'}).waitFor();
   inventoryStatus=502;
   await clickApi('syncRepos', '/api/ecosystem/repositories', 502);
   await statusText('inventoryStatus','Letzter geladener Stand sichtbar');
@@ -563,18 +705,24 @@ try {
     await el('repoList').getByRole('button',{name:'Manifest analysieren'}).click();
     await firstScan;
     await statusText('scanStatus','Analysiere '+blueprint.source);
+    assert.equal(await page.getByRole('region',{name:'Ergebnisse der Manifest-Analyse'}).getAttribute('aria-busy'),'true');
+    await el('networkTab').click();
+    await firstScanCanceled;
+    await el('hubTab').click();
+    await el('scanStatus').filter({hasText:'beim Tabwechsel abgebrochen'}).waitFor();
+    assert.equal(await el('scanResult').getAttribute('aria-busy'),'false');
+    assert.equal(await el('scanResult').textContent(),'');
     await el('networkTab').click();
     await el('networkSearch').fill(blueprint.target);
     await el('networkCanvas').getByRole('button',{name:blueprint.target}).focus();
     await page.keyboard.press('Enter');
     await el('networkInspect').click();
-    await firstScanCanceled;
     await statusText('scanStatus',blueprint.target+' · '+blueprint.revision);
   }finally{releaseOldScan()}
   await oldHandler;
   assert.match(await el('scanStatus').textContent(),new RegExp(blueprint.target));
   await page.unroute(scanPath);
-  console.log('PASS Chromium localhost: selection B cancels delayed scan A and keeps B evidence (HTTP fixture)');
+  console.log('PASS Chromium localhost: leaving Hub cancels scan A before selection B and preserves B evidence (HTTP fixture)');
   await statusText('scanResult','Erkannter Stack: JavaScript');
   assert.match(await el('scanResult').getByRole('listitem').textContent(),/bullmq.*package.json/);
   await el('matchTab').click();
@@ -602,6 +750,34 @@ try {
   await analyze.click();
   await statusText('scanStatus','Ungültige Manifest-Antwort');
   assert.equal(await el('scanResult').textContent(),'');
+  let releaseScanDeadline,finishScanDeadline,seenScanDeadline=false;
+  const scanDeadlineHold=new Promise(resolve=>{releaseScanDeadline=resolve});
+  const scanDeadlineDone=new Promise(resolve=>{finishScanDeadline=resolve});
+  const slowScan=async route=>{
+    seenScanDeadline=true;
+    await scanDeadlineHold;
+    try{await route.fulfill({json:snapshot})}catch{}
+    finally{finishScanDeadline()}
+  };
+  await page.route(scanPath,slowScan);
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+1000);
+  try{
+    const pending=page.waitForRequest(request=>scansFor(request,blueprint.target));
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>scansFor(request,blueprint.target)});
+    await analyze.evaluate(button=>button.click());
+    await pending;
+    await page.clock.runFor(9999);
+    assert.match(await el('scanStatus').textContent(),/Analysiere/);
+    await page.clock.runFor(1);
+    await aborted;
+    await el('scanStatus').filter({hasText:'Zeitlimit der Manifest-Analyse erreicht'}).waitFor();
+    assert.equal(await el('scanResult').getAttribute('aria-busy'),'false');
+    assert.equal(await el('scanResult').textContent(),'');
+  }finally{releaseScanDeadline();if(seenScanDeadline)await scanDeadlineDone;await page.unroute(scanPath,slowScan);await page.clock.resume()}
+  snapshot={repository:blueprint.target,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:[]}};
+  await analyze.click();
+  await el('scanResult').filter({hasText:'Erkannter Stack: JavaScript'}).waitFor();
+  assert.equal(await el('scanResult').getAttribute('aria-busy'),'false');
   await page.unroute(scanPath);
   console.log('PASS Chromium localhost: manifest evidence, unmapped, missing and mismatched responses remain distinct (HTTP fixtures)');
 
@@ -624,6 +800,8 @@ try {
     finally{oldCandidateDone()}
   };
   await page.route(candidatesPath,delayedCandidate);
+  assert.equal(await page.getByRole('region',{name:'Ergebnisse der Kandidatenanalyse'}).getAttribute('id'),'matchResults');
+  assert.equal(await el('findMatches').getAttribute('aria-describedby'),'matchStatus');
   await el('matchNeed').selectOption(candidateNeed);
   const oldSent=page.waitForRequest(request=>needOf(request)===candidateNeed);
   const oldCanceled=page.waitForEvent('requestfailed',{predicate:request=>needOf(request)===candidateNeed});
@@ -631,15 +809,18 @@ try {
     await el('findMatches').click();
     await oldSent;
     assert.equal(await el('findMatches').isDisabled(),true);
+    assert.equal(await el('matchResults').getAttribute('aria-busy'),'true');
     await el('matchNeed').selectOption(blueprint.category);
     await oldCanceled;
     assert.equal(await el('findMatches').isEnabled(),true);
+    assert.equal(await el('matchResults').getAttribute('aria-busy'),'false');
     await el('findMatches').click();
     await statusText('matchStatus','1 Untersuchungskandidat');
   }finally{releaseCandidate()}
   await oldCandidate;
   await page.unroute(candidatesPath,delayedCandidate);
   await statusText('matchStatus','1 Untersuchungskandidat');
+  assert.equal(await el('matchResults').getAttribute('aria-busy'),'false');
   console.log('PASS Chromium localhost: changing the integration need cancels the stale candidate request');
   for(const changed of [{source:'fixture/other'},{target:blueprint.source},{category:'tool-integration'},
       {revision:'c'.repeat(40)},{evidence:[{...blueprint.evidence[0],category:'tool-integration'}]}]){
@@ -647,7 +828,8 @@ try {
     await el('findMatches').click();
     await statusText('matchStatus','Ungültige Kandidatenantwort');
     assert.equal(await el('matchResults').locator('article').count(),0);
-    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+    assert.match(await el('exportOrigin').textContent(),/Gespeicherter Auftrag/);
   }
   candidatesBody={...acceptedCandidates,candidates:[]};
   await el('findMatches').click();
@@ -656,6 +838,86 @@ try {
   await el('findMatches').click();
   await statusText('matchStatus','1 Untersuchungskandidat');
   console.log('PASS Chromium localhost: candidates must match requested repositories, category and pinned revision (HTTP fixtures)');
+  const matchDraft=el('matchResults').getByRole('button',{name:'Prompt übernehmen'});
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  await el('exportOrigin').filter({hasText:'Gespeicherter Auftrag:'}).waitFor();
+  await el('matchTarget').selectOption('');
+  assert.equal(await matchDraft.count(),0);
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  await el('findMatches').click();
+  await el('matchStatus').filter({hasText:'Wähle zwei unterschiedliche Projekte.'}).waitFor();
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  assert.equal(await el('handoffChat').isEnabled(),true);
+  await el('matchTarget').selectOption(blueprint.target);
+  await el('findMatches').click();
+  await el('matchStatus').filter({hasText:'1 Untersuchungskandidat'}).waitFor();
+  assert.match(await el('exportOrigin').textContent(),/Gespeicherter Auftrag/);
+  assert.equal(await el('prompt').inputValue(),'');
+  let releaseTimeout,settledTimeout;
+  const heldTimeout=new Promise(resolve=>{releaseTimeout=resolve});
+  const routeSettled=new Promise(resolve=>{settledTimeout=resolve});
+  let reachedTimeoutRoute=false;
+  const slowCandidate=async route=>{
+    reachedTimeoutRoute=true;
+    await heldTimeout;
+    try{await route.fulfill({json:acceptedCandidates})}catch{}
+    finally{settledTimeout()}
+  };
+  await page.route(candidatesPath,slowCandidate);
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+1000);
+  try{
+    const pending=page.waitForRequest(request=>candidatesPath(new URL(request.url())));
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>candidatesPath(new URL(request.url()))});
+    await el('findMatches').evaluate(button=>button.click());
+    await pending;
+    await page.clock.runFor(9999);
+    assert.equal(await el('findMatches').isDisabled(),true);
+    await page.clock.runFor(1);
+    await aborted;
+    await el('matchStatus').filter({hasText:'Zeitlimit der Kandidatenanalyse erreicht'}).waitFor();
+    assert.equal(await el('findMatches').isEnabled(),true);
+    assert.equal(await el('matchResults').getAttribute('aria-busy'),'false');
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  }finally{releaseTimeout();if(reachedTimeoutRoute)await routeSettled;await page.unroute(candidatesPath,slowCandidate);await page.clock.resume()}
+  await el('findMatches').click();
+  await el('matchStatus').filter({hasText:'1 Untersuchungskandidat'}).waitFor();
+  let releaseOnLeave,settledOnLeave,seenOnLeave=false;
+  const holdOnLeave=new Promise(resolve=>{releaseOnLeave=resolve});
+  const doneOnLeave=new Promise(resolve=>{settledOnLeave=resolve});
+  const routeOnLeave=async route=>{
+    seenOnLeave=true;
+    await holdOnLeave;
+    try{await route.fulfill({json:acceptedCandidates})}catch{}
+    finally{settledOnLeave()}
+  };
+  await page.route(candidatesPath,routeOnLeave);
+  try{
+    const pending=page.waitForRequest(request=>candidatesPath(new URL(request.url())));
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>candidatesPath(new URL(request.url()))});
+    await el('findMatches').click();
+    await pending;
+    await el('hubTab').click();
+    await aborted;
+    await el('matchTab').click();
+    await el('matchStatus').filter({hasText:'beim Tabwechsel abgebrochen'}).waitFor();
+    assert.equal(await matchDraft.count(),0);
+    assert.equal(await el('findMatches').isEnabled(),true);
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  }finally{releaseOnLeave();if(seenOnLeave)await doneOnLeave;await page.unroute(candidatesPath,routeOnLeave)}
+  await el('findMatches').click();
+  await el('matchStatus').filter({hasText:'1 Untersuchungskandidat'}).waitFor();
+  await writeFile(taskPath,'{}');
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',503);
+  await el('exportFreshness').filter({hasText:'Noch nicht erneut bestätigt'}).waitFor();
+  await matchDraft.focus();
+  await page.keyboard.press('Enter');
+  await el('exportOrigin').filter({hasText:'Untersuchungsvorschlag: fixture/source → fixture/target. Nicht gespeichert.'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'exportPrompt');
+  assert.equal(await el('exportFreshness').isHidden(),true);
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  await writeFile(taskPath,taskJson);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  assert.match(await el('exportOrigin').textContent(),/Nicht gespeichert/);
   const save = page.getByRole('button', {name:'In Roadmap übernehmen'});
   await writeFile(taskPath, '{}');
   await save.click();
@@ -716,13 +978,68 @@ try {
   assert.equal(await el('roadmapList').locator('article').count(),1);
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   assert.equal(listGets,oldListGets+1);
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  assert.equal(await el('handoffChat').isEnabled(),true);
+  const denyCandidate=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
+  await page.route(candidatesPath,denyCandidate);
+  try{
+    await el('findMatches').focus();
+    const denied=page.waitForResponse(response=>candidatesPath(new URL(response.url())));
+    await page.keyboard.press('Enter');
+    assert.equal((await denied).status(),401);
+    await el('matchStatus').filter({hasText:'Zugriff verweigert'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'token');
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+    assert.equal(await el('roadmapList').locator('article').count(),0);
+  }finally{await page.unroute(candidatesPath,denyCandidate)}
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  assert.equal(await el('roadmapList').locator('article').count(),1);
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
   await el('hubTab').click();
-  inventoryStatus=401;
-  await clickApi('syncRepos', '/api/ecosystem/repositories', 401);
-  await statusText('inventoryStatus','Zugriff verweigert');
-  assert.equal(await el('repoList').locator('article').count(),0);
-  assert.equal(await el('matchSource').locator('option').count(),1);
+  await el('repoSearch').fill(blueprint.target);
+  const denyScan=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
+  await page.route(scanPath,denyScan);
+  try{
+    const denied=page.waitForResponse(response=>scansFor(response.request(),blueprint.target));
+    await analyze.click();
+    assert.equal((await denied).status(),401);
+    await el('scanStatus').filter({hasText:'Zugriff verweigert'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'token');
+    assert.equal(await el('scanResult').textContent(),'');
+    assert.equal(await el('repoList').locator('article').count(),0);
+    assert.equal(await el('roadmapList').locator('article').count(),0);
+    assert.equal(await el('exportPrompt').inputValue(),'');
+  }finally{await page.unroute(scanPath,denyScan)}
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
   await el('matchTab').click();
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  assert.equal(await el('roadmapList').locator('article').count(),1);
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  await el('hubTab').click();
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
+  await el('matchTab').click();
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  assert.match(await el('exportOrigin').textContent(),/Gespeicherter Auftrag/);
+  assert.equal(await el('handoffChat').isEnabled(),true);
+  await el('hubTab').click();
+  const denyInventory=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
+  await page.route(repositoriesPath,denyInventory);
+  try{
+    await el('syncRepos').focus();
+    const denied=page.waitForResponse(response=>response.url()===repositoriesPath);
+    await page.keyboard.press('Enter');
+    assert.equal((await denied).status(),401);
+    await el('inventoryStatus').filter({hasText:'Zugriff verweigert'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'token');
+    assert.equal(await el('repoList').locator('article').count(),0);
+    assert.equal(await el('matchSource').locator('option').count(),1);
+    assert.equal(await el('roadmapList').locator('article').count(),0);
+    assert.equal(await el('exportOrigin').textContent(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+  }finally{await page.unroute(repositoriesPath,denyInventory)}
+  await el('matchTab').click();
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await page.unroute(repositoriesPath);
   await page.unroute(candidatesPath);
   await page.unroute(roadmapPath);
@@ -748,9 +1065,28 @@ try {
   assert.equal(await el('roadmapSaveStatus').textContent(), '');
   await el('hubTab').click();
   await el('repoSearch').fill('old-session-project');
-  await el('networkTab').click();
-  await el('networkSearch').fill('old-session-project');
-  await el('token').fill(randomBytes(32).toString('hex'));
+  let releaseOldInventory,finishOldInventory,seenOldInventory=false;
+  const oldInventoryHold=new Promise(resolve=>{releaseOldInventory=resolve});
+  const oldInventoryDone=new Promise(resolve=>{finishOldInventory=resolve});
+  const oldSessionInventory=async route=>{
+    seenOldInventory=true;
+    await oldInventoryHold;
+    try{await route.fulfill({json:healthyInventory})}catch{}
+    finally{finishOldInventory()}
+  };
+  await page.route(repositoriesPath,oldSessionInventory);
+  try{
+    const pending=page.waitForRequest(request=>request.url()===repositoriesPath);
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===repositoriesPath});
+    await el('syncRepos').click();
+    await pending;
+    await el('networkTab').click();
+    await el('networkSearch').fill('old-session-project');
+    await el('token').fill(randomBytes(32).toString('hex'));
+    await aborted;
+    await el('inventoryStatus').filter({hasText:'Zugriff geändert'}).waitFor({state:'attached'});
+    assert.equal(await el('repoList').getAttribute('aria-busy'),null);
+  }finally{releaseOldInventory();if(seenOldInventory)await oldInventoryDone;await page.unroute(repositoriesPath,oldSessionInventory)}
   await statusText('roadmapStatus', 'Zugriff geändert');
   assert.equal(await el('repoSearch').inputValue(),'');
   assert.equal(await el('networkSearch').inputValue(),'');
@@ -766,13 +1102,236 @@ try {
   console.log('PASS Chromium localhost: changing the access token clears both project searches (HTTP fixture)');
   await el('token').fill('');
   await stopApp('SIGTERM');
-  await startApp(token);
+  const modelRequests=[];
+  let modelGate=null, notifyModelEntered=null, notifyModelAborted=null, modelStatus=200;
+  modelFixture=createHTTPServer(async (req,res)=>{
+    const parts=[];
+    for await(const piece of req)parts.push(piece);
+    modelRequests.push({path:req.url,method:req.method,
+      authorized:('authorization' in req.headers)||('x-nexusforge-token' in req.headers),
+      payload:JSON.parse(Buffer.concat(parts).toString('utf8'))});
+    res.once('close',()=>{if(!res.writableEnded)notifyModelAborted?.()});
+    notifyModelEntered?.();
+    if(modelGate)await modelGate;
+    if(res.destroyed)return;
+    res.writeHead(modelStatus,{'content-type':'application/json'});
+    if(modelStatus!==200){res.end(JSON.stringify({error:'local fixture offline'}));return}
+    res.end(JSON.stringify({choices:[{message:{content:'Antwort des lokalen Protokoll-Testdienstes'}}]}));
+  }).listen(0,'127.0.0.1');
+  await once(modelFixture,'listening');
+  await startApp(token,'http://127.0.0.1:'+modelFixture.address().port);
   const response=await fetch(origin+'/api/ecosystem/roadmap',{
     headers:{'X-NexusForge-Token':token},signal:AbortSignal.timeout(1000),
   });
   assert.equal(response.status,200);
   assert.deepEqual((await response.json()).tasks,[JSON.parse(taskJson)]);
   console.log('PASS real process: SIGTERM exits cleanly and replacement serves an unchanged stored task');
+  await page.reload();
+  await el('token').fill(token);
+  await clickApi('connect','/api/providers',200);
+  assert.equal(modelRequests.length,0);
+  assert.equal(await el('modelEvidence').textContent(),'');
+  await el('chatTab').click();
+  const question='Lokaler Pfadtest';
+  await el('prompt').fill(question);
+  const reply=await clickApi('send','/api/chat',200);
+  assert.equal(reply.provider,'Ollama');
+  assert.equal(reply.model,'local-browser-smoke');
+  await el('history').filter({hasText:'Ollama: Antwort des lokalen Protokoll-Testdienstes'}).waitFor();
+  assert.deepEqual(modelRequests,[{path:'/v1/chat/completions',method:'POST',authorized:false,
+    payload:{model:'local-browser-smoke',max_tokens:1024,messages:[{role:'user',content:question}]}}]);
+  console.log('PASS Browser → genuine Go chat endpoint → loopback Ollama protocol fixture; no model inference');
+  await el('modelEvidence').filter({hasText:'Letzte Chat-Antwort dieser Sitzung: Ollama / local-browser-smoke'}).waitFor();
+  await clickApi('connect','/api/providers',200);
+  assert.match(await el('status').textContent(),/Konfiguriert, noch nicht live geprüft/);
+  assert.match(await el('modelEvidence').textContent(),/Letzte Chat-Antwort dieser Sitzung/);
+  const providerPath=origin+'/api/providers';
+  let catalogFixture;
+  const fakeCatalog=route=>route.fulfill({status:200,json:catalogFixture});
+  await page.route(providerPath,fakeCatalog);
+  try{
+    for(const bad of [{providers:[]},{evidence:'configuration_only',providers:[],configured_route_count:1},
+       {evidence:'configuration_only',providers:[{name:'fixture'}],configured_route_count:1}]){
+      catalogFixture=bad;
+      await clickApi('connect','/api/providers',200);
+      await el('status').filter({hasText:'Modellkonfiguration nicht verifiziert'}).waitFor();
+      assert.match(await el('modelEvidence').textContent(),/Letzte Chat-Antwort dieser Sitzung/);
+    }
+    catalogFixture={evidence:'configuration_only',providers:[],configured_route_count:0};
+    await clickApi('connect','/api/providers',200);
+    await el('status').filter({hasText:'Keine Modellroute konfiguriert'}).waitFor();
+  }finally{await page.unroute(providerPath,fakeCatalog)}
+  await clickApi('connect','/api/providers',200);
+  await el('status').filter({hasText:'Konfiguriert, noch nicht live geprüft'}).waitFor();
+  assert.equal(modelRequests.length,1);
+  assert.equal(await el('prompt').inputValue(),'');
+  let releaseModel;
+  modelGate=new Promise(resolve=>{releaseModel=resolve});
+  const enteredModel=new Promise(resolve=>{notifyModelEntered=resolve});
+  const waitingReply=page.waitForResponse(response=>response.url()===origin+'/api/chat');
+  try{
+    await el('prompt').fill('Zweite Nachricht');
+    await el('send').click();
+    await enteredModel;
+    await el('chatStatus').filter({hasText:'Warte auf Modellantwort'}).waitFor();
+    await el('prompt').fill('Mein neuer Entwurf');
+    releaseModel();
+    assert.equal((await waitingReply).status(),200);
+    await el('history').filter({hasText:'Du: Zweite Nachricht'}).waitFor();
+    assert.equal(await el('prompt').inputValue(),'Mein neuer Entwurf');
+    assert.equal(await el('send').isEnabled(),true);
+    assert.deepEqual(modelRequests.at(-1).payload.messages,[
+      {role:'user',content:question},
+      {role:'assistant',content:'Antwort des lokalen Protokoll-Testdienstes'},
+      {role:'user',content:'Zweite Nachricht'},
+    ]);
+  }finally{releaseModel();modelGate=null;notifyModelEntered=null}
+  assert.equal(await el('send').getAttribute('aria-describedby'),'chatStatus');
+  modelStatus=503;
+  await clickApi('send','/api/chat',503);
+  await el('chatStatus').filter({hasText:'Keine Modellroute hat geantwortet'}).waitFor();
+  assert.equal(await el('prompt').inputValue(),'Mein neuer Entwurf');
+  assert.equal(await el('history').locator('.msg').count(),2);
+  modelStatus=200;
+  await clickApi('send','/api/chat',200);
+  await el('chatStatus').filter({hasText:'Antwort von Ollama'}).waitFor();
+  assert.equal(await el('prompt').inputValue(),'');
+  assert.equal(await el('history').locator('.msg').count(),3);
+  assert.deepEqual(modelRequests.at(-1).payload.messages,modelRequests.at(-2).payload.messages);
+  let releaseOldChat;
+  modelGate=new Promise(resolve=>{releaseOldChat=resolve});
+  const oldChatEntered=new Promise(resolve=>{notifyModelEntered=resolve});
+  const upstreamCanceled=new Promise(resolve=>{notifyModelAborted=resolve});
+  try{
+    const browserCanceled=page.waitForEvent('requestfailed',{predicate:req=>req.url()===origin+'/api/chat'});
+    await el('prompt').fill('Alte Sitzung');
+    await el('send').click();
+    await oldChatEntered;
+    await el('token').fill('isolated-invalid-token');
+    await browserCanceled;
+    await Promise.race([upstreamCanceled,delay(2500).then(()=>{throw Error('Old upstream chat did not cancel')})]);
+    assert.equal(await el('history').textContent(),'');
+    assert.equal(await el('chatStatus').textContent(),'');
+    assert.equal(await el('modelEvidence').textContent(),'');
+    assert.equal(await el('send').isEnabled(),true);
+  }finally{releaseOldChat();modelGate=null;notifyModelEntered=null;notifyModelAborted=null}
+  await el('token').fill(token);
+  await el('prompt').fill('Neue Sitzung');
+  await clickApi('send','/api/chat',200);
+  await el('history').filter({hasText:'Du: Neue Sitzung'}).waitFor();
+  assert.deepEqual(modelRequests.at(-1).payload.messages,[{role:'user',content:'Neue Sitzung'}]);
+  let releaseTimedChat;
+  modelGate=new Promise(resolve=>{releaseTimedChat=resolve});
+  const timedChatEntered=new Promise(resolve=>{notifyModelEntered=resolve});
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+1000);
+  try{
+    await el('prompt').fill('Entwurf mit Zeitlimit');
+    const canceled=page.waitForEvent('requestfailed',{predicate:req=>req.url()===origin+'/api/chat'});
+    await el('send').evaluate(button=>button.click());
+    await timedChatEntered;
+    await page.clock.runFor(59999);
+    assert.equal(await el('send').isDisabled(),true);
+    await page.clock.runFor(1);
+    await canceled;
+    await el('chatStatus').filter({hasText:'Zeitlimit für die Modellantwort erreicht'}).waitFor();
+    assert.equal(await el('send').isEnabled(),true);
+    assert.equal(await el('prompt').inputValue(),'Entwurf mit Zeitlimit');
+    assert.equal(await el('history').locator('.msg').count(),1);
+  }finally{releaseTimedChat();modelGate=null;notifyModelEntered=null;await page.clock.resume()}
+  await clickApi('send','/api/chat',200);
+  await el('history').filter({hasText:'Du: Entwurf mit Zeitlimit'}).waitFor();
+  assert.equal(await el('history').locator('.msg').count(),2);
+  let releaseManualChat;
+  modelGate=new Promise(resolve=>{releaseManualChat=resolve});
+  const manualChatEntered=new Promise(resolve=>{notifyModelEntered=resolve});
+  try{
+    await el('prompt').fill('Manueller Abbruchtest');
+    const canceled=page.waitForEvent('requestfailed',{predicate:req=>req.url()===origin+'/api/chat'});
+    await el('send').click();
+    await manualChatEntered;
+    await el('cancelChat').focus();
+    await page.keyboard.press('Enter');
+    await canceled;
+    await el('chatStatus').filter({hasText:'Anfrage abgebrochen'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'send');
+    assert.equal(await el('cancelChat').isHidden(),true);
+    assert.equal(await el('prompt').inputValue(),'Manueller Abbruchtest');
+    assert.equal(await el('history').locator('.msg').count(),2);
+  }finally{releaseManualChat();modelGate=null;notifyModelEntered=null}
+  await clickApi('send','/api/chat',200);
+  await el('history').filter({hasText:'Du: Manueller Abbruchtest'}).waitFor();
+  assert.equal(await el('history').locator('.msg').count(),3);
+  const oversizedDraft="\u0001".repeat(11_000);
+  let excessRequests=0;
+  const countExcess=req=>{if(req.url()===origin+'/api/chat')excessRequests++};
+  page.on('request',countExcess);
+  try{
+    await el('prompt').fill(oversizedDraft);
+    await el('send').click();
+    await el('chatStatus').filter({hasText:'Diese Nachricht ist zu lang.'}).waitFor();
+    assert.equal(await el('prompt').inputValue(),oversizedDraft);
+    assert.equal(excessRequests,0);
+    assert.equal(await el('history').locator('.msg').count(),3);
+  }finally{page.off('request',countExcess)}
+  const chatPath=origin+'/api/chat';
+  let malformedChat=null;
+  const malformedChatResponse=route=>route.fulfill({status:200,json:malformedChat});
+  await page.route(chatPath,malformedChatResponse);
+  try{
+    await el('prompt').fill('Entwurf trotz ungültiger Antwort');
+    for(const payload of [null,{provider:'fixture',content:'missing model'},{provider:'fixture',model:'fixture',content:'   '}]){
+      malformedChat=payload;
+      await clickApi('send','/api/chat',200);
+      await el('chatStatus').filter({hasText:'Ungültige Modellantwort'}).waitFor();
+      assert.equal(await el('prompt').inputValue(),'Entwurf trotz ungültiger Antwort');
+      assert.equal(await el('history').locator('.msg').count(),3);
+    }
+  }finally{await page.unroute(chatPath,malformedChatResponse)}
+  await clickApi('send','/api/chat',200);
+  await el('history').filter({hasText:'Du: Entwurf trotz ungültiger Antwort'}).waitFor();
+  assert.equal(await el('history').locator('.msg').count(),4);
+  for(let turn=5;turn<=16;turn++){
+    await el('prompt').fill('Kontexttest '+turn);
+    await clickApi('send','/api/chat',200);
+    await el('history').filter({hasText:'Du: Kontexttest '+turn}).waitFor();
+    if(turn===14)assert.equal(await el('chatContextStatus').textContent(),'');
+    if(turn===15)assert.equal(await el('chatContextStatus').textContent(),'');
+  }
+  await el('chatContextStatus').filter({hasText:'Ein älterer Austausch wurde nicht an das Modell gesendet'}).waitFor();
+  assert.equal(await el('history').locator('.msg').count(),16);
+  assert.equal(modelRequests.at(-1).payload.messages.length,29);
+  assert.equal(modelRequests.at(-1).payload.messages[0].content,'Entwurf mit Zeitlimit');
+  assert.match(await el('history').locator('.msg').first().textContent(),/Neue Sitzung/);
+  assert.equal(await el('prompt').getAttribute('aria-describedby'),'chatShortcut');
+  const beforeKeyboard=modelRequests.length;
+  await el('prompt').fill('Erste Zeile');
+  await el('prompt').press('End');
+  await el('prompt').press('Enter');
+  await page.keyboard.type('Zweite Zeile');
+  assert.equal(modelRequests.length,beforeKeyboard);
+  assert.equal(await el('prompt').inputValue(),'Erste Zeile\nZweite Zeile');
+  const sentByShortcut=page.waitForResponse(response=>response.url()===chatPath);
+  await el('prompt').press('Control+Enter');
+  assert.equal((await sentByShortcut).status(),200);
+  await el('history').filter({hasText:'Du: Erste Zeile'}).waitFor();
+  assert.equal(modelRequests.length,beforeKeyboard+1);
+  assert.equal(modelRequests.at(-1).payload.messages.at(-1).content,'Erste Zeile\nZweite Zeile');
+  assert.equal(await page.getByRole('log',{name:'Chatverlauf'}).getAttribute('id'),'history');
+  const expectedRequests=modelRequests.length;
+  await el('prompt').fill('Ungesendeter Entwurf darf nicht exportiert werden');
+  const exported=page.waitForEvent('download');
+  await el('exportChat').click();
+  const file=await exported;
+  assert.equal(file.suggestedFilename(),'nexusforge-chat.txt');
+  const exportedText=await readFile(await file.path(),'utf8');
+  assert.ok(exportedText.startsWith('Du: Neue Sitzung\n\nAssistent: '));
+  assert.ok(exportedText.includes('Du: Erste Zeile\nZweite Zeile'));
+  assert.ok(!exportedText.includes('Ungesendeter Entwurf'));
+  assert.ok(!exportedText.includes(token));
+  assert.equal(modelRequests.length,expectedRequests);
+  await el('token').fill('unusable-after-export');
+  assert.equal(await el('exportChat').isDisabled(),true);
+  assert.equal(await el('history').textContent(),'');
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');
@@ -783,6 +1342,7 @@ try {
     try {
       await stopApp();
     } finally {
+      if(modelFixture){modelFixture.closeAllConnections();await new Promise(resolve=>modelFixture.close(resolve))}
       await rm(storage, { recursive: true, force: true });
     }
   }
