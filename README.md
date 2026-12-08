@@ -219,3 +219,28 @@ nicht exportiert. Hygiene markiert verdächtige Dateien, nicht tatsächlich
 enthaltene Secrets. Der private Graph ist byte-stabil bei gleichem Git-Stand
 und gleicher Eingabe. Bei fehlerhafter Eingabe oder ungültigem Root-Manifest
 endet der Befehl mit Exit 1 und ersetzt keinen bestehenden Graph.
+
+### WP-02: GitHub-Evidenz im vorhandenen Scan
+
+`GET /api/ecosystem/scan?repository=owner%2Frepository&format=graph` liefert
+den GitHub-Graph für ein Repository im sichtbaren Inventar. Verwende den
+bestehenden Header `X-NexusForge-Token`; der GitHub-Lesetoken verbleibt am
+Server. Ohne `format=graph` bleibt die bisherige Antwort unverändert.
+
+Der Graph basiert auf dem aktuell aufgelösten Commit. Bei gleichem Commit
+und gleicher Parser-Version entfallen mit konfiguriertem
+`NEXUSFORGE_ECOSYSTEM_DIR` weitere Baum- und Blobabrufe. Die Revision und
+Sichtbarkeit werden trotzdem live geprüft. Ein Ausfall liefert keinen alten
+Graph als frisches Ergebnis. Die Antwort enthält `revision` im Objekt
+`repo` und `cacheHit`. Fehler: `422 invalid-manifest` für ungültiges
+Root-`package.json`, `429` bei GitHub-Limits (numerisches `Retry-After`,
+wenn verfügbar), `502/504 unavailable` bei unvollständiger Evidenz.
+Repos außerhalb des Inventars bleiben `404`.
+
+Die feste Auswahl erkennt PEP-621-/Poetry-/Pytest-Abschnitte, literale
+Android-Gradle-Plugins und bestimmte GitHub-Actions-Setup-Schritte. Die
+Erkennung ist bewusst zeilenbasiert und führt weder Gradle noch Workflows
+aus. Sie validiert nicht die gesamte Konfigurationssprache und lässt
+dynamische Includes unberücksichtigt. Maximal zwölf zusätzliche
+Konfigurationsblobs bis je 256 KiB; `partial` signalisiert ausgelassene
+Dateien. Secrets und Rohtexte erscheinen nicht in der Antwort.

@@ -40,3 +40,8 @@
 
 `cmd/nexus-scan` exports a versioned, local-only graph from pinned Git snapshots.
 The established authenticated GitHub portfolio and HTTP contracts are unchanged.
+
+## WP-02: GitHub-Graph
+
+Der geschützte bestehende Scan unterstützt ein optionales Graph-Format.
+Cache-Key: GitHub-Repo-ID, Name, Commit, Tree und Parser-Version.

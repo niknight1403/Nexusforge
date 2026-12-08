@@ -105,17 +105,15 @@ func scanGraphRepo(ctx context.Context, in GraphInput) (GraphRepo, error) {
 		return GraphRepo{}, errors.New("input must be a Git root or bare Git snapshot")
 	}
 	rev, err := graphGit(ctx, in.Directory, 128, "rev-parse", "--verify", "HEAD^{commit}")
-	r := GraphRepo{ID: in.ID, Revision: strings.TrimSpace(string(rev)), Stack: []string{},
-		Entrypoints: []string{}, Capabilities: []string{}, Evidence: []Evidence{}}
-	r.Hygiene.LeakedEnvFiles = []string{}
-	if err != nil || !revisionPattern.MatchString(r.Revision) {
-		return r, errors.New("cannot resolve a SHA-1 snapshot")
+	revision := strings.TrimSpace(string(rev))
+	if err != nil || !revisionPattern.MatchString(revision) {
+		return GraphRepo{}, errors.New("cannot resolve a SHA-1 snapshot")
 	}
-	tree, err := graphGit(ctx, in.Directory, 16<<20, "ls-tree", "-r", "-z", "--full-tree", r.Revision)
+	tree, err := graphGit(ctx, in.Directory, 16<<20, "ls-tree", "-r", "-z", "--full-tree", revision)
 	if err != nil {
-		return r, err
+		return GraphRepo{}, err
 	}
-	stacks, caps, envKinds := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	var entries []graphEntry
 	for _, entry := range bytes.Split(tree, []byte{0}) {
 		if len(entry) == 0 {
 			continue
@@ -123,8 +121,39 @@ func scanGraphRepo(ctx context.Context, in GraphInput) (GraphRepo, error) {
 		meta, p, ok := strings.Cut(string(entry), "\t")
 		fields := strings.Fields(meta)
 		if !ok || len(fields) != 3 {
-			return r, errors.New("invalid Git tree entry")
+			return GraphRepo{}, errors.New("invalid Git tree entry")
 		}
+		entries = append(entries, graphEntry{Path: p, Mode: fields[0], Type: fields[1], SHA: fields[2]})
+	}
+	return analyzeGraphRepo(in.ID, revision, entries, func(entry graphEntry) ([]byte, error) {
+		return graphGit(ctx, in.Directory, 1<<20, "cat-file", "blob", entry.SHA)
+	})
+}
+
+type graphEntry struct {
+	Path string `json:"path"`
+	Mode string `json:"mode"`
+	Type string `json:"type"`
+	SHA  string `json:"sha"`
+	Size int    `json:"size"`
+}
+
+func (e graphEntry) regular() bool {
+	return e.Type == "blob" && (e.Mode == "100644" || e.Mode == "100755")
+}
+
+func isGraphWorkflow(p string) bool {
+	return strings.HasPrefix(p, ".github/workflows/") && strings.Count(p, "/") == 2 &&
+		(strings.HasSuffix(p, ".yaml") || strings.HasSuffix(p, ".yml"))
+}
+
+func analyzeGraphRepo(id, revision string, entries []graphEntry, read func(graphEntry) ([]byte, error)) (GraphRepo, error) {
+	r := GraphRepo{ID: id, Revision: revision, Stack: []string{},
+		Entrypoints: []string{}, Capabilities: []string{}, Evidence: []Evidence{}}
+	r.Hygiene.LeakedEnvFiles = []string{}
+	stacks, caps, envKinds := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, entry := range entries {
+		p := entry.Path
 		name := strings.ToLower(path.Base(p))
 		example := p == ".env.example"
 		if strings.HasPrefix(name, ".env.") || name == ".env" {
@@ -148,7 +177,7 @@ func scanGraphRepo(ctx context.Context, in GraphInput) (GraphRepo, error) {
 				break
 			}
 		}
-		if fields[1] != "blob" || (fields[0] != "100644" && fields[0] != "100755") {
+		if !entry.regular() {
 			continue
 		}
 		if graphEntrypoints[p] {
@@ -176,16 +205,16 @@ func scanGraphRepo(ctx context.Context, in GraphInput) (GraphRepo, error) {
 		case "app/build.gradle", "android-app/app/build.gradle", "build.gradle":
 			stacks["Gradle"] = true
 		case "package.json":
-			if !revisionPattern.MatchString(fields[2]) {
+			if !revisionPattern.MatchString(entry.SHA) {
 				return r, errors.New("invalid package manifest object")
 			}
-			data, err := graphGit(ctx, in.Directory, 1<<20, "cat-file", "blob", fields[2])
+			data, err := read(entry)
 			if err != nil {
 				return r, err
 			}
 			a, err := AnalyzePackageJSON(data)
 			if err != nil {
-				return r, err
+				return r, ErrInvalidGraphManifest
 			}
 			r.Evidence = graphPackageEvidence(data, a.Evidence)
 			for _, e := range r.Evidence {
@@ -198,8 +227,7 @@ func scanGraphRepo(ctx context.Context, in GraphInput) (GraphRepo, error) {
 				caps["mobile-expo"] = true
 			}
 		}
-		if strings.HasPrefix(p, ".github/workflows/") && strings.Count(p, "/") == 2 &&
-			(strings.HasSuffix(p, ".yaml") || strings.HasSuffix(p, ".yml")) {
+		if isGraphWorkflow(p) {
 			r.Hygiene.HasCIWorkflow = true
 			caps["ci-github-actions"] = true
 		}
