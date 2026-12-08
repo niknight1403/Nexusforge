@@ -146,7 +146,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 88 | „Antwort abbrechen“ beendet eine laufende Chat-Anfrage, erhält den Text und führt den Fokus zum Senden zurück. Chromium prüft den Tastaturabbruch und das erneute Senden ohne zusätzlichen Verlaufseintrag der abgebrochenen Anfrage. |
 
-Der **nächste** Sprint prüft, dass ein abgebrochener Auftrag keine weitere Providerroute mehr aufruft. Die restliche Reihenfolge
+| 89 | Nach einem Abbruch ruft der Router keinen weiteren Provider auf und verwirft veraltete Antworten. Ein lokaler Go-Test prüft exakt einen Transportversuch und den expliziten Abbruchstatus. |
+
+Der **nächste** Sprint prüft, ob der Chat-API-Aufruf genau ein vollständiges JSON-Dokument verlangt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

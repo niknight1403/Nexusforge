@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -93,5 +94,26 @@ func TestLocalFallbackRejectsOversizeProviderResponse(t *testing.T) {
 				t.Fatalf("unexpected local request count: %d", localCalls.Load())
 			}
 		})
+	}
+}
+
+func TestCancellationPreventsAnotherProviderCall(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	visits := 0
+	client := &http.Client{Transport: roadmapTransport(func(r *http.Request) (*http.Response, error) {
+		visits++
+		if visits == 1 {
+			cancel()
+		}
+		return nil, r.Context().Err()
+	})}
+	router := Router{Client: client, Providers: []Provider{
+		{Name: "first", Endpoint: "http://127.0.0.1:1"},
+		{Name: "must not run", Endpoint: "http://127.0.0.1:2"},
+	}}
+	_, err := router.Chat(ctx, []Message{{Role: "user", Content: "cancellation test"}})
+	if !errors.Is(err, context.Canceled) || visits != 1 {
+		t.Fatalf("expected one attempt and cancellation; got %d attempts, error %v", visits, err)
 	}
 }

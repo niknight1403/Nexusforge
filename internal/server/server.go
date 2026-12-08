@@ -103,6 +103,7 @@ func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,erro
  strictClient:=*client
  strictClient.CheckRedirect=func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
  for _,p:=range r.Providers {
+  if err:=ctx.Err();err!=nil {return ChatResponse{},err}
   reqbody,_:=json.Marshal(map[string]any{"model":p.Model,"messages":messages,"max_tokens":1024})
   req,err:=http.NewRequestWithContext(ctx,http.MethodPost,p.Endpoint,bytes.NewReader(reqbody));if err!=nil {continue}
   if p.Key != "" { req.Header.Set("Authorization","Bearer "+p.Key) }
@@ -114,8 +115,10 @@ func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,erro
   if readErr!=nil || len(data)>maxProviderResponseBytes {continue}
   var parsed struct { Choices []struct { Message struct { Content string `json:"content"` } `json:"message"` } `json:"choices"` }
   if json.Unmarshal(data,&parsed)!=nil || len(parsed.Choices)==0 || strings.TrimSpace(parsed.Choices[0].Message.Content)=="" {continue}
+  if err:=ctx.Err();err!=nil {return ChatResponse{},err}
   return ChatResponse{Provider:p.Name,Model:p.Model,Content:parsed.Choices[0].Message.Content},nil
  }
+ if err:=ctx.Err();err!=nil {return ChatResponse{},err}
  return ChatResponse{},fmt.Errorf("%w (%d configured)",errUnavailable,len(r.Providers))
 }
 func reply(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
