@@ -362,6 +362,7 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
     result.blueprint.category!==task.blueprint.category||result.blueprint.revision!==task.blueprint.revision)
    throw Error('Ungültiger Beleg');
   if(result.created_at!==task.created_at||!sameRoadmapContent(task,result)){
+   markRoadmapTaskOutdated(task.id);
    status.textContent='Der Speicherstand hat sich geändert. Aufgaben erneut laden.';
    return;
   }
@@ -377,7 +378,10 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
    $('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
    if(restoreFocus)$('token').focus();
   }
-  else if(e.status===404)status.textContent='Auftrag nicht mehr im Speicher gefunden.';
+  else if(e.status===404){
+   markRoadmapTaskOutdated(task.id);
+   status.textContent='Auftrag nicht mehr im Speicher gefunden.';
+  }
   else if(e.status===503)status.textContent='Speicherprüfung derzeit nicht verfügbar. Kein Beleg.';
   else status.textContent='Beleg konnte nicht verifiziert werden.';
  }finally{
@@ -426,6 +430,12 @@ async function saveRoadmap(payload,button){
 $('roadmapRetry').onclick=()=>{if(pendingRoadmapSave)saveRoadmap(pendingRoadmapSave,$('roadmapRetry'))};
 
 let roadmapExportSnapshot=null, roadmapListStale=false;
+const outdatedRoadmapIDs=new Set();
+function markRoadmapTaskOutdated(id){
+ outdatedRoadmapIDs.add(id);
+ $('roadmapPrompt-'+id)?.setAttribute('aria-disabled','true');
+ invalidateRoadmapPrompt(id);
+}
 function renderRoadmapExportFreshness(){
  const notice=$('exportFreshness');
  const stale=roadmapListStale&&roadmapExportSnapshot!==null;
@@ -438,11 +448,17 @@ function recheckRoadmapPrompt(tasks){
  const stored=tasks.find(task=>task.id===selected.id);
  if(stored&&stored.created_at===selected.created_at&&stored.blueprint.source===selected.blueprint.source&&
    stored.blueprint.target===selected.blueprint.target&&sameRoadmapContent(selected,stored))return;
+ invalidateRoadmapPrompt(selected.id);
+}
+function invalidateRoadmapPrompt(id){
+ if(roadmapExportSnapshot?.id!==id)return;
  roadmapExportSnapshot=null;
  $('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;
- $('exportStatus').textContent='Der gespeicherte Auftrag hat sich geändert oder fehlt. Wähle einen aktuellen Auftrag.';
+ $('exportStatus').textContent='Der gespeicherte Auftrag hat sich geändert oder fehlt. Lade die Aufgaben erneut und wähle einen aktuellen Auftrag.';
+ renderRoadmapExportFreshness();
 }
 function openStoredRoadmapPrompt(task){
+ if(outdatedRoadmapIDs.has(task.id))return;
  const b=task.blueprint, preview=$('exportPrompt');
  roadmapExportSnapshot=task;
  preview.value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;
@@ -461,7 +477,7 @@ function renderRoadmap(restoreFocus=false){
  roadmapPage=Math.min(roadmapPage,last);
  const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
  const next=document.createDocumentFragment();
- for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;title.id='roadmapTitle-'+task.id;card.setAttribute('aria-labelledby',title.id);const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;revision.id='roadmapRevision-'+task.id;meta.id='roadmapMeta-'+task.id;card.setAttribute('aria-describedby',meta.id+' '+revision.id);const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.id='roadmapPrompt-'+task.id;button.setAttribute('aria-describedby',title.id);button.onclick=()=>openStoredRoadmapPrompt(task);const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';verify.id='roadmapVerify-'+task.id;const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',title.id+' '+receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.id='roadmapDownload-'+task.id;download.setAttribute('aria-describedby',title.id);download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
+ for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;title.id='roadmapTitle-'+task.id;card.setAttribute('aria-labelledby',title.id);const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;revision.id='roadmapRevision-'+task.id;meta.id='roadmapMeta-'+task.id;card.setAttribute('aria-describedby',meta.id+' '+revision.id);const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.id='roadmapPrompt-'+task.id;if(outdatedRoadmapIDs.has(task.id))button.setAttribute('aria-disabled','true');button.setAttribute('aria-describedby',title.id);button.onclick=()=>openStoredRoadmapPrompt(task);const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';verify.id='roadmapVerify-'+task.id;const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',title.id+' '+receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.id='roadmapDownload-'+task.id;download.setAttribute('aria-describedby',title.id);download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
  list.replaceChildren(next);
  if(previousID){
   const replacement=$(previousID);
@@ -474,7 +490,7 @@ function renderRoadmap(restoreFocus=false){
   :roadmapTasks?.length?'Keine Aufgaben entsprechen der Suche.':'';
 }
 function resetRoadmapList(){
- roadmapTasks=null;roadmapPage=0;$('roadmapSearch').value='';renderRoadmap();
+ outdatedRoadmapIDs.clear();roadmapTasks=null;roadmapPage=0;$('roadmapSearch').value='';renderRoadmap();
 }
 $('roadmapSearch').oninput=()=>{roadmapPage=0;renderRoadmap()};
 function changeRoadmapPage(delta){
@@ -534,7 +550,7 @@ async function loadRoadmap(){
   if(gen!==roadmapGeneration)return;
   if(!validRoadmapResponse(d))
    throw Error('Ungültige Roadmap-Antwort');
-  roadmapTasks=d.tasks;roadmapListStale=false;recheckRoadmapPrompt(d.tasks);renderRoadmapExportFreshness();renderRoadmap(true);
+  outdatedRoadmapIDs.clear();roadmapTasks=d.tasks;roadmapListStale=false;recheckRoadmapPrompt(d.tasks);renderRoadmapExportFreshness();renderRoadmap(true);
   status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';
  }catch(e){
   if(gen!==roadmapGeneration)return;

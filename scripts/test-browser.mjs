@@ -335,7 +335,33 @@ try {
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   assert.equal(await el('roadmapList').locator('article').count(), 1);
 
-  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  const selectedPrompt=el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'});
+  for(const changedTask of [null,{...JSON.parse(taskJson),blueprint:{...blueprint,steps:['Updated steps from storage.']}}]){
+    await selectedPrompt.click();
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+    assert.equal(await el('handoffChat').isEnabled(),true);
+    if(changedTask)await writeFile(taskPath,JSON.stringify(changedTask));
+    else await rm(taskPath);
+    const requested=page.waitForResponse(response=>response.url()===receiptPath);
+    await checkReceipt.click();
+    assert.equal((await requested).status(),changedTask?200:404);
+    await el('exportStatus').filter({hasText:'Der gespeicherte Auftrag hat sich geändert oder fehlt'}).waitFor();
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+    assert.equal(await el('copyPrompt').isEnabled(),false);
+    assert.equal(await exportReceipt.isVisible(),false);
+    assert.equal(await selectedPrompt.getAttribute('aria-disabled'),'true');
+    await selectedPrompt.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    await el('roadmapSearch').fill('source');
+    assert.equal(await selectedPrompt.getAttribute('aria-disabled'),'true');
+    await el('roadmapSearch').fill('');
+    await writeFile(taskPath,taskJson);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    assert.equal(await selectedPrompt.getAttribute('aria-disabled'),null);
+  }
+  await selectedPrompt.click();
   const invalidReceiptHeader=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
   await page.route(receiptPath,invalidReceiptHeader);
   try{

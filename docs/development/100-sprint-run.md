@@ -98,7 +98,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 64 | Auch die Prompt-Vorschau verwirft nach gültigem Listenabruf denselben Auftrag bei geänderten Schritten oder Belegen trotz identischem Prompt. Chromium prüft Änderungen auf der Festplatte und blockiert Kopie sowie Chat-Übergabe bis zur erneuten Auswahl. |
 
-Der **nächste** Sprint gleicht eine einzelne negative Belegprüfung mit einer noch geöffneten Vorschau ab. Die restliche Reihenfolge
+| 65 | Ein echter 404 oder ein bestätigter Inhaltswechsel bei der einzelnen Speicherprüfung sperrt sofort die Vorschau dieses Auftrags, ohne einen Listenabruf abzuwarten. Chromium prüft beide Antworten, die blockierte Tastaturaktion auch nach Filtern und erneute Auswahl nach Wiederherstellung. |
+
+Der **nächste** Sprint prüft, ob verzögerte Kopier-Rückmeldungen zu einer nicht mehr gültigen Vorschau durchdringen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
