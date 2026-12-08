@@ -19,6 +19,9 @@ func TestEndpoints(t *testing.T) {
   {"/api/providers","GET","", "",401},
   {"/api/providers","GET","test-token","",200},
   {"/api/chat","POST","test-token",`{"messages":[]}`,400},
+  {"/api/chat","POST","test-token",`{"messages":[{"role":"user","content":"hello"}]} {}`,400},
+  {"/api/chat","POST","test-token",`{"messages":[{"role":"user","content":"hello","extra":true}]}`,400},
+  {"/api/chat","POST","wrong-token",`{"messages":[{"role":"user","content":"hello"}]}`,401},
   {"/api/chat","POST","test-token",`{"messages":[{"role":"user","content":"hello"}]}`,503},
  }{
   req:=httptest.NewRequest(tc.method,tc.path,strings.NewReader(tc.body));req.Header.Set("X-NexusForge-Token",tc.token)

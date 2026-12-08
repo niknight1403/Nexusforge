@@ -66,7 +66,10 @@ func (a *API) chat(w http.ResponseWriter, r *http.Request) {
  r.Body = http.MaxBytesReader(w,r.Body,64<<10)
  defer r.Body.Close()
  var req ChatRequest
- if err:=json.NewDecoder(r.Body).Decode(&req);err!=nil || len(req.Messages)==0 || len(req.Messages)>30 { reply(w,400,map[string]string{"error":"invalid chat request"});return }
+ decoder:=json.NewDecoder(r.Body)
+ decoder.DisallowUnknownFields()
+ if err:=decoder.Decode(&req);err!=nil || len(req.Messages)==0 || len(req.Messages)>30 { reply(w,400,map[string]string{"error":"invalid chat request"});return }
+ if err:=decoder.Decode(&struct{}{});err!=io.EOF { reply(w,400,map[string]string{"error":"invalid chat request"});return }
  for _,m:=range req.Messages { if (m.Role!="user"&&m.Role!="assistant"&&m.Role!="system") || strings.TrimSpace(m.Content)=="" || len(m.Content)>16000 { reply(w,400,map[string]string{"error":"invalid message"});return } }
  ctx,cancel:=context.WithTimeout(r.Context(),55*time.Second);defer cancel()
  result,err:=a.Router.Chat(ctx,req.Messages)
@@ -100,6 +103,6 @@ func Listen(addr string) error {
  host, _, err := net.SplitHostPort(addr)
  if err != nil { return fmt.Errorf("invalid bind address: %w",err) }
  if a.Token == "" && !isLoopback(host) { return errors.New("NEXUSFORGE_ACCESS_TOKEN is mandatory for non-loopback binding") }
- srv:=&http.Server{Addr:addr,Handler:a.Handler(),ReadHeaderTimeout:10*time.Second,IdleTimeout:60*time.Second}
+ srv:=&http.Server{Addr:addr,Handler:a.Handler(),ReadHeaderTimeout:10*time.Second,ReadTimeout:15*time.Second,WriteTimeout:65*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:16<<10}
  return srv.ListenAndServe()
 }
