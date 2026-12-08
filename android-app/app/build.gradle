@@ -1,7 +1,48 @@
 plugins { id 'com.android.application' }
+
+def signing = [
+    store: providers.environmentVariable('NX_ANDROID_KEYSTORE').orNull,
+    storePassword: providers.environmentVariable('NX_ANDROID_STORE_PASSWORD').orNull,
+    alias: providers.environmentVariable('NX_ANDROID_KEY_ALIAS').orNull,
+    keyPassword: providers.environmentVariable('NX_ANDROID_KEY_PASSWORD').orNull,
+]
+def hasSigning = signing.values().every { it != null && !it.isEmpty() }
+
 android {
- namespace 'dev.nexusforge.app'
- compileSdk 35
- defaultConfig { applicationId 'dev.nexusforge.app'; minSdk 26; targetSdk 35; versionCode 7; versionName '0.7.0' }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    namespace 'dev.nexusforge.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.nexusforge.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 8
+        versionName '0.7.1'
+    }
+    signingConfigs {
+        if (hasSigning) {
+            distribution {
+                storeFile file(signing.store)
+                storePassword signing.storePassword
+                keyAlias signing.alias
+                keyPassword signing.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            debuggable false
+            if (hasSigning) signingConfig signingConfigs.distribution
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.project == project && it.name == 'packageRelease' } &&
+        (!hasSigning || !file(signing.store).isFile())) {
+        throw new GradleException('Release signing is required. Set the NX_ANDROID_* signing environment variables; debug signing is not a substitute.')
+    }
 }

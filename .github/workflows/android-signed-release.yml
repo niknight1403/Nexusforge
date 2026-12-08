@@ -1,0 +1,112 @@
+name: Android signed release
+on:
+  pull_request:
+    branches: [main]
+    paths: ['android-app/**', 'scripts/android/**', '.github/workflows/android-signed-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  verify-signing:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Require signing and verify a release build with an ephemeral test key
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gradle -p android-app --no-daemon assembleRelease >"$RUNNER_TEMP/unsigned.log" 2>&1; then
+            echo 'Release build unexpectedly passed without a key.' >&2
+            exit 1
+          fi
+          grep -q 'Release signing is required' "$RUNNER_TEMP/unsigned.log"
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          export NX_ANDROID_KEYSTORE="$temp/test.p12" NX_ANDROID_KEY_ALIAS=ci-test
+          NX_ANDROID_STORE_PASSWORD=$(openssl rand -hex 24)
+          export NX_ANDROID_STORE_PASSWORD NX_ANDROID_KEY_PASSWORD="$NX_ANDROID_STORE_PASSWORD"
+          echo "::add-mask::$NX_ANDROID_STORE_PASSWORD"
+          keytool -genkeypair -storetype PKCS12 -keystore "$NX_ANDROID_KEYSTORE" -alias "$NX_ANDROID_KEY_ALIAS" \
+            -storepass:env NX_ANDROID_STORE_PASSWORD -keypass:env NX_ANDROID_KEY_PASSWORD \
+            -dname 'CN=NexusForge ephemeral CI test only' -keyalg RSA -keysize 2048 -validity 2
+          expected=$(keytool -exportcert -keystore "$NX_ANDROID_KEYSTORE" -alias "$NX_ANDROID_KEY_ALIAS" \
+            -storepass:env NX_ANDROID_STORE_PASSWORD | sha256sum | cut -d' ' -f1)
+          gradle -p android-app --no-daemon assembleRelease lintRelease
+          bash scripts/android/verify-release-apk.sh android-app/app/build/outputs/apk/release/app-release.apk "$expected"
+          # The test-signed APK and key are deliberately never uploaded.
+
+  distribution:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: android-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Verify configured HTTPS backend
+        shell: bash
+        env:
+          SERVER_ORIGIN: ${{ vars.NEXUSFORGE_SERVER_ORIGIN }}
+        run: |
+          set -euo pipefail
+          [[ "${SERVER_ORIGIN:-}" =~ ^https://[a-zA-Z0-9.-]+$ ]] || { echo 'Configure NEXUSFORGE_SERVER_ORIGIN as an HTTPS origin without path.'; exit 1; }
+          curl -fsS --proto '=https' --max-time 45 "$SERVER_ORIGIN/healthz" | jq -e '.status == "ok"' >/dev/null
+          status=$(curl -sS --proto '=https' --max-time 20 -o /dev/null -w '%{http_code}' "$SERVER_ORIGIN/api/providers")
+          [[ "$status" == 401 || "$status" == 403 ]] || { echo "Expected protected API; got HTTP $status."; exit 1; }
+      - name: Build with the production key and verify the pinned certificate
+        shell: bash
+        env:
+          KEYSTORE_DATA: ${{ secrets.NX_ANDROID_KEYSTORE_BASE64 }}
+          NX_ANDROID_STORE_PASSWORD: ${{ secrets.NX_ANDROID_STORE_PASSWORD }}
+          NX_ANDROID_KEY_ALIAS: ${{ secrets.NX_ANDROID_KEY_ALIAS }}
+          NX_ANDROID_KEY_PASSWORD: ${{ secrets.NX_ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.NX_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_DATA:?Signing keystore missing}" "${NX_ANDROID_STORE_PASSWORD:?Signing password missing}" \
+            "${NX_ANDROID_KEY_ALIAS:?Signing alias missing}" "${NX_ANDROID_KEY_PASSWORD:?Signing key password missing}" \
+            "${EXPECTED_CERT:?Signing certificate fingerprint missing}"
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          export NX_ANDROID_KEYSTORE="$temp/distribution.keystore"
+          printf '%s' "$KEYSTORE_DATA" | base64 --decode >"$NX_ANDROID_KEYSTORE"
+          unset KEYSTORE_DATA
+          gradle -p android-app --no-daemon assembleRelease lintRelease
+          apk=android-app/app/build/outputs/apk/release/app-release.apk
+          bash scripts/android/verify-release-apk.sh "$apk" "$EXPECTED_CERT"
+          mkdir -p dist-android
+          cp "$apk" dist-android/NexusForge-v0.7.1-release.apk
+          (cd dist-android && sha256sum NexusForge-v0.7.1-release.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusForge-v0.7.1-signed
+          path: dist-android/
+          if-no-files-found: error
+          retention-days: 7
