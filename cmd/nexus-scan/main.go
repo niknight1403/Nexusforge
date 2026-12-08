@@ -51,9 +51,9 @@ func run(ctx context.Context,args []string,out io.Writer)error{
  if err=ecosystem.WriteGraph(*dest,graph);err!=nil{return err}
  w:=tabwriter.NewWriter(out,0,2,2,' ',0)
  fmt.Fprintln(w,"REPOSITORY\tREVISION\tSTACK\tCAPABILITIES\tHYGIENE")
- for _,r:=range graph.Repos{fmt.Fprintf(w,"%q\t%s\t%s\t%d\t%s\n",r.Name,r.Revision[:12],strings.Join(r.Stack,","),len(r.Capabilities),r.Hygiene.Status)}
+ for _,r:=range graph.Repos{revision:=r.Revision;if len(revision)>12{revision=revision[:12]};if revision==""{revision="(empty)"};fmt.Fprintf(w,"%q\t%s\t%s\t%d\t%s\n",r.Name,revision,strings.Join(r.Stack,","),len(r.Capabilities),r.Hygiene.Status)}
  if err=w.Flush();err!=nil{return err}
- _,err=fmt.Fprintf(out,"Scanned %d repositories, %d hygiene green. Graph: %q\n",graph.Summary.TotalRepos,graph.Summary.GreenRepos,*dest)
+ _,err=fmt.Fprintf(out,"Scanned %d repositories, %d hygiene green, %d empty. Graph: %q\n",graph.Summary.TotalRepos,graph.Summary.GreenRepos,graph.Summary.EmptyRepos,*dest)
  return err
 }
 func main(){
