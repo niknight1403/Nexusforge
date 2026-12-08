@@ -13,6 +13,12 @@ go run ./cmd/nexusforge
 
 Open http://127.0.0.1:8080 from the same machine. Providers are tried in the following order: Groq, OpenRouter, Gemini, Ollama. Model overrides: `GROQ_MODEL`, `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OLLAMA_MODEL`. For local Ollama set `OLLAMA_BASE_URL=http://127.0.0.1:11434`, start Ollama and pull a model such as `ollama pull llama3.2`. External Ollama endpoints must use HTTPS; a remote HTTP URL is deliberately rejected. Remote models have quotas, rate limits, and changing availability. No unlimited free cloud inference is guaranteed.
 
+## Free Route Hunter und Werkzeug-Schmiede
+
+NexusForge kann den separat betriebenen Free Route Hunter als einzigen Modellrouter verwenden: Setze `FREE_ROUTE_HUNTER_API_BASE` auf dessen `/v1`-Adresse und `MASTER_ROUTER_KEY` auf den Router-Schlüssel. HTTP ist nur über Loopback zulässig, sonst ist HTTPS erforderlich. Der Router muss bereits laufen und selbst mit seinen Anbieterschlüsseln konfiguriert sein. NexusForge sendet ausschließlich das Modell `free` und den Free-only-Header; bei einer fehlenden oder ungültigen Router-Konfiguration wird nicht auf direkte Anbieter zurückgefallen. Eine kostenlose Route muss im Router tatsächlich verfügbar sein; Groq erfordert dort die ausdrückliche Bestätigung eines kostenfreien Anbieterprojekts. Die Zugangsschlüssel bleiben serverseitig.
+
+Die Go-CI prüft außerdem das öffentliche Projekt `villaforge-werkzeug-schmiede` auf einer festgelegten Commit-Version und führt dessen schreibgeschützte Prüfungen gegen NexusForge aus. Dies ersetzt weder die bestehenden Go-Tests noch einen Produktionstest. Updates der Schmiede erfordern eine bewusste Aktualisierung des gepinnten Commits.
+
 ## Docker deployment
 
 ```sh

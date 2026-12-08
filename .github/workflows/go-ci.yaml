@@ -12,9 +12,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: niknight1403/villaforge-werkzeug-schmiede
+          ref: 82872f4abff2334dd23c1e0d86740264b882ca35
+          path: .toolsmith
+          persist-credentials: false
+      - name: Verify Werkzeug-Schmiede
+        run: npm run build && npm test
+        working-directory: .toolsmith
+      - name: Check NexusForge with Werkzeug-Schmiede
+        run: node .toolsmith/src/toolsmith.js all "$GITHUB_WORKSPACE"
       - run: go test -race ./...
       - run: go vet ./...
       - run: go build -o nexusforge ./cmd/nexusforge

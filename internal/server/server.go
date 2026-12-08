@@ -25,6 +25,12 @@ type API struct { Router Router; Token string }
 var errUnavailable = errors.New("all configured routes unavailable")
 
 func configured() []Provider {
+ if base := os.Getenv("FREE_ROUTE_HUNTER_API_BASE"); base != "" {
+  parsed, err := url.Parse(base)
+  key := os.Getenv("MASTER_ROUTER_KEY")
+  if err != nil || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || strings.TrimRight(parsed.Path, "/") != "/v1" || key == "" || !(parsed.Scheme == "https" || (parsed.Scheme == "http" && isLoopback(parsed.Hostname()))) { return nil }
+  return []Provider{{Name:"Free Route Hunter", Model:"free", Endpoint:strings.TrimRight(base,"/")+"/chat/completions", Key:key}}
+ }
  options := []struct{name, model, endpoint, key string}{
   {"Groq", env("GROQ_MODEL", "llama-3.3-70b-versatile"), "https://api.groq.com/openai/v1/chat/completions", os.Getenv("GROQ_API_KEY")},
   {"OpenRouter", env("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"), "https://openrouter.ai/api/v1/chat/completions", os.Getenv("OPENROUTER_API_KEY")},
@@ -42,7 +48,8 @@ func configured() []Provider {
 }
 func isLoopback(host string) bool { return strings.EqualFold(host,"localhost") || (net.ParseIP(host)!=nil && net.ParseIP(host).IsLoopback()) }
 func env(k, fallback string) string { if v := os.Getenv(k); v != "" { return v }; return fallback }
-func New() *API { return &API{Router:Router{Providers:configured(), Client:&http.Client{Timeout:25*time.Second}}, Token:os.Getenv("NEXUSFORGE_ACCESS_TOKEN")} }
+func newHTTPClient() *http.Client { return &http.Client{Timeout:25*time.Second, CheckRedirect:func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }} }
+func New() *API { return &API{Router:Router{Providers:configured(), Client:newHTTPClient()}, Token:os.Getenv("NEXUSFORGE_ACCESS_TOKEN")} }
 
 func (a *API) Handler() http.Handler {
  mux := http.NewServeMux()
@@ -82,11 +89,12 @@ func (r Router) Names() []map[string]string {
  return result
 }
 func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,error) {
- client:=r.Client; if client==nil {client=&http.Client{Timeout:25*time.Second}}
+ client:=r.Client; if client==nil {client=newHTTPClient()}
  for _,p:=range r.Providers {
   reqbody,_:=json.Marshal(map[string]any{"model":p.Model,"messages":messages,"max_tokens":1024})
   req,err:=http.NewRequestWithContext(ctx,http.MethodPost,p.Endpoint,bytes.NewReader(reqbody));if err!=nil {continue}
   if p.Key != "" { req.Header.Set("Authorization","Bearer "+p.Key) }
+  if p.Name == "Free Route Hunter" { req.Header.Set("X-Route-Hunter-Free-Only","1") }
   req.Header.Set("Content-Type","application/json")
   resp,err:=client.Do(req);if err!=nil {continue}
   limited:=io.LimitReader(resp.Body,1<<20); data,readErr:=io.ReadAll(limited);resp.Body.Close()
