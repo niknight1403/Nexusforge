@@ -45,3 +45,9 @@ __pycache__/
 !/.agents/skills/speckit-tasks/
 /.agents/skills/speckit-tasks/*
 !/.agents/skills/speckit-tasks/SKILL.md
+
+# Private capability graph output and optional local tooling
+/data/nexus-graph.json
+/data/.nexus-graph-*.tmp
+node_modules/
+dist/
