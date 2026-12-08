@@ -31,4 +31,7 @@ jobs:
       - run: go build -o nexusforge ./cmd/nexusforge
       - run: docker build --tag nexusforge:ci .
       - run: cp .env.example .env && docker compose config --quiet
-      - run: docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model config --quiet
+      - name: Validate LiteLLM Compose overlay with a non-secret placeholder
+        env:
+          LITELLM_MASTER_KEY: ci-only-placeholder-not-a-secret
+        run: docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model config --quiet
