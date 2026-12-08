@@ -396,13 +396,14 @@ try {
     candidateRequests++;
     return route.fulfill({json:candidatesBody});
   });
-  let postStatus = 200, postBody = JSON.parse(taskJson), posts = 0;
+  let postStatus = 200, postBody = JSON.parse(taskJson), posts = 0, listGets=0, heldPost=null;
   await page.route(roadmapPath, async route => {
-    if (route.request().method() !== 'POST') return route.fallback();
+    if (route.request().method() !== 'POST') {listGets++;return route.fallback()}
     posts++;
     assert.deepEqual(route.request().postDataJSON(), {
       source: blueprint.source, target: blueprint.target, need: blueprint.category, revision: blueprint.revision,
     });
+    if(heldPost)await heldPost;
     await route.fulfill({status: postStatus, json: postBody});
   });
   await el('hubTab').click();
@@ -676,6 +677,24 @@ try {
   await statusText('roadmapSaveStatus','Auftrag gespeichert: '+id.slice(0,12));
   assert.equal(posts,7);
   assert.equal(await el('roadmapRetry').isHidden(),true);
+  await page.waitForFunction(()=>!document.getElementById('refreshRoadmap').disabled);
+  const oldListGets=listGets;
+  let releasePost;
+  heldPost=new Promise(resolve=>{releasePost=resolve});
+  const whileVisible=page.waitForRequest(request=>request.url()===roadmapPath&&request.method()==='POST');
+  try{
+    await save.click();
+    await whileVisible;
+    await el('hubTab').click();
+    releasePost();
+    await statusText('roadmapStatus','Auftrag gespeichert. Aufgaben neu laden.');
+    assert.equal(posts,8);
+    assert.equal(listGets,oldListGets);
+  }finally{releasePost();heldPost=null}
+  await el('matchTab').click();
+  assert.equal(await el('roadmapList').locator('article').count(),1);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  assert.equal(listGets,oldListGets+1);
   await el('hubTab').click();
   inventoryStatus=401;
   await clickApi('syncRepos', '/api/ecosystem/repositories', 401);

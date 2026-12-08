@@ -397,7 +397,8 @@ async function saveRoadmap(payload,button){
     ||task.blueprint.revision!==payload.revision)throw Error('Ungültige Aufgabenantwort');
   retry.hidden=true;
   feedback.textContent='Auftrag gespeichert: '+task.id.slice(0,12)+'.';
-  await loadRoadmap();
+  if(!$('matchPanel').hidden)await loadRoadmap();
+  else $('roadmapStatus').textContent='Auftrag gespeichert. Aufgaben neu laden.';
  }catch(e){
   if(!current())return;
   retry.hidden=true;

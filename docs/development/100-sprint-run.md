@@ -82,7 +82,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 56 | Verweigert der Server einen per Tastatur gestarteten Listenabruf, landet der Fokus am Tokenfeld. Eine abgewiesene Hintergrundaktualisierung stiehlt keinen fremden Fokus. Chromium prüft beide echten 401-Antworten nach Serverneustart. |
 
-Der **nächste** Sprint verhindert einen versteckten Listenabruf, wenn ein Speichervorgang nach Tabwechsel bestätigt wird. Die restliche Reihenfolge
+| 57 | Eine nach Tabwechsel bestätigte Speicherung bleibt bestätigt, löst aber keinen versteckten Listenabruf aus. Chromium hält die POST-Bestätigung zurück, zählt die Netzwerkanfragen und prüft das bewusste Nachladen beim Zurückkehren. |
+
+Der **nächste** Sprint macht die einzelnen Roadmap-Karten im Screenreader unterscheidbar. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
