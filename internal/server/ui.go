@@ -10,7 +10,26 @@ const indexHTML = `<!doctype html>
 #dotPanel code,#dotPanel .dotList{overflow-wrap:anywhere}#dotPanel textarea{min-height:110px}
 #dotSelection li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;overflow-wrap:anywhere}
 #dotSelection li button{margin:0 0 4px}#dotPanel .dotMeta{color:#f9a8d4}
-</style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status" role="status">Bereit</p><p class="small" id="modelEvidence" role="status"></p><p class="small" id="catalog" role="status">Hunter-Katalog: nicht geprüft</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="openDot" type="button">Portfolio &amp; DOT öffnen</button><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult" role="region" aria-label="Ergebnisse der Manifest-Analyse" aria-busy="false"></div></section><p id="repoPageStatus" role="status"></p><div class="networkControls" id="repoPages" aria-label="Projektseiten" hidden><button type="button" id="repoPrevious">Zurück</button><button type="button" id="repoNext">Weiter</button></div><div id="repoList"></div></section><section class="panel" id="matchPanel" hidden><h2>Integration Factory</h2><p>Manifestbasierte Untersuchungsvorschläge, keine bestätigten Integrationen.</p><div id="matchForm"><label>Quellprojekt<select id="matchSource"></select></label><label>Zielprojekt<select id="matchTarget"></select></label><label>Benötigte Fähigkeit<select id="matchNeed"><option value="event-stream-queue">Queues und Streams</option><option value="tool-integration">MCP Tools</option><option value="telemetry-health-check">Monitoring</option><option value="api-interface">API-Schnittstelle</option><option value="payment-integration">Payment-Integration</option><option value="audio-media">Audio und Medien</option><option value="hardware-audio-media">MIDI und Hardware</option></select></label><button id="findMatches" aria-describedby="matchStatus">Kandidaten analysieren</button></div><p id="matchStatus" role="status">Synchronisiere zuerst den Hub.</p><div id="matchResults" role="region" aria-label="Ergebnisse der Kandidatenanalyse" aria-busy="false"></div><h3>Roadmap</h3><button id="refreshRoadmap">Gespeicherte Aufgaben laden</button><p id="roadmapStatus" role="status">Noch nicht geladen</p><p id="roadmapSaveStatus" role="status"></p><button type="button" id="roadmapRetry" aria-describedby="roadmapSaveStatus" hidden>Denselben Auftrag erneut versuchen</button><label>Gespeicherte Aufgaben suchen<input id="roadmapSearch" type="search" placeholder="Projekt, Kategorie oder Revision"></label><p id="roadmapPageStatus" role="status"></p><div class="networkControls" id="roadmapPages" aria-label="Roadmap-Seiten" hidden><button type="button" id="roadmapPrevious">Zurück</button><button type="button" id="roadmapNext">Weiter</button></div><div id="roadmapList"></div><h3>Prompt-Export</h3><textarea id="exportPrompt" readonly aria-label="Exportierter Entwicklungsauftrag" aria-describedby="exportOrigin exportStatus exportFreshness"></textarea><button id="copyPrompt" disabled>Prompt kopieren</button><button id="handoffChat" disabled>In KI-Chat übernehmen</button><p id="exportOrigin"></p><p id="exportStatus" role="status"></p><p id="exportFreshness" role="status" hidden></p></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><label>Projekt in der Konstellation suchen<input id="networkSearch" type="search" placeholder="Organisation, Name oder Branch"></label><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="networkControls" id="networkPages" hidden aria-label="Projektlistenseiten"><button id="networkPrevious" type="button">Zurück</button><button id="networkNext" type="button">Weiter</button></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" role="log" aria-label="Chatverlauf"></div><button type="button" id="exportChat" disabled>Chatverlauf als Text speichern</button><label>Nachricht<textarea id="prompt" aria-describedby="chatShortcut" placeholder="Was soll NexusForge entwickeln?"></textarea></label><p class="small" id="chatShortcut">Strg+Enter oder ⌘+Enter sendet. Enter schreibt eine neue Zeile.</p><button id="send" aria-describedby="chatStatus">Senden</button> <button type="button" id="cancelChat" aria-describedby="chatStatus" hidden>Antwort abbrechen</button><p id="chatStatus" role="status"></p><p id="chatContextStatus" role="status"></p></section>
+
+.capabilityFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.capabilityFilters label{min-width:0}
+.capabilityFilters select{width:100%;min-height:44px;background:#0d1423;color:#f8fafc;border:1px solid #65748a;border-radius:9px;font:inherit;padding:5px}
+.capabilityFilters select:focus-visible,#capabilityHeading:focus,.capabilityCard summary:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
+#capabilityPanel{padding:10px 0}.capabilityCard h4{margin:0 0 5px;color:#67e8f9}
+.capabilityCard summary,#capabilityPanel button,.capabilityAction{min-height:44px}.capabilityCard summary{cursor:pointer;padding:9px 0;box-sizing:border-box}
+.capabilityBadge{color:#f9a8d4}.capabilityCommit{font-family:monospace}
+@media(max-width:360px){.capabilityFilters{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status" role="status">Bereit</p><p class="small" id="modelEvidence" role="status"></p><p class="small" id="catalog" role="status">Hunter-Katalog: nicht geprüft</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="openDot" type="button">Portfolio &amp; DOT öffnen</button><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult" role="region" aria-label="Ergebnisse der Manifest-Analyse" aria-busy="false"></div></section><section id="capabilityPanel" aria-labelledby="capabilityHeading" hidden>
+<h3 id="capabilityHeading" tabindex="-1">Capability-Befunde</h3>
+<p>GitHub-Dateisignale am jeweiligen Commit. Keine geprüften Integrationen. Bis zu 100 Befunde in dieser Sitzung.</p>
+<div class="capabilityFilters">
+<label>Befunde suchen<input id="capabilitySearch" type="search" maxlength="160" placeholder="Projekt/Signal"></label>
+<label>Stack<select id="capabilityStack"><option value="">Alle Stacks</option></select></label>
+<label>Evidenzstatus<select id="capabilityState"><option value="">Alle Status</option><option value="valid">Dateibaum geprüft</option><option value="partial">Teilweise gelesen</option><option value="stale">Vorheriger Stand</option><option value="unavailable">Nicht verfügbar</option></select></label>
+<label>Hygiene<select id="capabilityHygiene"><option value="">Alle Stufen</option><option value="green">Grün</option><option value="warn">Hinweis</option><option value="fail">Prüfen</option></select></label>
+</div>
+<button id="capabilityCancel" type="button" hidden>Abfrage abbrechen</button>
+<p id="capabilityStatus" role="status"></p><p id="capabilityCount" role="status"></p>
+<div id="capabilityResults"></div></section><p id="repoPageStatus" role="status"></p><div class="networkControls" id="repoPages" aria-label="Projektseiten" hidden><button type="button" id="repoPrevious">Zurück</button><button type="button" id="repoNext">Weiter</button></div><div id="repoList"></div></section><section class="panel" id="matchPanel" hidden><h2>Integration Factory</h2><p>Manifestbasierte Untersuchungsvorschläge, keine bestätigten Integrationen.</p><div id="matchForm"><label>Quellprojekt<select id="matchSource"></select></label><label>Zielprojekt<select id="matchTarget"></select></label><label>Benötigte Fähigkeit<select id="matchNeed"><option value="event-stream-queue">Queues und Streams</option><option value="tool-integration">MCP Tools</option><option value="telemetry-health-check">Monitoring</option><option value="api-interface">API-Schnittstelle</option><option value="payment-integration">Payment-Integration</option><option value="audio-media">Audio und Medien</option><option value="hardware-audio-media">MIDI und Hardware</option></select></label><button id="findMatches" aria-describedby="matchStatus">Kandidaten analysieren</button></div><p id="matchStatus" role="status">Synchronisiere zuerst den Hub.</p><div id="matchResults" role="region" aria-label="Ergebnisse der Kandidatenanalyse" aria-busy="false"></div><h3>Roadmap</h3><button id="refreshRoadmap">Gespeicherte Aufgaben laden</button><p id="roadmapStatus" role="status">Noch nicht geladen</p><p id="roadmapSaveStatus" role="status"></p><button type="button" id="roadmapRetry" aria-describedby="roadmapSaveStatus" hidden>Denselben Auftrag erneut versuchen</button><label>Gespeicherte Aufgaben suchen<input id="roadmapSearch" type="search" placeholder="Projekt, Kategorie oder Revision"></label><p id="roadmapPageStatus" role="status"></p><div class="networkControls" id="roadmapPages" aria-label="Roadmap-Seiten" hidden><button type="button" id="roadmapPrevious">Zurück</button><button type="button" id="roadmapNext">Weiter</button></div><div id="roadmapList"></div><h3>Prompt-Export</h3><textarea id="exportPrompt" readonly aria-label="Exportierter Entwicklungsauftrag" aria-describedby="exportOrigin exportStatus exportFreshness"></textarea><button id="copyPrompt" disabled>Prompt kopieren</button><button id="handoffChat" disabled>In KI-Chat übernehmen</button><p id="exportOrigin"></p><p id="exportStatus" role="status"></p><p id="exportFreshness" role="status" hidden></p></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><label>Projekt in der Konstellation suchen<input id="networkSearch" type="search" placeholder="Organisation, Name oder Branch"></label><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="networkControls" id="networkPages" hidden aria-label="Projektlistenseiten"><button id="networkPrevious" type="button">Zurück</button><button id="networkNext" type="button">Weiter</button></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" role="log" aria-label="Chatverlauf"></div><button type="button" id="exportChat" disabled>Chatverlauf als Text speichern</button><label>Nachricht<textarea id="prompt" aria-describedby="chatShortcut" placeholder="Was soll NexusForge entwickeln?"></textarea></label><p class="small" id="chatShortcut">Strg+Enter oder ⌘+Enter sendet. Enter schreibt eine neue Zeile.</p><button id="send" aria-describedby="chatStatus">Senden</button> <button type="button" id="cancelChat" aria-describedby="chatStatus" hidden>Antwort abbrechen</button><p id="chatStatus" role="status"></p><p id="chatContextStatus" role="status"></p></section>
 <section class="panel" id="dotPanel" hidden aria-labelledby="dotHeading">
 <h2 id="dotHeading" tabindex="-1">Portfolio &amp; DOT</h2>
 <p>GitHub-Analyse, Aufräumvorschau und lesende Projekt-Snapshots. Kein Terminal und keine GitHub-Änderungen.</p>
@@ -159,7 +178,7 @@ $('cancelChat').onclick=()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;$('scanResult').setAttribute('aria-busy','false')}
-function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
@@ -178,7 +197,8 @@ function renderRepos(){
   const title=document.createElement('strong');title.tabIndex=-1;title.textContent=r.full_name;
   const meta=document.createElement('p');meta.textContent=[r.language||'Sprache unbekannt',r.default_branch||'Branch unbekannt',r.private?'Privat':'Öffentlich',r.archived?'Archiviert':null,r.fork?'Fork':null].filter(Boolean).join(' · ');
   const btn=document.createElement('button');btn.textContent='Manifest analysieren';btn.onclick=()=>scanRepo(r);
-  card.append(title,meta,btn);list.append(card);
+  const graph=document.createElement('button');graph.className='capabilityAction';graph.type='button';graph.textContent='Capability-Befunde';graph.setAttribute('aria-label','Capability-Befunde für '+r.full_name);graph.onclick=()=>scanCapabilities(r);
+  card.append(title,meta,btn,graph);list.append(card);
  }
  if(!filtered.length){const p=document.createElement('p');p.textContent='Keine passenden Projekte';list.append(p)}
 }
@@ -205,7 +225,7 @@ function validInventory(d){
  return true;
 }
 function replaceInventory(next,keepSaved=false){
- cancelScan();repositories=next;selectedRepo=null;networkPage=0;repoPage=0;
+ cancelScan();resetCapabilities();repositories=next;selectedRepo=null;networkPage=0;repoPage=0;
  clearMatchResults(keepSaved);refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';
 }
@@ -310,6 +330,155 @@ function renderManifest(name,snapshot){
  result.replaceChildren(content);
  $('scanStatus').textContent=snapshot.repository+' · '+snapshot.revision;
 }
+const capabilityRows=new Map();
+let capabilityScan=null;
+const capabilityState={valid:'Dateibaum geprüft',partial:'Teilweise gelesen',stale:'Vorheriger Stand',unavailable:'Nicht verfügbar'};
+const capabilityHygiene={green:'Grün',warn:'Hinweis',fail:'Prüfen'};
+const capabilityLabel={
+ 'container-config':'Container-Konfiguration','ci-github-actions':'GitHub Actions','mobile-expo':'Expo-App',
+ 'llm-routing':'Modellrouting','postgres-db':'PostgreSQL','payment-integration':'Zahlungsschnittstelle',
+ 'event-stream-queue':'Queue / Events','event-stream':'Stream','tool-integration':'Werkzeug-Anbindung',
+ 'telemetry-health-check':'Telemetrie / Health','audio-media':'Audio / Medien','hardware-audio-media':'Audio-Hardware',
+ 'api-interface':'API-Schnittstelle','python-pep621':'Python-Projekt (PEP 621)','python-poetry':'Poetry',
+ 'python-pytest-config':'Pytest-Konfiguration','ci-node-toolchain':'Node in CI','ci-go-toolchain':'Go in CI',
+ 'ci-android-toolchain':'Android in CI','android-application-plugin':'Android-App-Plugin','android-kotlin-plugin':'Kotlin-Android-Plugin'
+};
+function resetCapabilities(){
+ cancelCapabilityScan(false);capabilityRows.clear();
+ $('capabilityPanel').hidden=true;$('capabilityStatus').textContent='';
+ for(const id of ['capabilitySearch','capabilityState','capabilityHygiene','capabilityStack'])$(id).value='';
+ renderCapabilities();
+}
+function cancelCapabilityScan(note){
+ if(!capabilityScan)return;
+ const active=capabilityScan;capabilityScan=null;active.controller.abort();
+ $('capabilityResults').removeAttribute('aria-busy');
+ $('capabilityCancel').hidden=true;
+ if(note)$('capabilityStatus').textContent='Abfrage abgebrochen. Gespeicherte Befunde bleiben unverändert.';
+}
+function validCapabilityGraph(g, name){
+ const str=(v,max=200)=>typeof v==='string'&&v.length>0&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v);
+ const list=(a,length=150)=>Array.isArray(a)&&a.length<=length&&a.every(v=>str(v));
+ const count=(n,max=12000)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+ const r=g?.repo,h=r?.hygiene;
+ return g?.schemaVersion==='1.0.0'&&str(g.parserVersion,20)&&['valid','partial'].includes(g.status)
+  &&typeof g.cacheHit==='boolean'&&count(g.configsRead,12)&&count(g.configsSkipped)&&(g.status==='partial')===(g.configsSkipped>0)
+  &&list(g.configSignals,64)&&str(r?.id)&&r.id.toLowerCase()===name.toLowerCase()
+  &&typeof r.revision==='string'&&/^[a-f0-9]{40}$/.test(r.revision)
+  &&list(r.stack)&&list(r.capabilities)&&list(r.entrypoints)&&Array.isArray(r.dependencyEvidence)&&r.dependencyEvidence.length<=150
+  &&r.dependencyEvidence.every(e=>e?.path==='package.json'&&str(e.dependency)&&str(e.category))
+  &&['green','warn','fail'].includes(h?.status)&&count(h.sensitiveFiles)&&count(h.buildArtifacts)
+  &&['hasReadme','hasGitignore','hasEnvExample','hasCiWorkflow'].every(k=>typeof h[k]==='boolean')
+  &&Array.isArray(h.leakedEnvFiles)&&h.leakedEnvFiles.length<=2&&h.leakedEnvFiles.every(v=>['.env','.env.*'].includes(v));
+}
+function capabilityText(id){return Object.hasOwn(capabilityLabel,id)?capabilityLabel[id]:id}
+function capabilityNode(tag,msg,cls=''){
+ const e=document.createElement(tag);e.className=cls;e.textContent=msg;return e;
+}
+function capabilityCard(row){
+ const card=capabilityNode('article','','repo capabilityCard');
+ const status=capabilityState[row.state],graph=row.graph,r=graph?.repo;
+ card.append(capabilityNode('h4',row.name),capabilityNode('p',status,'capabilityBadge'));
+ if(row.error)card.append(capabilityNode('p',row.error));
+ if(!r)return card;
+ const h=r.hygiene;
+ card.append(capabilityNode('p','Commit '+r.revision,'capabilityCommit'),
+  capabilityNode('p','Stack: '+(r.stack.join(' · ')||'Kein bekannter Stack')),
+  capabilityNode('p','Hygiene: '+capabilityHygiene[h.status]));
+ const signals=[...new Set([...r.capabilities,...graph.configSignals])];
+ const details=capabilityNode('details','');
+ details.append(capabilityNode('summary','Belege und Dateisignale ('+signals.length+')'),
+  capabilityNode('p',graph.configsRead+' Konfigurationen gelesen · '+graph.configsSkipped+' ausgelassen'
+    +(graph.cacheHit?' · Befund aus Revisionscache':'')),
+  capabilityNode('p','README '+(h.hasReadme?'vorhanden':'fehlt')+' · .gitignore '+(h.hasGitignore?'vorhanden':'fehlt')
+   +' · Workflow-Datei '+(h.hasCiWorkflow?'vorhanden':'fehlt')+' · '+h.sensitiveFiles+' sensible Dateimuster · '+h.buildArtifacts+' Build-Artefakte'));
+ if(r.entrypoints.length)details.append(capabilityNode('p','Einstiege: '+r.entrypoints.join(' · ')));
+ if(!signals.length)details.append(capabilityNode('p','In diesem Scan wurden keine bekannten Signale gefunden.'));
+ else{
+  const ul=capabilityNode('ul','');
+  for(const signal of signals)ul.append(capabilityNode('li',capabilityText(signal)));
+  details.append(ul);
+ }
+ if(r.dependencyEvidence.length){
+  const list=capabilityNode('ul','');
+  for(const e of r.dependencyEvidence)list.append(capabilityNode('li',e.dependency+' · '+capabilityText(e.category)+' · '+e.path));
+  details.append(list);
+ }
+ if(row.state!=='stale'){
+  const observed=new Set(r.dependencyEvidence.map(e=>e.category));
+  for(const option of $('matchNeed').options){
+   if(!observed.has(option.value))continue;
+   const action=capabilityNode('button','Match prüfen: '+option.textContent);action.type='button';
+   action.onclick=()=>openCandidateDraft(row.name,option.value);
+   details.append(action);
+  }
+ }
+ card.append(details);return card;
+}
+function renderCapabilities(){
+ const rows=[...capabilityRows.values()].sort((a,b)=>a.name.localeCompare(b.name,'de'));
+ const select=$('capabilityStack'),prior=select.value;
+ select.replaceChildren(new Option('Alle Stacks',''));
+ for(const name of [...new Set(rows.flatMap(r=>r.graph?.repo.stack||[]))].sort())select.add(new Option(name,name));
+ if([...select.options].some(o=>o.value===prior))select.value=prior;
+ const stack=select.value,state=$('capabilityState').value,hygiene=$('capabilityHygiene').value,q=$('capabilitySearch').value.toLowerCase().trim();
+ const shown=rows.filter(row=>{
+  const r=row.graph?.repo;
+  return (!state||row.state===state)&&(!hygiene||r?.hygiene.status===hygiene)&&(!stack||r?.stack.includes(stack))
+   &&(!q||[row.name,...(r?.stack||[]),...(r?.capabilities||[]),...(row.graph?.configSignals||[])]
+    .some(term=>term.toLowerCase().includes(q)||capabilityText(term).toLowerCase().includes(q)));
+ });
+ $('capabilityCount').textContent=shown.length+' von '+rows.length+' geprüften oder angefragten Projekten angezeigt.';
+ $('capabilityResults').replaceChildren(...shown.map(capabilityCard));
+ if(!shown.length)$('capabilityResults').append(capabilityNode('p',rows.length?'Keine geladenen Befunde passen zu den Filtern.':'Noch keine Capability-Befunde geladen.'));
+}
+async function scanCapabilities(repo){
+ const name=repo.full_name,key=name.toLowerCase();
+ if(capabilityScan?.key===key){$('capabilityHeading').focus();return}
+ cancelCapabilityScan(false);
+ const controller=new AbortController(), access=accessGeneration;
+ const current=()=>capabilityScan?.controller===controller&&accessGeneration===access&&!$('projectHub').hidden;
+ capabilityScan={controller,key};
+ $('capabilityPanel').hidden=false;$('capabilityHeading').focus();
+ $('capabilityStatus').textContent='Prüfe GitHub-Befunde für '+name+' …';
+ $('capabilityResults').setAttribute('aria-busy','true');$('capabilityCancel').hidden=false;
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},32000);
+ const save=row=>{
+  if(!capabilityRows.has(key)&&capabilityRows.size>=100)capabilityRows.delete(capabilityRows.keys().next().value);
+  capabilityRows.set(key,row);renderCapabilities();
+ };
+ try{
+  const data=await request('/api/ecosystem/scan?format=graph&repository='+encodeURIComponent(name),undefined,controller.signal);
+  if(!current())return;
+  if(!validCapabilityGraph(data,name))throw Error('Ungültiger Capability-Befund.');
+  save({name,graph:data,state:data.status});
+  $('capabilityStatus').textContent=data.status==='partial'?'Befund geladen; einige Konfigurationen wurden ausgelassen.':'Befund geladen.';
+ }catch(e){
+  if(!current())return;
+  if(e.status===401||e.status===403){
+   clearProjectAccess();$('token').focus();return;
+  }
+  const msg=e.status===429?'GitHub-Kontingent erreicht. Später erneut versuchen.'
+   :e.status===422?'Root-Manifest ist ungültig oder zu groß.'
+   :e.status===404?'Repository nicht mehr im sichtbaren Inventar.'
+   :timedOut||e.status===504?'Zeitlimit der Capability-Abfrage erreicht.'
+   :e.message==='Ungültiger Capability-Befund.'?e.message:'Capability-Abfrage fehlgeschlagen.';
+  const existing=capabilityRows.get(key)?.graph;
+  // A 404 is a visibility change, not a transient failure: discard its evidence.
+  const graph=e.status===404?null:existing;
+  save({name,graph,state:graph?'stale':'unavailable',error:msg});
+  $('capabilityStatus').textContent=msg+(graph?' Vorheriger Stand bleibt sichtbar, ohne Match-Aktion.':'');
+ }finally{
+  clearTimeout(deadline);
+  if(current()){capabilityScan=null;$('capabilityResults').removeAttribute('aria-busy');$('capabilityCancel').hidden=true}
+ }
+}
+for(const id of ['capabilitySearch','capabilityState','capabilityHygiene','capabilityStack']){
+ $(id).addEventListener(id==='capabilitySearch'?'input':'change',renderCapabilities);
+}
+$('capabilityCancel').onclick=()=>{cancelCapabilityScan(true);$('capabilityHeading').focus()};
+
 function openCandidateDraft(repository,category){
  const source=repositories.find(r=>r.full_name.toLowerCase()===repository.toLowerCase());
  if(!source)return;
@@ -924,7 +1093,7 @@ if($('token').value)refreshHunterCatalog();
 setInterval(refreshHunterCatalog,300000);
 $('token').addEventListener('input',()=>{
  resetHunterCatalog();
- sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();resetCapabilities();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
  clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';

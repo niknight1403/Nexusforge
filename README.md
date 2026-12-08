@@ -244,3 +244,19 @@ aus. Sie validiert nicht die gesamte Konfigurationssprache und lässt
 dynamische Includes unberücksichtigt. Maximal zwölf zusätzliche
 Konfigurationsblobs bis je 256 KiB; `partial` signalisiert ausgelassene
 Dateien. Secrets und Rohtexte erscheinen nicht in der Antwort.
+
+### WP-03: Capability-Befunde im Projekt-Hub
+
+Synchronisiere die Projekte und öffne **Capability-Befunde** auf einer
+Projektkarte. Der Hub vergleicht bereits abgefragte Projekte nach Stack,
+Evidenzstatus und Hygiene. Jeder Befund nennt den Git-Commit, Cache-Status,
+Datei- und Abhängigkeitssignale sowie die Zahl ausgelassener Konfigurationen.
+**Match prüfen** übernimmt bei einem unterstützten Abhängigkeitshinweis
+lediglich Quelle und Bedarf. Zielwahl und Analyse bleiben manuell.
+
+Bei vorübergehendem Fehler kann der bisherige Befund als *Vorheriger Stand*
+sichtbar bleiben. Ein nicht mehr sichtbares Repository verliert seine
+alten Belege, ein Wechsel des Zugriffstokens leert alle Capability-Befunde.
+Die gefilterte Übersicht ist sitzungslokal; ungeprüfte Projekte sind nicht in
+den Trefferzahlen enthalten. Android zeigt diese Oberfläche über den
+bestehenden HTTPS-WebView; dafür wurde kein separates APK veröffentlicht.

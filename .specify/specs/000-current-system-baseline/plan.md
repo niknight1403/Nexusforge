@@ -45,3 +45,9 @@ The established authenticated GitHub portfolio and HTTP contracts are unchanged.
 
 Der geschützte bestehende Scan unterstützt ein optionales Graph-Format.
 Cache-Key: GitHub-Repo-ID, Name, Commit, Tree und Parser-Version.
+
+## WP-03: Capability-Review
+
+Der Hub ruft das Graph-Format pro ausgewähltem Repository auf und filtert
+nur erfolgreich geladene oder ausdrücklich fehlgeschlagene Befunde der
+aktuellen Sitzung. Match übernimmt einen Hinweis, führt aber nichts aus.
