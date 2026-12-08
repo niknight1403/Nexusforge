@@ -1,0 +1,38 @@
+# Betrieb & Abnahme
+
+## Zwei getrennte Betriebsprofile
+
+- **Lokale Prüfung:** an `127.0.0.1` binden, ein separates Test-Datenverzeichnis und einen nur für den Test erzeugten Zugriffstoken verwenden. Keine Provider- oder GitHub-Zugangsdaten aus der Arbeitsumgebung übernehmen.
+- **Abnahme eines Dienstes:** eigenes Testprojekt, eigener Token aus dem Secret Store, ein privates und dauerhaftes Datenverzeichnis (`NEXUSFORGE_ECOSYSTEM_DIR`) und gültiges HTTPS. Den Dienst nicht parallel mit unabhängigem Speicher skalieren: Das Roadmap-Schloss koordiniert ausschließlich Prozesse auf demselben lokalen Volume mit funktionierenden Dateisperren. Ein kurzlebiges Dateisystem ist kein dauerhafter Speicher.
+
+Bei Docker Compose wird der Dienst im Container auf `0.0.0.0` gebunden, der veröffentlichte Port auf dem Host aber nur auf `127.0.0.1`. Für Mobilgeräte einen HTTPS-Reverse-Proxy benutzen, nicht den Container-Port öffentlich freigeben. `NEXUSFORGE_ACCESS_TOKEN` ist bei einem nicht lokalen Bind zwingend. Niemals Token in URLs, Git, Logs oder Bildschirmaufnahmen aufnehmen. Eine rotierte Zugangsinformation muss im Browser neu eingegeben werden; der Browser behält sie nur in der Sitzung.
+
+## Prüfgates und Aussagekraft
+
+| Nachweis | Was damit belegt ist |
+|---|---|
+| `scripts/sprint-gate.sh` | Go-Race-Tests, Vet, Build und JS-Regressionen auf einem sauberen Commit. |
+| Isolierter Chromium-Test | Bedienung eines lokalen, echten NexusForge-Prozesses im Browser. Kein Android-Gerät und keine echte Modellantwort. |
+| `GET /healthz` | Der Prozess antwortet. Das beweist weder GitHub-Zugriff noch funktionierende Modelle oder dauerhaften Speicher. |
+| `GET /api/providers` | Die Optionen sind konfiguriert (`configuration_only`), nicht live verifiziert. Remote-Modelle bleiben ohne Kostenfreigabe deaktiviert. |
+| Workflow **Live roadmap acceptance** | Mit eigens freigegebenen Quell-/Zielrepos und lesendem `NEXUSFORGE_GITHUB_TOKEN`: echtes Manifest, Task, Idempotenz und Persistenz über Containerersatz. Kein Beleg für das Hosting-Volume eines anderen Dienstes. |
+| Abnahme des Zielservers | HTTPS, fehlender/falscher Token abgewiesen, gültiger Token akzeptiert, Testeintrag nach Dienstneustart unverändert und auf dem Mobilgerät überprüft. Getrennt nachweisen. |
+
+## Wenn etwas rot ist
+
+- **Start scheitert mit `NEXUSFORGE_ACCESS_TOKEN is mandatory for non-loopback binding`:** Zunächst den Secret-Namen in der Dienstkonfiguration prüfen; den Wert nicht auslesen oder ausgeben. Nicht auf öffentliche Bindung ohne Authentifizierung ausweichen.
+- **Nach Neustart fehlt eine Aufgabe:** Erst den konfigurierten Datenpfad und den Volume-Mount prüfen. Kein leeres Volume als Ersatz anhängen und keine Aufgabe neu erzeugen, um die Prüfung zu bestehen.
+- **`roadmap_capacity` (HTTP 409):** Das Volume enthält bereits 1.000 verschiedene Aufgaben. Derselbe Auftrag kann unverändert erneut abgerufen werden; keine automatische Löschung. Eine Archivierung oder Migration separat planen.
+- **Keine Modelle bestätigt:** Konfiguration und Netz-/Providerstatus getrennt prüfen. Kein automatischer Wechsel auf kostenpflichtige Routen. Vor einer Bereitstellung Hosting-Kosten und verfügbares Kontingent prüfen; eine vorhandene Instanz ist kein Nachweis für eine kostenfreie Bereitstellung samt dauerhaftem Volume.
+
+## Lokalen Browser-Nachweis wiederholen
+
+Mit lokal installiertem Go 1.23+, Node (mit `fetch`), Playwright und Chromium:
+
+```sh
+export PLAYWRIGHT_MODULE=/absoluter/pfad/zu/playwright
+export CHROMIUM_EXECUTABLE=/absoluter/pfad/zu/chromium
+scripts/sprint-gate.sh --browser
+```
+
+Ohne Overrides lädt das Skript das lokal auflösbare Modul `playwright` und benutzt dessen bereits installierten Standardbrowser. Es lädt keine Werkzeuge nach. Nur `browser=pass` bescheinigt den angeforderten Browser-Lauf. Der Test verwendet einen temporären Datensatz, einen frischen Sitzungstoken und ausschließlich Loopback; er sendet keine Chatnachricht und ruft weder GitHub noch einen Modellanbieter auf.

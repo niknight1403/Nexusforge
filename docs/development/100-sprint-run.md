@@ -20,7 +20,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 11 | Echter isolierter Chromium-Smoke-Test bei 390 px: Auth 401/200, 4 Tabs ohne Überlauf, Providerstatus und gespeicherter Roadmap-Auftrag nach Prozessneustart. Kein externer Zugriff. |
 
-Der **nächste** Sprint ergänzt die Betriebsdokumentation. Die restliche Reihenfolge
+| 12 | Betriebsanleitung trennt lokales Gate, CI-Container, echten GitHub-Test und Zielserver. Pfade, Token, Datenvolume und Fehlerfälle gegen Code und Workflow abgeglichen. |
+
+Der **nächste** Sprint prüft gespeicherte Roadmap-Inhalte beim Lesen gegen dieselben Regeln wie beim Speichern. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
