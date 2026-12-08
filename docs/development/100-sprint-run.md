@@ -124,7 +124,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 77 | Ein abgewiesener Inventarabruf nutzt denselben Reset wie die Manifest-Analyse und entfernt Projektliste, Roadmap sowie Prompt-Herkunft. Chromium prüft echten HTTP 401, Tastaturfokus und autorisiertes Wiederladen. |
 
-Der **nächste** Sprint prüft ein Zeitlimit für einen hängenden Inventarabruf. Die restliche Reihenfolge
+| 78 | Die Projektliste bricht einen hängenden Abruf nach 35 Sekunden ab, lässt den letzten gültigen Stand sichtbar und erlaubt eine Wiederholung. Chromium prüft den genauen Grenzwert, den Netzwerkabbruch und einen erfolgreichen Folgeabruf. |
+
+Der **nächste** Sprint prüft den Abbruch eines laufenden Inventarabrufs beim Tokenwechsel. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

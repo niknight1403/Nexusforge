@@ -532,6 +532,32 @@ try {
   await el('hubTab').click();
   await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
   await statusText('inventoryStatus', '201 Repositories');
+  let releaseInventoryDeadline,finishInventoryDeadline,seenInventoryDeadline=false;
+  const inventoryDeadlineHold=new Promise(resolve=>{releaseInventoryDeadline=resolve});
+  const inventoryDeadlineDone=new Promise(resolve=>{finishInventoryDeadline=resolve});
+  const slowInventory=async route=>{
+    seenInventoryDeadline=true;
+    await inventoryDeadlineHold;
+    try{await route.fulfill({json:healthyInventory})}catch{}
+    finally{finishInventoryDeadline()}
+  };
+  await page.route(repositoriesPath,slowInventory);
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+1000);
+  try{
+    const pending=page.waitForRequest(request=>request.url()===repositoriesPath);
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===repositoriesPath});
+    await el('syncRepos').evaluate(button=>button.click());
+    await pending;
+    await page.clock.runFor(34999);
+    assert.equal(await el('syncRepos').isDisabled(),true);
+    await page.clock.runFor(1);
+    await aborted;
+    await el('inventoryStatus').filter({hasText:'Zeitlimit der Projektliste erreicht. Letzter geladener Stand sichtbar'}).waitFor();
+    assert.equal(await el('syncRepos').isEnabled(),true);
+    assert.equal(await el('repoList').locator('article').count(),50);
+  }finally{releaseInventoryDeadline();if(seenInventoryDeadline)await inventoryDeadlineDone;await page.unroute(repositoriesPath,slowInventory);await page.clock.resume()}
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
+  await el('inventoryStatus').filter({hasText:'201 Repositories'}).waitFor();
   inventoryStatus=502;
   await clickApi('syncRepos', '/api/ecosystem/repositories', 502);
   await statusText('inventoryStatus','Letzter geladener Stand sichtbar');

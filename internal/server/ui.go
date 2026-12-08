@@ -114,9 +114,12 @@ function clearProjectAccess(){
 $('syncRepos').onclick=async()=>{
  const b=$('syncRepos'), status=$('inventoryStatus'), generation=accessGeneration;
  if(b.disabled)return;
+ const controller=new AbortController();
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},35000);
  b.disabled=true;$('repoList').setAttribute('aria-busy','true');status.textContent='Synchronisiere GitHub …';
  try{
-  const d=await request('/api/ecosystem/repositories');
+  const d=await request('/api/ecosystem/repositories',undefined,controller.signal);
   if(generation!==accessGeneration)return;
   if(!validInventory(d))throw Error('Ungültige Inventarantwort');
   replaceInventory(d.repositories);
@@ -130,10 +133,10 @@ $('syncRepos').onclick=async()=>{
    if(restoreFocus)$('token').focus();
   }
   else{
-   const detail=e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
+   const detail=timedOut?'Zeitlimit der Projektliste erreicht.':e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
    status.textContent=detail+(repositories.length?' Letzter geladener Stand sichtbar; erneut versuchen.':' Erneut versuchen.');
   }
- }finally{if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
+ }finally{clearTimeout(deadline);if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
 };
 async function scanRepo(r){
  const name=r.full_name;
