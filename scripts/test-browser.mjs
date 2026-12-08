@@ -666,17 +666,21 @@ try {
     await firstScan;
     await statusText('scanStatus','Analysiere '+blueprint.source);
     await el('networkTab').click();
+    await firstScanCanceled;
+    await el('hubTab').click();
+    await el('scanStatus').filter({hasText:'beim Tabwechsel abgebrochen'}).waitFor();
+    assert.equal(await el('scanResult').textContent(),'');
+    await el('networkTab').click();
     await el('networkSearch').fill(blueprint.target);
     await el('networkCanvas').getByRole('button',{name:blueprint.target}).focus();
     await page.keyboard.press('Enter');
     await el('networkInspect').click();
-    await firstScanCanceled;
     await statusText('scanStatus',blueprint.target+' · '+blueprint.revision);
   }finally{releaseOldScan()}
   await oldHandler;
   assert.match(await el('scanStatus').textContent(),new RegExp(blueprint.target));
   await page.unroute(scanPath);
-  console.log('PASS Chromium localhost: selection B cancels delayed scan A and keeps B evidence (HTTP fixture)');
+  console.log('PASS Chromium localhost: leaving Hub cancels scan A before selection B and preserves B evidence (HTTP fixture)');
   await statusText('scanResult','Erkannter Stack: JavaScript');
   assert.match(await el('scanResult').getByRole('listitem').textContent(),/bullmq.*package.json/);
   await el('matchTab').click();

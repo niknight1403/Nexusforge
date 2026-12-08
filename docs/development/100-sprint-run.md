@@ -116,7 +116,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 73 | Auch eine hängende Manifest-Analyse endet nach zehn Sekunden. Chromium prüft den Zeitpunkt mit kontrollierter Browser-Uhr, den Abbruch ohne alte Manifest-Daten und den erfolgreichen erneuten Abruf desselben Repositories. |
 
-Der **nächste** Sprint prüft, ob die Manifest-Analyse nach einem Tabwechsel unnötig weiterläuft. Die restliche Reihenfolge
+| 74 | Der Projekt-Hub bricht eine laufende Manifest-Analyse beim Tabwechsel sofort ab. Chromium prüft den Netzwerkabbruch vor jeder weiteren Projektwahl, die Meldung bei Rückkehr und anschließend die intakten Manifest-Daten von Projekt B. |
+
+Der **nächste** Sprint überprüft den maschinenlesbaren Ladezustand der Manifest-Analyse. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
