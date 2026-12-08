@@ -51,3 +51,8 @@ Cache-Key: GitHub-Repo-ID, Name, Commit, Tree und Parser-Version.
 Der Hub ruft das Graph-Format pro ausgewähltem Repository auf und filtert
 nur erfolgreich geladene oder ausdrücklich fehlgeschlagene Befunde der
 aktuellen Sitzung. Match übernimmt einen Hinweis, führt aber nichts aus.
+
+## WP-04: Zuständigkeiten und Commit-Hygiene
+
+Siehe den [Schnittstellenvertrag](../../../docs/development/repository-contracts.md)
+für Repo-Grenzen, lokalen Scanner, Ausnahmen und CI-Prüfumfang.

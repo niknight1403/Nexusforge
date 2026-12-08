@@ -35,6 +35,8 @@ node scripts/test-chat-window.mjs
 node scripts/test-access-generation.mjs
 python3 scripts/test-roadmap-receipt.py
 python3 scripts/check-sprint-ledger.py --self-test
+python3 scripts/test-git-hygiene.py
+python3 scripts/check-git-hygiene.py --base HEAD^
 if [[ "$browser" == requested ]]; then
   node scripts/test-browser.mjs "$scratch/nexusforge"
   node scripts/test-dot-ui.mjs

@@ -260,3 +260,11 @@ alten Belege, ein Wechsel des Zugriffstokens leert alle Capability-Befunde.
 Die gefilterte Übersicht ist sitzungslokal; ungeprüfte Projekte sind nicht in
 den Trefferzahlen enthalten. Android zeigt diese Oberfläche über den
 bestehenden HTTPS-WebView; dafür wurde kein separates APK veröffentlicht.
+
+### WP-04: Repository-Grenzen und Git-Hygiene
+
+Der [Schnittstellenvertrag](docs/development/repository-contracts.md) trennt
+NexusForge-Katalog und Roadmap von Modellrouting und Agentenausführung.
+`python3 scripts/check-git-hygiene.py` prüft den committeten Stand.
+Mit `--base origin/main` werden auch die neuen Commits einzeln geprüft.
+Die Ausgabe enthält keine Trefferzeilen, Dateinamen oder Secret-Werte.
