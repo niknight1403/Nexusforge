@@ -43,16 +43,16 @@ try {
   };
   const id = createHash('sha256').update([blueprint.source, blueprint.target, blueprint.revision, blueprint.category].join('\n')).digest('hex');
   await mkdir(join(storage, 'roadmap'), { mode: 0o700 });
-  await writeFile(join(storage, 'roadmap', id + '.json'), JSON.stringify({
-    id, blueprint, created_at: '2026-01-01T00:00:00Z', status: 'planned',
-  }), { mode: 0o600 });
+  const taskPath = join(storage, 'roadmap', id + '.json');
+  const taskJson = JSON.stringify({id, blueprint, created_at: '2026-01-01T00:00:00Z', status: 'planned'});
+  await writeFile(taskPath, taskJson, { mode: 0o600 });
 
-  async function startApp() {
+  async function startApp(accessToken = token) {
     // Drop inherited credentials and proxy variables. The Ollama entry is
     // deliberately config-only; the test does not send chat or provider probes.
     app = spawn(resolve(executable), [], {
       env: {
-        NEXUSFORGE_ADDR: '127.0.0.1:' + port, NEXUSFORGE_ACCESS_TOKEN: token,
+        NEXUSFORGE_ADDR: '127.0.0.1:' + port, NEXUSFORGE_ACCESS_TOKEN: accessToken,
         NEXUSFORGE_ECOSYSTEM_DIR: storage, OLLAMA_BASE_URL: 'http://127.0.0.1:1',
         OLLAMA_MODEL: 'local-browser-smoke',
       },
@@ -134,6 +134,15 @@ try {
   assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   await statusText('roadmapList', blueprint.revision);
+  await writeFile(taskPath, '{}');
+  await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 503);
+  await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');
+  await statusText('roadmapList', blueprint.revision);
+  await writeFile(taskPath, taskJson);
+  await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200);
+  await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
+  assert.equal(await el('roadmapList').locator('article').count(), 1);
+
   await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
   assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
   await el('handoffChat').click();
@@ -148,13 +157,19 @@ try {
   assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
 
-  await el('token').fill('');
-  assert.equal(await el('roadmapList').textContent(), '');
+  await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
+  assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
+  await stopApp();
+  await startApp(randomBytes(32).toString('hex'));
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 401);
-  await statusText('roadmapStatus', 'invalid access token');
+  await statusText('roadmapStatus', 'Zugriff verweigert');
+  assert.equal(await el('roadmapList').textContent(), '');
+  assert.equal(await el('exportPrompt').inputValue(), '');
+  await el('token').fill('');
+  await statusText('roadmapStatus', 'Zugriff geändert');
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
-  console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart and editable chat handoff; no external requests or page errors');
+  console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');
 } finally {
   try {
     await browser?.close();

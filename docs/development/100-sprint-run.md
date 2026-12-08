@@ -28,7 +28,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 15 | Receipt- und JS-Regressionen werden als obligatorischer Teil der Go-CI ausgeführt. Skriptänderungen auf Main lösen den Workflow ebenfalls aus. Lokale Kommandos und Workflow-Syntax geprüft. |
 
-Der **nächste** Sprint behandelt aussagekräftige Fehlerzustände für die Roadmap in der mobilen Web-Ansicht. Die restliche Reihenfolge
+| 16 | Mobile Roadmap unterscheidet leere Liste, temporären Lesefehler und abgewiesenen Zugriff. Chromium prüft echten HTTP 503 mit sichtbarem Altstand, Erholung und HTTP 401 mit gelöschtem Export. |
+
+Der **nächste** Sprint trennt die Speicherbestätigung vom Aktualisieren der Liste. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

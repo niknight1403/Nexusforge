@@ -9,7 +9,7 @@ const firstInput = ui.indexOf("$('token').addEventListener('input'");
 const lastInput = ui.indexOf("\n</script>", firstInput);
 assert.ok(first >= 0 && last > first && firstInput >= 0 && lastInput > firstInput);
 
-const make = () => ({ value: "", disabled: false, textContent: "", replaceChildren() {},
+const make = () => ({ value: "", disabled: false, textContent: "", replaceChildren() {}, removeAttribute() {},
   addEventListener(type, cb) { this[type] = cb; } });
 const elements = new Map();
 const $ = id => { if (!elements.has(id)) elements.set(id, make()); return elements.get(id); };

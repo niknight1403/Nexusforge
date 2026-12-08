@@ -10,9 +10,9 @@ async function request(path,body){
  const token=$('token').value, generation=accessGeneration;
  sessionStorage.setItem('nf-token',token);
  const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});
- const json=await res.json();
+ const json=await res.json().catch(e=>{if(res.ok)throw e;return null});
  if(generation!==accessGeneration||token!==$('token').value)throw Error('Zugriffstoken wurde geändert');
- if(!res.ok)throw Error(json.error||'HTTP '+res.status);
+ if(!res.ok)throw Object.assign(Error(json?.error||'HTTP '+res.status),{status:res.status});
  return json;
 }
 $('connect').onclick=async()=>{
@@ -172,18 +172,33 @@ $('handoffChat').onclick=()=>{if(!$('exportPrompt').value)return;if($('prompt').
 
 let roadmapGeneration=0, accessGeneration=0;
 async function loadRoadmap(){
- const btn=$('refreshRoadmap');if(btn.disabled)return;const gen=++roadmapGeneration;btn.disabled=true;$('roadmapStatus').textContent='Lade Aufgaben …';$('roadmapList').replaceChildren();
+ const btn=$('refreshRoadmap'), list=$('roadmapList'), status=$('roadmapStatus');
+ if(btn.disabled)return;
+ const gen=++roadmapGeneration;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
  try{const d=await request('/api/ecosystem/roadmap');if(gen!==roadmapGeneration)return;if(!Array.isArray(d.tasks))throw Error('Ungültige Roadmap-Antwort');
- for(const task of d.tasks){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};card.append(title,meta,revision,button);$('roadmapList').append(card)}
- $('roadmapStatus').textContent=d.tasks.length+' gespeicherte Aufgaben';
- }catch(e){if(gen===roadmapGeneration)$('roadmapStatus').textContent='Fehler: '+e.message}finally{if(gen===roadmapGeneration)btn.disabled=false}
+ const next=document.createDocumentFragment();
+ for(const task of d.tasks){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};card.append(title,meta,revision,button);next.append(card)}
+ list.replaceChildren(next);
+ status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';
+ }catch(e){
+  if(gen!==roadmapGeneration)return;
+  if(e.status===401||e.status===403){
+   list.replaceChildren();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';
+   status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+  }else{
+   status.textContent=list.childElementCount
+     ? 'Aktualisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'
+     : 'Aufgaben konnten nicht geladen werden. Erneut versuchen.';
+  }
+ }finally{if(gen===roadmapGeneration){btn.disabled=false;list.removeAttribute('aria-busy')}}
+
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
  sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;$('send').disabled=false;$('syncRepos').disabled=false;scanGeneration++;scanning=false;repositories=[];selectedRepo=null;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
- $('roadmapList').replaceChildren();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
+ $('roadmapList').replaceChildren();$('roadmapList').removeAttribute('aria-busy');$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
  $('status').textContent='Zugriff geändert: Verbindung erneut prüfen.';
 });
