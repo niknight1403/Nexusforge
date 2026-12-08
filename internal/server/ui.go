@@ -438,7 +438,7 @@ function changeRoadmapPage(delta){
 $('roadmapPrevious').onclick=()=>changeRoadmapPage(-1);
 $('roadmapNext').onclick=()=>changeRoadmapPage(1);
 function clearRoadmapAccess(){
- resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
+ cancelRoadmapLoad();resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
 }
 function validRoadmapTimestamp(value){
  if(typeof value!=='string')return false;

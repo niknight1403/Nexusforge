@@ -272,10 +272,12 @@ try {
   const invalidReceiptHeader=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
   await page.route(receiptPath,invalidReceiptHeader);
   try{
-    await checkReceipt.focus();
-    const denied=page.waitForResponse(response=>response.url()===receiptPath);
-    await page.keyboard.press('Enter');
-    assert.equal((await denied).status(),401);
+    await expectRoadmapLoadAbort(async()=>{
+      await checkReceipt.focus();
+      const denied=page.waitForResponse(response=>response.url()===receiptPath);
+      await page.keyboard.press('Enter');
+      assert.equal((await denied).status(),401);
+    });
     await statusText('roadmapStatus','Zugriff verweigert');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'token');
     assert.equal(await el('roadmapList').locator('article').count(),0);

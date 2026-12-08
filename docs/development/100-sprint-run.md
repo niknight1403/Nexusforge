@@ -74,7 +74,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 52 | Der Zugriffstokenwechsel beendet laufende Listenabrufe und leert Liste, Prompt und Übergabe. Chromium hält die alte Antwort zurück, prüft den echten Netzwerkabbruch und lädt danach den autorisierten Stand neu. |
 
-Der **nächste** Sprint schützt die Roadmap vor einer verspäteten Listenaktualisierung nach verweigertem Einzelbeleg. Die restliche Reihenfolge
+| 53 | Eine verweigerte Roadmap-Aktion bricht beim Leeren privater Daten zusätzlich laufende Listenabrufe ab. Chromium koppelt einen echten 401-Einzelbeleg mit einer zurückgehaltenen Liste und prüft, dass nur ein neuer autorisierter Abruf wieder Daten zeigt. |
+
+Der **nächste** Sprint begrenzt die Wartezeit eines nicht antwortenden Roadmap-Listenabrufs. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
