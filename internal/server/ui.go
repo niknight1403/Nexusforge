@@ -72,6 +72,21 @@ function renderRepos(){
  if(!filtered.length){const p=document.createElement('p');p.textContent='Keine passenden Projekte';list.append(p)}
 }
 $('repoSearch').oninput=renderRepos;
+function validInventory(d){
+ if(!Array.isArray(d?.repositories)||d.repositories.length>10000||typeof d.retrieved_at!=='string'
+    ||!Number.isFinite(Date.parse(d.retrieved_at)))return false;
+ const ids=new Set(),names=new Set();
+ for(const r of d.repositories){
+  if(!Number.isSafeInteger(r?.id)||r.id<1||typeof r.full_name!=='string'
+     ||!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.full_name)
+     ||r.full_name.split('/').some(part=>part==='.'||part==='..')
+     ||['language','default_branch'].some(k=>r[k]!==undefined&&typeof r[k]!=='string'))return false;
+  const name=r.full_name.toLowerCase();
+  if(ids.has(r.id)||names.has(name))return false;
+  ids.add(r.id);names.add(name);
+ }
+ return true;
+}
 function replaceInventory(next){
  cancelScan();repositories=next;selectedRepo=null;networkPage=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
@@ -84,14 +99,16 @@ $('syncRepos').onclick=async()=>{
  try{
   const d=await request('/api/ecosystem/repositories');
   if(generation!==accessGeneration)return;
-  if(!Array.isArray(d?.repositories))throw Error('Ungültige Inventarantwort');
+  if(!validInventory(d))throw Error('Ungültige Inventarantwort');
   replaceInventory(d.repositories);
   status.textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');
  }catch(e){
   if(generation!==accessGeneration)return;
   if(e.status===401||e.status===403){replaceInventory([]);status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';}
-  else status.textContent=repositories.length?'Synchronisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'
-    :'Projekte konnten nicht geladen werden. Erneut versuchen.';
+  else{
+   const detail=e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
+   status.textContent=detail+(repositories.length?' Letzter geladener Stand sichtbar; erneut versuchen.':' Erneut versuchen.');
+  }
  }finally{if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
 };
 async function scanRepo(r){

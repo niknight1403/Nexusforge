@@ -35,8 +35,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 27 | GitHub-Inventar weist bei widersprüchlicher Zuordnung von Repo-ID und Name alle Teilergebnisse ab. Zweite Seite mit beiden Konflikttypen und zulässige Wiederholung mit anderer Großschreibung lokal geprüft. |
 | 28 | Cache akzeptiert nur vollständige positive Auswertungen und bekannte Abhängigkeitszuordnungen. Sechs ungültige Datensätze abgewiesen; lokaler Transporttest lädt eine beschädigte Auswertung anhand der festen Revision neu. |
 | 29 | Erneutes Laden des Projektinventars lässt bei einem vorübergehenden HTTP 502 den letzten Stand sichtbar. HTTP 401 leert die abhängigen Ansichten; 502, Wiederholung und 401 in Chromium geprüft. |
+| 30 | Browser übernimmt nur ein Projektinventar mit gültiger Abrufzeit und eindeutigen IDs und Namen. Drei fehlerhafte HTTP-200-Antworten lassen den alten Stand sichtbar; Chromium bestätigt, dass keine Teilansicht entsteht. |
 
-Der **nächste** Sprint prüft die Struktur und Identität geladener Projektdaten, bevor sie in die Oberfläche gelangen. Die restliche Reihenfolge
+Der **nächste** Sprint macht den Wechsel der Zugriffssitzung frei von alten Projektsuchbegriffen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

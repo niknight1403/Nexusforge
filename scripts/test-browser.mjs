@@ -168,8 +168,9 @@ try {
       ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go',default_branch:i===198?'release-rare':'main'}))],
     retrieved_at: '2026-01-01T00:00:00Z',
   };
+  let inventoryBody=healthyInventory;
   await page.route(repositoriesPath,route=>route.fulfill({status:inventoryStatus,
-    json:inventoryStatus===200?healthyInventory:{error:'inventory fixture unavailable'}}));
+    json:inventoryStatus===200?inventoryBody:{error:'inventory fixture unavailable'}}));
   let candidateRequests=0;
   const acceptedCandidates={candidates:[blueprint],manifest_found:true,revision:blueprint.revision};
   let candidatesBody=acceptedCandidates;
@@ -195,10 +196,20 @@ try {
   assert.equal(await el('repoList').locator('article').count(),201);
   assert.equal(await el('syncRepos').isEnabled(),true);
   inventoryStatus=200;
+  const r0=healthyInventory.repositories[0];
+  for(const invalid of [{...healthyInventory,retrieved_at:'unparseable'},
+      {...healthyInventory,repositories:[r0,{...r0,full_name:'fixture/different'}]},
+      {...healthyInventory,repositories:[r0,{...r0,id:999,full_name:r0.full_name.toUpperCase()}]}]){
+    inventoryBody=invalid;
+    await clickApi('syncRepos','/api/ecosystem/repositories',200);
+    await statusText('inventoryStatus','Ungültige Projektliste. Letzter geladener Stand sichtbar');
+    assert.equal(await el('repoList').locator('article').count(),201);
+  }
+  inventoryBody=healthyInventory;
   await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
   await statusText('inventoryStatus','201 Repositories');
   assert.equal(await el('repoList').locator('article').count(),201);
-  console.log('PASS Chromium localhost: inventory keeps previous rows on transient refresh and recovers (HTTP fixture)');
+  console.log('PASS Chromium localhost: inventory keeps previous rows on transient or invalid refresh and recovers (HTTP fixture)');
   await el('networkTab').click();
   const graphSource=el('networkCanvas').getByRole('button',{name:blueprint.source});
   const graphTarget=el('networkCanvas').getByRole('button',{name:blueprint.target});
