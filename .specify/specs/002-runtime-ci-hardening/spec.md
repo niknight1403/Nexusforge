@@ -7,8 +7,10 @@
 ## Acceptance criteria
 - The production HTTP server applies a 30-second overall request-read timeout while retaining the existing 10-second header and 60-second idle timeouts.
 - A focused regression test sends a partial authenticated request body and verifies that the server terminates it within a short deterministic test deadline.
+- The chat API accepts exactly one complete JSON request and returns HTTP 400 for trailing garbage or a second JSON value.
 - CI runs `scripts/test-litellm.py` against its local policy fixtures without contacting model providers or spending credits.
 - CI validates the base Compose configuration and the LiteLLM overlay, including the `local-model` profile.
+- The credential-pattern workflow scans tracked text files, including documentation, tests and specifications, without broad path exclusions.
 - Existing API contracts and the default remote-model opt-in policy remain unchanged.
 
 ## Out of scope

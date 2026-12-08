@@ -107,7 +107,10 @@ func (a *API) chat(w http.ResponseWriter, r *http.Request) {
  r.Body = http.MaxBytesReader(w,r.Body,64<<10)
  defer r.Body.Close()
  var req ChatRequest
- if err:=json.NewDecoder(r.Body).Decode(&req);err!=nil || len(req.Messages)==0 || len(req.Messages)>30 { reply(w,400,map[string]string{"error":"invalid chat request"});return }
+ decoder:=json.NewDecoder(r.Body)
+ if err:=decoder.Decode(&req);err!=nil { reply(w,400,map[string]string{"error":"invalid chat request"});return }
+ var trailing any
+ if err:=decoder.Decode(&trailing);err!=io.EOF || len(req.Messages)==0 || len(req.Messages)>30 { reply(w,400,map[string]string{"error":"invalid chat request"});return }
  for _,m:=range req.Messages { if (m.Role!="user"&&m.Role!="assistant"&&m.Role!="system") || strings.TrimSpace(m.Content)=="" || len(m.Content)>16000 { reply(w,400,map[string]string{"error":"invalid message"});return } }
  ctx,cancel:=context.WithTimeout(r.Context(),55*time.Second);defer cancel()
  result,err:=a.Router.Chat(ctx,req.Messages)
