@@ -40,10 +40,18 @@ success and failure at the user entry point; no placeholder response, fake
 success, dead action or mock in a production path. Test doubles are allowed only
 in tests and must be identified separately from live evidence.
 
+## V. Preserve explicit control over DOT and portfolio actions
+
+Maintain high-contrast OLED mobile UI with visible focus and accurate
+pending/error/evidence states. DOT snapshot reads never execute code.
+GitHub metadata proposals do not make changes; to introduce destructive actions,
+require a tested backup/restore, dry-run and two independent approvals bound
+to the exact proposed changes and repository revisions.
+
 ## Governance
 
 The constitution is versioned. Amend it in a reviewed commit with the reason,
 affected gates and migration path. Bump major for altered guarantees, minor
 for new rules and patch for clarifications.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08
+**Version**: 1.1.0 | **Ratified**: 2026-12-08 | **Last Amended**: 2026-12-08

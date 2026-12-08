@@ -36,6 +36,7 @@ node scripts/test-access-generation.mjs
 python3 scripts/test-roadmap-receipt.py
 if [[ "$browser" == requested ]]; then
   node scripts/test-browser.mjs "$scratch/nexusforge"
+  node scripts/test-dot-ui.mjs
   browser=pass
 fi
 require_clean

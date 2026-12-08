@@ -147,3 +147,43 @@ Reproduzierbarer Proxy-Vertragstest mit echtem LiteLLM und lokalen HTTP-Fixtures
 uv run --no-project --with 'litellm[proxy]==1.112.3' python scripts/test-litellm.py --live litellm
 scripts/sprint-gate.sh --browser
 ```
+
+## Portfolio und DOT-Entwicklungsbereich
+
+Öffne **Portfolio & DOT** im Projekt-Hub. Der Server benötigt einen eigenen
+`NEXUSFORGE_ACCESS_TOKEN` und einen lesenden `NEXUSFORGE_GITHUB_TOKEN`
+(alternativ `GITHUB_TOKEN`). Das Portfolio ist auf die mit diesem Token
+sichtbaren Repositories begrenzt. Kategorien, Überschneidungen und mögliche
+Pflegearbeiten sind Hinweise mit getrenntem Status für fehlende Evidenz.
+Die detailreiche Analyse ist paginiert; nicht sichtbare Repositories werden
+nicht als leer oder inaktiv behandelt.
+
+**Cleanup** erstellt nur eine Vorschau. Die App ändert weder Topics noch
+Branches, archiviert oder löscht nichts und ändert keine Sichtbarkeit. Jeder
+erfolgreiche Dry-Run erhält einen privaten, mit SHA-256 adressierten Beleg
+unter `DOT_AUDIT_DIR/dot-cleanup-audit` (Standard: unter
+`NEXUSFORGE_ECOSYSTEM_DIR`). Die Datei enthält den Entwurf und vorhandene
+Vorher-/Rückrollinformationen, aber keine GitHub-Aktionsfreigabe. Der Digest
+erkennt eine nachträgliche Änderung einer vorliegenden Datei, ersetzt jedoch
+kein externes, manipulationssicheres Backup. Nutze ein dauerhaftes, privates
+Volume und sichere die Belege bei Bedarf getrennt.
+
+**DOT** liest die Dateibäume von bis zu drei ausgewählten Repositories an
+konkreten Commits und schlägt überprüfbare Verbesserungen, Integrationen
+oder Projektideen vor. Die kopierbaren Spec-Kit-Entwürfe sind keine
+implementierten Features. Es gibt keinen Browser-Terminalzugriff, keine
+automatische GitHub-Repo-Erstellung und keine Ausführung fremder Projektdateien.
+
+**Lokaler Computer, getrennt vom Server:** Mit lokalem Docker und einem Kernel
+mit rekursiv schreibgeschützten Bind-Mounts (Linux 5.12+) lassen sich bis zu drei
+bereits vorhandene eigene Checkouts inspizieren. Kein Docker-Socket im Server,
+kein Netzwerk während der Inspektion, keine Credentials, kein Schreibzugriff auf
+die Checkouts. Das Terminal zeigt nur feste Status-, Dateibaum- oder
+Diff-Statistik-Ausgaben; es führt kein Projekt und keine beliebigen Befehle aus.
+
+```sh
+docker build -f config/dot/Dockerfile -t nexusforge-dot-inspector:local .
+scripts/dot-computer.sh status /pfad/zum/checkout
+scripts/dot-computer.sh files /pfad/zum/checkout
+scripts/dot-computer.sh diff /pfad/zum/checkout
+```
