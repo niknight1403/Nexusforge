@@ -238,7 +238,7 @@ try {
   await page.route(scanPath, route => {
     assert.equal(new URL(route.request().url()).searchParams.get('repository'),inspectRepo);
     return route.fulfill({ json: { repository:inspectRepo, revision:blueprint.revision,
-      manifest_found:true, analysis:{evidence:blueprint.evidence} } });
+      manifest_found:true, analysis:{stack:['JavaScript'],evidence:blueprint.evidence} } });
   });
   await el('networkSearch').fill(inspectRepo);
   await searchedNode.focus();
@@ -267,7 +267,7 @@ try {
       return;
     }
     assert.equal(repo,blueprint.target);
-    return route.fulfill({json:{repository:repo,revision:blueprint.revision,manifest_found:true,analysis:{evidence:blueprint.evidence}}});
+    return route.fulfill({json:{repository:repo,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:blueprint.evidence}}});
   });
   const scansFor = (request,name) => new URL(request.url()).searchParams.get('repository')===name;
   const firstScan = page.waitForRequest(request=>scansFor(request,blueprint.source));
@@ -289,6 +289,24 @@ try {
   assert.match(await el('scanStatus').textContent(),new RegExp(blueprint.target));
   await page.unroute(scanPath);
   console.log('PASS Chromium localhost: selection B cancels delayed scan A and keeps B evidence (HTTP fixture)');
+  await statusText('scanResult','Erkannter Stack: JavaScript');
+  assert.match(await el('scanResult').getByRole('listitem').textContent(),/bullmq.*package.json/);
+  let snapshot={repository:blueprint.target,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:[]}};
+  await page.route(scanPath,route=>route.fulfill({json:snapshot}));
+  await el('repoSearch').fill(blueprint.target);
+  const analyze=el('repoList').getByRole('button',{name:'Manifest analysieren'});
+  await analyze.click();
+  await statusText('scanResult','keine Abhängigkeiten für bekannte Fähigkeiten');
+  snapshot={repository:blueprint.target,revision:blueprint.revision,manifest_found:false};
+  await analyze.click();
+  await statusText('scanResult','Datei fehlt oder der Zugriff ist nicht möglich');
+  snapshot={repository:blueprint.source,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:blueprint.evidence}};
+  await analyze.click();
+  await statusText('scanStatus','Ungültige Manifest-Antwort');
+  assert.equal(await el('scanResult').textContent(),'');
+  await page.unroute(scanPath);
+  console.log('PASS Chromium localhost: manifest evidence, unmapped, missing and mismatched responses remain distinct (HTTP fixtures)');
+
 
 
 

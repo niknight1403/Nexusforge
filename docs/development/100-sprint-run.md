@@ -28,8 +28,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 20 | Lokale Konstellationssuche nach Organisation, Projekt und Branch filtert vor Diagrammgrenze und Pagination. Chromium findet Projekt 201 direkt, prüft leere Suche und Reset. |
 | 21 | Projektgraph öffnet die richtige Manifest-Analyse mit sichtbarer, fokussierter Überschrift vor der Projektliste. Bei 390 px mit Tastatur und HTTP-Fixture für Projekt 201 geprüft. |
 | 22 | Eine neue Projektwahl bricht die alte Manifest-Abfrage ab. Der Browser prüft einen verzögerten Auftrag A, den Wechsel zu B und dass A die Anzeige nicht überschreibt. |
+| 23 | Manifest-Ansicht unterscheidet Abhängigkeitshinweise, fehlende Zuordnung, fehlende Datei und ungültige Projektdaten. Strukturierte Darstellung und Identitätsabgleich mit Chromium-Fixtures geprüft. |
 
-Der **nächste** Sprint macht den Inhalt der Manifest-Auswertung verständlich und prüft das Antwortformat. Die restliche Reihenfolge
+Der **nächste** Sprint prüft den Übergang von der Manifest-Auswertung zur Integration Factory. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
