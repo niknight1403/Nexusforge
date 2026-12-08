@@ -32,3 +32,6 @@ versioned, allowlisted JSON report. It is not uploaded or persisted by the API.
 
 Capability comparisons also disclose omitted-config counts by reason, without
 exporting paths or inferring feature absence.
+
+GitHub inventory errors distinguish the local access token from the configured
+GitHub credential. Only fixed diagnostic codes are emitted for upstream failures.

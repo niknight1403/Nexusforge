@@ -523,9 +523,9 @@ try {
       ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go',default_branch:i===198?'release-rare':'main'}))],
     retrieved_at: '2026-01-01T00:00:00Z',
   };
-  let inventoryBody=healthyInventory;
+  let inventoryBody=healthyInventory, inventoryError={error:'inventory fixture unavailable'};
   await page.route(repositoriesPath,route=>route.fulfill({status:inventoryStatus,
-    json:inventoryStatus===200?inventoryBody:{error:'inventory fixture unavailable'}}));
+    json:inventoryStatus===200?inventoryBody:inventoryError}));
   let candidateRequests=0;
   const acceptedCandidates={candidates:[blueprint],manifest_found:true,revision:blueprint.revision};
   let candidatesBody=acceptedCandidates;
@@ -591,7 +591,17 @@ try {
   await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
   await statusText('inventoryStatus','201 Repositories');
   assert.equal(await el('repoList').locator('article').count(),50);
-  console.log('PASS Chromium localhost: inventory keeps previous rows on transient or invalid refresh and recovers (HTTP fixture)');
+  inventoryStatus=502;
+  inventoryError={code:'github_token_rejected',error:'private upstream detail'};
+  await clickApi('syncRepos','/api/ecosystem/repositories',502);
+  await statusText('inventoryStatus','Der NexusForge-Server-Token wurde akzeptiert.');
+  assert.equal(await el('repoList').locator('article').count(),0);
+  assert.equal((await el('inventoryStatus').textContent()).includes('private upstream detail'),false);
+  inventoryStatus=200;
+  inventoryBody=healthyInventory;
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
+  await statusText('inventoryStatus','201 Repositories');
+  console.log('PASS Chromium localhost: inventory keeps rows on transient errors, clears them on GitHub credential rejection, and recovers (HTTP fixtures)');
   await statusText('repoPageStatus','Projekte 1–50 von 201');
   for(let i=0;i<4;i++)await el('repoNext').click();
   await statusText('repoPageStatus','Projekte 201–201 von 201');

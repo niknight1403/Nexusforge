@@ -42,7 +42,8 @@ const maxPages = 100
 // Discover lists repositories visible to the authenticated credential. It
 // returns an error rather than silently presenting a truncated inventory.
 func (c Client) Discover(ctx context.Context) (Inventory, error) {
- if strings.TrimSpace(c.Token)=="" { return Inventory{}, errors.New("GitHub credential not configured") }
+ token:=strings.TrimSpace(c.Token)
+ if token=="" { return Inventory{}, errors.New("GitHub credential not configured") }
  client:=http.Client{Timeout:15*time.Second}
  if c.HTTP!=nil {client.Transport=c.HTTP.Transport; client.Timeout=c.HTTP.Timeout}
  client.CheckRedirect=func(*http.Request, []*http.Request) error {return http.ErrUseLastResponse}
@@ -53,7 +54,7 @@ func (c Client) Discover(ctx context.Context) (Inventory, error) {
   q:=url.Values{"per_page":{"100"},"page":{fmt.Sprint(page)},"affiliation":{"owner,collaborator,organization_member"},"sort":{"full_name"},"direction":{"asc"}}
   req,err:=http.NewRequestWithContext(ctx,http.MethodGet,"https://api.github.com/user/repos?"+q.Encode(),nil)
   if err!=nil{return Inventory{},err}
-  req.Header.Set("Authorization","Bearer "+c.Token)
+  req.Header.Set("Authorization","Bearer "+token)
   req.Header.Set("Accept","application/vnd.github+json")
   req.Header.Set("X-GitHub-Api-Version","2022-11-28")
   resp,err:=client.Do(req)

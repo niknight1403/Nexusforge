@@ -5,6 +5,7 @@ import (
  "encoding/json"
  "errors"
  "io"
+ "log"
  "net/http"
  "os"
  "strings"
@@ -16,13 +17,33 @@ import (
 func (a *API) discoverRepositories(w http.ResponseWriter,r *http.Request){
  w.Header().Set("Cache-Control","no-store")
  if a.Token=="" {reply(w,http.StatusServiceUnavailable,map[string]string{"error":"NexusForge access token required for repository inventory"});return}
- token:=os.Getenv("NEXUSFORGE_GITHUB_TOKEN")
- if token=="" {reply(w,http.StatusServiceUnavailable,map[string]string{"error":"GitHub credential not configured"});return}
+ token:=strings.TrimSpace(os.Getenv("NEXUSFORGE_GITHUB_TOKEN"))
+ if token=="" {reply(w,http.StatusServiceUnavailable,map[string]string{"error":"GitHub credential not configured","code":"github_token_missing"});return}
  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
  defer cancel()
  inv,err:=(ecosystem.Client{Token:token,HTTP:a.githubHTTP}).Discover(ctx)
- if err!=nil {reply(w,http.StatusBadGateway,map[string]string{"error":"GitHub inventory unavailable"});return}
+ if err!=nil {replyGitHubInventoryError(w,err);return}
  reply(w,http.StatusOK,inv)
+}
+
+// Only fixed codes leave this layer. In particular an upstream 401 must not
+// become a local 401, which the app interprets as loss of its own access.
+func replyGitHubInventoryError(w http.ResponseWriter, err error) {
+ status,code:=http.StatusBadGateway,"github_inventory_unavailable"
+ var upstream *ecosystem.GitHubReadError
+ switch {
+ case errors.As(err,&upstream):
+  switch {
+  case upstream.RateLimited:
+   status,code=http.StatusTooManyRequests,"github_rate_limited"
+   if upstream.RetryAfter!="" {w.Header().Set("Retry-After",upstream.RetryAfter)}
+  case upstream.Status==http.StatusUnauthorized: code="github_token_rejected"
+  case upstream.Status==http.StatusForbidden: code="github_access_forbidden"
+  }
+ case errors.Is(err,context.DeadlineExceeded): status,code=http.StatusGatewayTimeout,"github_timeout"
+ }
+ log.Printf("GitHub repository sync: %s",code)
+ reply(w,status,map[string]string{"error":"GitHub inventory unavailable","code":code})
 }
 
 func (a *API) scanRepository(w http.ResponseWriter,r *http.Request){
