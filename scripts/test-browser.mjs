@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
+import { createServer as createHTTPServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -18,7 +19,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODUL
 const token = randomBytes(32).toString('hex');
 const storage = await mkdtemp(join(tmpdir(), 'nexusforge-browser-'));
 
-let app, browser;
+let app, browser, modelFixture;
 async function stopApp(signal='SIGKILL') {
   if (!app || app.exitCode !== null || app.signalCode !== null || !app.pid) return;
   const exited = once(app, 'exit');
@@ -51,13 +52,13 @@ try {
   const taskJson = JSON.stringify({id, blueprint, created_at: '2026-01-01T00:00:00Z', status: 'planned'});
   await writeFile(taskPath, taskJson, { mode: 0o600 });
 
-  async function startApp(accessToken = token) {
-    // Drop inherited credentials and proxy variables. The Ollama entry is
-    // deliberately config-only; the test does not send chat or provider probes.
+  async function startApp(accessToken = token, modelOrigin = 'http://127.0.0.1:1') {
+    // Drop inherited credentials and proxy variables. Only the optional
+    // loopback protocol fixture may receive a model request.
     app = spawn(resolve(executable), [], {
       env: {
         NEXUSFORGE_ADDR: '127.0.0.1:' + port, NEXUSFORGE_ACCESS_TOKEN: accessToken,
-        NEXUSFORGE_ECOSYSTEM_DIR: storage, OLLAMA_BASE_URL: 'http://127.0.0.1:1',
+        NEXUSFORGE_ECOSYSTEM_DIR: storage, OLLAMA_BASE_URL: modelOrigin,
         OLLAMA_MODEL: 'local-browser-smoke',
       },
       stdio: 'ignore',
@@ -1088,13 +1089,38 @@ try {
   console.log('PASS Chromium localhost: changing the access token clears both project searches (HTTP fixture)');
   await el('token').fill('');
   await stopApp('SIGTERM');
-  await startApp(token);
+  const modelRequests=[];
+  modelFixture=createHTTPServer(async (req,res)=>{
+    const parts=[];
+    for await(const piece of req)parts.push(piece);
+    modelRequests.push({path:req.url,method:req.method,
+      authorized:('authorization' in req.headers)||('x-nexusforge-token' in req.headers),
+      payload:JSON.parse(Buffer.concat(parts).toString('utf8'))});
+    res.writeHead(200,{'content-type':'application/json'});
+    res.end(JSON.stringify({choices:[{message:{content:'Antwort des lokalen Protokoll-Testdienstes'}}]}));
+  }).listen(0,'127.0.0.1');
+  await once(modelFixture,'listening');
+  await startApp(token,'http://127.0.0.1:'+modelFixture.address().port);
   const response=await fetch(origin+'/api/ecosystem/roadmap',{
     headers:{'X-NexusForge-Token':token},signal:AbortSignal.timeout(1000),
   });
   assert.equal(response.status,200);
   assert.deepEqual((await response.json()).tasks,[JSON.parse(taskJson)]);
   console.log('PASS real process: SIGTERM exits cleanly and replacement serves an unchanged stored task');
+  await page.reload();
+  await el('token').fill(token);
+  await clickApi('connect','/api/providers',200);
+  assert.equal(modelRequests.length,0);
+  await el('chatTab').click();
+  const question='Lokaler Pfadtest';
+  await el('prompt').fill(question);
+  const reply=await clickApi('send','/api/chat',200);
+  assert.equal(reply.provider,'Ollama');
+  assert.equal(reply.model,'local-browser-smoke');
+  await el('history').filter({hasText:'Ollama: Antwort des lokalen Protokoll-Testdienstes'}).waitFor();
+  assert.deepEqual(modelRequests,[{path:'/v1/chat/completions',method:'POST',authorized:false,
+    payload:{model:'local-browser-smoke',max_tokens:1024,messages:[{role:'user',content:question}]}}]);
+  console.log('PASS Browser → genuine Go chat endpoint → loopback Ollama protocol fixture; no model inference');
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');
@@ -1105,6 +1131,7 @@ try {
     try {
       await stopApp();
     } finally {
+      if(modelFixture){modelFixture.closeAllConnections();await new Promise(resolve=>modelFixture.close(resolve))}
       await rm(storage, { recursive: true, force: true });
     }
   }

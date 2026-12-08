@@ -134,7 +134,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 82 | Provider-Antworten über 1 MiB werden abgelehnt, auch wenn der abgeschnittene Anfang gültiges JSON ergibt. Echte lokale HTTP-Tests prüfen die bytegenaue Grenze und die anschließende Ausweichroute. Nicht erfolgreiche Antworten werden nicht eingelesen. |
 
-Der **nächste** Sprint prüft den vollständigen Browser-zu-Backend-Pfad mit einem lokalen Ollama-Protokoll-Testdienst. Die restliche Reihenfolge
+| 83 | Chromium sendet einen Chat über den echten Go-Prozess an einen getrennten lokalen Ollama-Protokoll-Testdienst. Geprüft sind Route, Modell, übergebener Text, fehlende fremde Zugangsdaten und sichtbare Antwort. Das ist keine echte Modellinferenz. |
+
+Der **nächste** Sprint prüft, ob ein während des Sendens neu eingegebener Chatentwurf erhalten bleibt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
