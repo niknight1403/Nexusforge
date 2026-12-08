@@ -591,7 +591,17 @@ try {
   await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
   await statusText('inventoryStatus','201 Repositories');
   assert.equal(await el('repoList').locator('article').count(),50);
-  console.log('PASS Chromium localhost: inventory keeps previous rows on transient or invalid refresh and recovers (HTTP fixture)');
+  inventoryStatus=502;
+  inventoryBody={code:'github_token_rejected',error:'private upstream detail'};
+  await clickApi('syncRepos','/api/ecosystem/repositories',502);
+  await statusText('inventoryStatus','Der NexusForge-Server-Token wurde akzeptiert.');
+  assert.equal(await el('repoList').locator('article').count(),0);
+  assert.equal((await el('inventoryStatus').textContent()).includes('private upstream detail'),false);
+  inventoryStatus=200;
+  inventoryBody=healthyInventory;
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
+  await statusText('inventoryStatus','201 Repositories');
+  console.log('PASS Chromium localhost: inventory keeps rows on transient errors, clears them on GitHub credential rejection, and recovers (HTTP fixtures)');
   await statusText('repoPageStatus','Projekte 1–50 von 201');
   for(let i=0;i<4;i++)await el('repoNext').click();
   await statusText('repoPageStatus','Projekte 201–201 von 201');

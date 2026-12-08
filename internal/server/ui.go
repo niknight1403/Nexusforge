@@ -277,8 +277,21 @@ $('syncRepos').onclick=async()=>{
    if(restoreFocus)$('token').focus();
   }
   else{
-   const detail=timedOut?'Zeitlimit der Projektliste erreicht.':e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
-   status.textContent=detail+(repositories.length?' Letzter geladener Stand sichtbar; erneut versuchen.':' Erneut versuchen.');
+   const hints=new Map([
+    ['github_token_missing','Auf dem Server fehlt das GitHub-Lesetoken.'],
+    ['github_token_rejected','GitHub lehnt das hinterlegte Lesetoken ab. Der NexusForge-Server-Token wurde akzeptiert.'],
+    ['github_access_forbidden','GitHub verweigert den Lesezugriff. Prüfe die Rechte des GitHub-Tokens.'],
+    ['github_rate_limited','Das GitHub-Kontingent ist erreicht. Versuche es später erneut.'],
+    ['github_timeout','GitHub antwortet nicht rechtzeitig.'],
+    ['github_inventory_unavailable','GitHub-Projektliste nicht verfügbar.']
+   ]);
+   if(['github_token_missing','github_token_rejected','github_access_forbidden'].includes(e.code)){
+    replaceInventory([],true);
+    status.textContent=hints.get(e.code);
+   }else{
+    const detail=timedOut?'Zeitlimit der Projektliste erreicht.':e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':hints.get(e.code)||'Projekte konnten nicht geladen werden.';
+    status.textContent=detail+(repositories.length?' Letzter geladener Stand sichtbar.':'');
+   }
   }
  }finally{clearTimeout(deadline);if(inventoryRequest===controller)inventoryRequest=null;if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
 };
