@@ -1,0 +1,58 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestChatFallsBackFromBlankProviderResponse(t *testing.T) {
+	var firstCalls, localCalls atomic.Int32
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		firstCalls.Add(1)
+		if r.Header.Get("Authorization") != "Bearer fixture-primary" {
+			t.Error("test primary did not receive its own test credential")
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"\t \n"}}]}`))
+	}))
+	defer first.Close()
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		localCalls.Add(1)
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" ||
+			r.Header.Get("Authorization") != "" || r.Header.Get("X-NexusForge-Token") != "" {
+			t.Error("wrong local route or unexpected credentials")
+		}
+		var request struct {
+			Model    string
+			Messages []Message
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil ||
+			request.Model != "loopback-fixture" || len(request.Messages) != 1 ||
+			request.Messages[0] != (Message{Role: "user", Content: "Test der Ausweichroute"}) {
+			t.Error("configured model or chat payload did not reach the local service")
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"Antwort vom lokalen Testdienst"}}]}`))
+	}))
+	defer local.Close()
+	api := &API{Token: "fixture-client", Router: Router{
+		Providers: []Provider{
+			{Name: "Primary fixture", Model: "primary-fixture", Endpoint: first.URL, Key: "fixture-primary"},
+			{Name: "Ollama", Model: "loopback-fixture", Endpoint: local.URL + "/v1/chat/completions"},
+		},
+		Client: &http.Client{Timeout: 2 * time.Second},
+	}}
+	request := httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(`{"messages":[{"role":"user","content":"Test der Ausweichroute"}]}`))
+	request.Header.Set("X-NexusForge-Token", "fixture-client")
+	response := httptest.NewRecorder()
+	api.Handler().ServeHTTP(response, request)
+	var result ChatResponse
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil ||
+		result != (ChatResponse{Provider: "Ollama", Model: "loopback-fixture", Content: "Antwort vom lokalen Testdienst"}) ||
+		firstCalls.Load() != 1 || localCalls.Load() != 1 {
+		t.Fatalf("local fallback did not answer exactly once (%d, %d/%d calls)", response.Code, firstCalls.Load(), localCalls.Load())
+	}
+}

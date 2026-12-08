@@ -130,7 +130,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 80 | Eine erfolgreich aktualisierte GitHub-Projektliste lässt eine unabhängig geladene Roadmap-Vorschau stehen. Chromium prüft, dass derselbe Prompt bei HTTP 200 erhalten bleibt und beim anschließenden echten HTTP 401 dennoch entfernt wird. |
 
-Der **nächste** Sprint überprüft den lokalen Nachweis des LLM-Fallbacks, ohne externe Modellkonten oder Produktion zu verwenden. Die restliche Reihenfolge
+| 81 | Der Chat-Router wertet eine nur aus Leerraum bestehende Modellantwort nicht als Erfolg. Ein API-Test mit zwei lokalen HTTP-Testdiensten prüft die Ausweichroute, die tatsächliche Weitergabe des Auftrags und getrennte Zugangsdaten. Kein externes Modell wurde aufgerufen. |
+
+Der **nächste** Sprint prüft, wie der Router zu große Modellantworten behandelt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

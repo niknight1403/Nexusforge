@@ -109,7 +109,7 @@ func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,erro
   limited:=io.LimitReader(resp.Body,1<<20); data,readErr:=io.ReadAll(limited);resp.Body.Close()
   if readErr!=nil || resp.StatusCode!=200 {continue}
   var parsed struct { Choices []struct { Message struct { Content string `json:"content"` } `json:"message"` } `json:"choices"` }
-  if json.Unmarshal(data,&parsed)!=nil || len(parsed.Choices)==0 || parsed.Choices[0].Message.Content=="" {continue}
+  if json.Unmarshal(data,&parsed)!=nil || len(parsed.Choices)==0 || strings.TrimSpace(parsed.Choices[0].Message.Content)=="" {continue}
   return ChatResponse{Provider:p.Name,Model:p.Model,Content:parsed.Choices[0].Message.Content},nil
  }
  return ChatResponse{},fmt.Errorf("%w (%d configured)",errUnavailable,len(r.Providers))
