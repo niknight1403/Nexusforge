@@ -36,6 +36,7 @@ type GraphRepo struct {
  ID string `json:"id"`
  Name string `json:"name"`
  SourceType string `json:"sourceType"`
+ ScanStatus string `json:"scanStatus"`
  Revision string `json:"revision"`
  LastScannedAt time.Time `json:"lastScannedAt"`
  Stack []string `json:"stack"`
@@ -50,6 +51,7 @@ type GraphRepo struct {
 type GraphSummary struct {
  TotalRepos int `json:"totalRepos"`
  GreenRepos int `json:"greenRepos"`
+ EmptyRepos int `json:"emptyRepos"`
  TopCapabilities map[string]int `json:"topCapabilities"`
 }
 type NexusGraph struct {
@@ -59,7 +61,7 @@ type NexusGraph struct {
  Summary GraphSummary `json:"summary"`
 }
 type graphEntry struct { Path, SHA, Mode string; Size int64 }
-type graphSource struct { revision string; entries []graphEntry; unignored []string; read func(context.Context,graphEntry)([]byte,error) }
+type graphSource struct { empty bool; revision string; entries []graphEntry; unignored []string; read func(context.Context,graphEntry)([]byte,error) }
 
 const graphManifestLimit=256
 const graphBlobLimit=256<<10
@@ -107,7 +109,16 @@ func (c Client) githubGraphSource(ctx context.Context,in GraphInput)(graphSource
  }
  if branch==""{return graphSource{},errors.New("missing default branch")}
  var commit struct{SHA string `json:"sha"`;Commit struct{Tree struct{SHA string `json:"sha"`} `json:"tree"`} `json:"commit"`}
- if _,err:=c.readJSON(ctx,base+"/commits/"+url.PathEscape(branch),&commit);err!=nil{return graphSource{},err}
+ status,err:=c.readJSON(ctx,base+"/commits/"+url.PathEscape(branch),&commit)
+ if err!=nil{
+  if status==409{
+   var metadata struct{Size *int64 `json:"size"`}
+   if _,metaErr:=c.readJSON(ctx,base,&metadata);metaErr==nil&&metadata.Size!=nil&&*metadata.Size==0{
+    return graphSource{empty:true,entries:[]graphEntry{},unignored:[]string{}},nil
+   }
+  }
+  return graphSource{},err
+ }
  if !revisionPattern.MatchString(commit.SHA)||!revisionPattern.MatchString(commit.Commit.Tree.SHA){return graphSource{},errors.New("invalid remote revision")}
  var tree struct{Truncated bool `json:"truncated"`;Tree []struct{Path string `json:"path"`;SHA string `json:"sha"`;Mode string `json:"mode"`;Type string `json:"type"`;Size int64 `json:"size"`} `json:"tree"`}
  if _,err:=c.readJSON(ctx,base+"/git/trees/"+commit.Commit.Tree.SHA+"?recursive=1",&tree);err!=nil{return graphSource{},err}
@@ -149,8 +160,14 @@ var graphDependencySignals=map[string]string{
 func graphOrdered(values map[string]bool)[]string{out:=make([]string,0,len(values));for v:=range values{out=append(out,v)};sort.Strings(out);return out}
 
 func analyzeGraphSource(ctx context.Context,in GraphInput,src graphSource,now time.Time)(GraphRepo,error){
- r:=GraphRepo{ID:in.ID,Name:in.Name,SourceType:in.Source,Revision:src.revision,LastScannedAt:now,Dependencies:map[string]string{},Evidence:[]GraphEvidence{},Warnings:[]string{}}
+ r:=GraphRepo{ID:in.ID,Name:in.Name,SourceType:in.Source,ScanStatus:"scanned",Revision:src.revision,LastScannedAt:now,Dependencies:map[string]string{},Evidence:[]GraphEvidence{},Warnings:[]string{}}
  r.Hygiene=GraphHygiene{LeakedEnvFiles:[]string{},SensitivePaths:[]string{},BuildArtifacts:[]string{}}
+ if src.empty{
+  r.ScanStatus="empty"
+  r.Stack=[]string{};r.Entrypoints=[]string{};r.Scripts=[]string{};r.Capabilities=[]string{}
+  r.Hygiene.Status="warn";r.Warnings=append(r.Warnings,"GitHub reports no commit and repository size zero")
+  return r,nil
+ }
  stacks,tags,entries,envPaths,sensitive,artifacts,scripts:=map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{},map[string]bool{}
  add:=func(tag,path,signal string){tags[tag]=true;r.Evidence=append(r.Evidence,GraphEvidence{tag,path,signal})}
  dep:=func(path,name,version string){
@@ -255,21 +272,26 @@ func (c Client) BuildGraph(ctx context.Context,inputs []GraphInput,now time.Time
   switch in.Source{case "local":src,err=localGraphSource(ctx,in.Location);case "github":src,err=c.githubGraphSource(ctx,in);default:err=errors.New("unsupported source")}
   if err!=nil{return NexusGraph{},fmt.Errorf("%s: %w",in.ID,err)}
   r,err:=analyzeGraphSource(ctx,in,src,graph.GeneratedAt);if err!=nil{return NexusGraph{},fmt.Errorf("%s: %w",in.ID,err)}
-  graph.Repos=append(graph.Repos,r);if r.Hygiene.Status=="green"{graph.Summary.GreenRepos++};for _,tag:=range r.Capabilities{graph.Summary.TopCapabilities[tag]++}
+  graph.Repos=append(graph.Repos,r);if r.ScanStatus=="empty"{graph.Summary.EmptyRepos++};if r.Hygiene.Status=="green"{graph.Summary.GreenRepos++};for _,tag:=range r.Capabilities{graph.Summary.TopCapabilities[tag]++}
  }
  graph.Summary.TotalRepos=len(graph.Repos);return graph,graph.Validate()
 }
 func (g NexusGraph) Validate()error{
  if g.SchemaVersion!="1.0.0"||g.GeneratedAt.IsZero()||len(g.Repos)==0||g.Summary.TotalRepos!=len(g.Repos){return errors.New("invalid graph header")}
- counts:=map[string]int{};green:=0;seen:=map[string]bool{}
+ counts:=map[string]int{};green,empty:=0,0;seen:=map[string]bool{}
  for _,r:=range g.Repos{
-  if r.ID==""||r.Name==""||seen[strings.ToLower(r.ID)]||!revisionPattern.MatchString(r.Revision)||!r.LastScannedAt.Equal(g.GeneratedAt)||(r.SourceType!="local"&&r.SourceType!="github"){return errors.New("invalid graph repository")};seen[strings.ToLower(r.ID)]=true
+  if r.ID==""||r.Name==""||seen[strings.ToLower(r.ID)]||!r.LastScannedAt.Equal(g.GeneratedAt)||(r.SourceType!="local"&&r.SourceType!="github"){return errors.New("invalid graph repository")};seen[strings.ToLower(r.ID)]=true
+  switch r.ScanStatus{
+  case "scanned":if !revisionPattern.MatchString(r.Revision){return errors.New("invalid scanned revision")}
+  case "empty":if r.SourceType!="github"||r.Revision!=""||r.Hygiene.Status!="warn"||len(r.Capabilities)!=0||len(r.Evidence)!=0||len(r.Dependencies)!=0{return errors.New("invalid empty repository")};empty++
+  default:return errors.New("invalid scan status")
+  }
   if r.Hygiene.Status=="green"{green++}else if r.Hygiene.Status!="warn"&&r.Hygiene.Status!="fail"{return errors.New("invalid hygiene status")}
   tags:=map[string]bool{};for _,e:=range r.Evidence{if e.Tag==""||e.Path==""||e.Signal==""{return errors.New("invalid capability evidence")};tags[e.Tag]=true}
   if len(tags)!=len(r.Capabilities){return errors.New("capability evidence mismatch")}
   for _,tag:=range r.Capabilities{if !tags[tag]{return errors.New("capability evidence missing")};delete(tags,tag);counts[tag]++}
  }
- if green!=g.Summary.GreenRepos||len(counts)!=len(g.Summary.TopCapabilities){return errors.New("graph summary mismatch")}
+ if green!=g.Summary.GreenRepos||empty!=g.Summary.EmptyRepos||len(counts)!=len(g.Summary.TopCapabilities){return errors.New("graph summary mismatch")}
  for tag,n:=range counts{if g.Summary.TopCapabilities[tag]!=n{return errors.New("graph summary mismatch")}}
  return nil
 }
