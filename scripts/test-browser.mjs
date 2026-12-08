@@ -1203,6 +1203,26 @@ try {
   await clickApi('send','/api/chat',200);
   await el('history').filter({hasText:'Du: Entwurf mit Zeitlimit'}).waitFor();
   assert.equal(await el('history').locator('.msg').count(),2);
+  let releaseManualChat;
+  modelGate=new Promise(resolve=>{releaseManualChat=resolve});
+  const manualChatEntered=new Promise(resolve=>{notifyModelEntered=resolve});
+  try{
+    await el('prompt').fill('Manueller Abbruchtest');
+    const canceled=page.waitForEvent('requestfailed',{predicate:req=>req.url()===origin+'/api/chat'});
+    await el('send').click();
+    await manualChatEntered;
+    await el('cancelChat').focus();
+    await page.keyboard.press('Enter');
+    await canceled;
+    await el('chatStatus').filter({hasText:'Anfrage abgebrochen'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'send');
+    assert.equal(await el('cancelChat').isHidden(),true);
+    assert.equal(await el('prompt').inputValue(),'Manueller Abbruchtest');
+    assert.equal(await el('history').locator('.msg').count(),2);
+  }finally{releaseManualChat();modelGate=null;notifyModelEntered=null}
+  await clickApi('send','/api/chat',200);
+  await el('history').filter({hasText:'Du: Manueller Abbruchtest'}).waitFor();
+  assert.equal(await el('history').locator('.msg').count(),3);
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');
