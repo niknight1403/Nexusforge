@@ -36,7 +36,7 @@ jobs:
           LITELLM_MASTER_KEY: ci-only-placeholder-not-a-secret
         run: docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model config --quiet
   capability-browser:
-    # Playwright 1.58.2 has a supported Chromium build for Ubuntu 24.04.
+    # Ubuntu 24.04 includes Chrome. Test with it without downloading system packages.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -51,6 +51,8 @@ jobs:
         run: |
           set -euo pipefail
           browser_dir="$RUNNER_TEMP/nexusforge-browser"
-          npm install --prefix "$browser_dir" --no-audit --no-fund playwright@1.58.2
-          "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium --only-shell
-          PLAYWRIGHT_MODULE="$browser_dir/node_modules/playwright" node scripts/test-capability-ui.mjs "$PWD/nexusforge"
+          npm install --prefix "$browser_dir" --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000 playwright@1.58.2
+          chrome="$(command -v google-chrome || command -v google-chrome-stable)"
+          test -x "$chrome"
+          "$chrome" --version
+          CHROMIUM_EXECUTABLE="$chrome" PLAYWRIGHT_MODULE="$browser_dir/node_modules/playwright" node scripts/test-capability-ui.mjs "$PWD/nexusforge"
