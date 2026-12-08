@@ -221,6 +221,15 @@ try {
   await statusText('roadmapReceipt-'+id,'Auftrag nicht mehr im Speicher gefunden.');
   assert.equal(await exportReceipt.isVisible(),false);
   await writeFile(taskPath, taskJson);
+  await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),created_at:'2026-01-02T00:00:00Z'}));
+  await checkReceipt.click();
+  await statusText('roadmapReceipt-'+id,'Der Speicherstand hat sich geändert. Aufgaben erneut laden.');
+  assert.equal(await exportReceipt.isVisible(),false);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await checkReceipt.click();
+  await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
+  assert.equal(await exportReceipt.isVisible(),true);
+  await writeFile(taskPath,taskJson);
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   assert.equal(await el('roadmapList').locator('article').count(), 1);

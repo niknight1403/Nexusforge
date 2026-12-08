@@ -66,7 +66,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 48 | Startet eine zweite Einzelprüfung, wird die vorige sichtbar abgebrochen und wieder bedienbar. Der Browser-Test hält die erste Antwort zurück, bestätigt den Netzwerkabbruch und lässt nur den zweiten Nachweis zum Export zu. |
 
-Der **nächste** Sprint bindet die Speicherprüfung an den Zeitstempel der angezeigten Aufgabe. Die restliche Reihenfolge
+| 49 | Ein gültiger Einzelbeleg mit abweichender Erstellzeit verlangt einen Listenabgleich, statt einen veralteten Datensatz zu bestätigen. Chromium tauscht den Zeitstempel im realen lokalen Speicher aus und prüft Sperre und Wiederfreigabe. |
+
+Der **nächste** Sprint verbessert die Tastaturnavigation nach verweigertem Belegzugriff. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -350,6 +350,10 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
     result.blueprint.source!==task.blueprint.source||result.blueprint.target!==task.blueprint.target||
     result.blueprint.category!==task.blueprint.category||result.blueprint.revision!==task.blueprint.revision)
    throw Error('Ungültiger Beleg');
+  if(result.created_at!==task.created_at){
+   status.textContent='Der Speicherstand hat sich geändert. Aufgaben erneut laden.';
+   return;
+  }
   status.textContent='Speicherung bestätigt · '+result.id.slice(0,12)+'. Keine Ausführung oder Live-Abnahme bestätigt.';
   exportButton.onclick=()=>{if(accessGen===accessGeneration&&exportButton.isConnected)downloadRoadmapReceipt(result)};
   exportButton.hidden=false;
