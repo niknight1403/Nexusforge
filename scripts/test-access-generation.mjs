@@ -18,7 +18,7 @@ const context = vm.createContext({
   $, accessGeneration: 0, roadmapGeneration: 0, scanGeneration: 0, scanning: false,
   repositories: [], selectedRepo: null, repoPage: 0, messages: [],
   sessionStorage: { setItem() {}, removeItem() {} },
-  cancelScan() {}, clearMatchResults() {}, refreshMatchProjects() {}, refreshNetworkLanguages() {},
+  cancelScan() {}, resetRoadmapList() {}, clearMatchResults() {}, refreshMatchProjects() {}, refreshNetworkLanguages() {},
   renderNetwork() {}, renderRepos() {},
   fetch: () => new Promise(resolve => inflight.push(resolve)),
 });

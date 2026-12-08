@@ -160,6 +160,33 @@ try {
   await el('matchTab').click();
   assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
+  const extraPaths=[];
+  for(let i=0;i<24;i++){
+    const change={...blueprint,target:'fixture/roadmap-'+i,prompt:'Pinned fixture road item '+i};
+    const taskId=createHash('sha256').update([change.source,change.target,change.revision,change.category].join('\n')).digest('hex');
+    const path=join(storage,'roadmap',taskId+'.json');
+    extraPaths.push(path);
+    await writeFile(path,JSON.stringify({id:taskId,blueprint:change,status:'planned',
+      created_at:new Date(Date.UTC(2026,0,i+2)).toISOString()}),{mode:0o600});
+  }
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await statusText('roadmapPageStatus','Aufgaben 1–20 von 25');
+  assert.equal(await el('roadmapList').locator('article').count(),20);
+  await el('roadmapNext').click();
+  await statusText('roadmapPageStatus','Aufgaben 21–25 von 25');
+  assert.equal(await el('roadmapList').locator('strong').first().evaluate(e=>e===document.activeElement),true);
+  await el('roadmapSearch').fill('  FIXTURE/TARGET  ');
+  await statusText('roadmapPageStatus','Aufgaben 1–1 von 1');
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  await el('roadmapSearch').fill('not-in-roadmap');
+  await statusText('roadmapPageStatus','Keine Aufgaben entsprechen der Suche');
+  assert.equal(await el('roadmapList').locator('article').count(),0);
+  await el('roadmapSearch').fill('');
+  await Promise.all(extraPaths.map(path=>rm(path)));
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  console.log('PASS Chromium localhost: real roadmap is searchable across pages, with at most 20 cards');
 
   // Explicit local HTTP fixtures for GitHub candidate and POST responses;
   // the failed refresh below still comes from the real Go storage handler.

@@ -41,8 +41,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 33 | Bei SIGINT/SIGTERM nimmt der Go-Dienst keine neuen Verbindungen an und gibt laufenden Anfragen bis zu acht Sekunden. Loopback-Tests belegen abgeschlossenes HTTP 200 und erzwungenen Abbruch am Zeitlimit. |
 | 34 | Tatsächlich gebauter NexusForge-Prozess beendet sich nach SIGTERM mit Exit 0; der Ersatzprozess liefert den gespeicherten Testauftrag unverändert. Abrupter Neustart bleibt separat im Browser-Gate. |
 | 35 | Roadmap liefert Aufgaben in fester Reihenfolge: neueste zuerst, bei gleichem Zeitstempel entscheidet die ID. Lokaler Dateitest prüft 60 Aufträge mit drei Zeitgruppen über zwei Lesevorgänge. |
+| 36 | Roadmap zeigt bis zu 20 Karten pro Seite und sucht über alle gelesenen Aufgaben. Chromium prüft mit 25 echten lokalen Datensätzen zweite Seite, Fokus, Suche ohne Treffer und Öffnen des richtigen Prompts. |
 
-Der **nächste** Sprint macht lange Roadmaps im Browser direkt durchsuchbar und begrenzt die sichtbaren Karten. Die restliche Reihenfolge
+Der **nächste** Sprint stellt sicher, dass ein bereits gespeicherter Auftrag bei einer Wiederholung auch ohne verfügbares GitHub unverändert abrufbar bleibt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
