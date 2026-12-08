@@ -126,7 +126,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 78 | Die Projektliste bricht einen hängenden Abruf nach 35 Sekunden ab, lässt den letzten gültigen Stand sichtbar und erlaubt eine Wiederholung. Chromium prüft den genauen Grenzwert, den Netzwerkabbruch und einen erfolgreichen Folgeabruf. |
 
-Der **nächste** Sprint prüft den Abbruch eines laufenden Inventarabrufs beim Tokenwechsel. Die restliche Reihenfolge
+| 79 | Ein Wechsel des Server-Zugriffstokens bricht den alten Inventarabruf ab. Der Browser prüft den Netzwerkabbruch, das Ende des Ladezustands und eine intakte neue Sitzung; der JavaScript-Test prüft die Freigabe des alten Controllers. |
+
+Der **nächste** Sprint prüft, ob ein erfolgreicher Inventarabruf eine unabhängig gespeicherte Roadmap-Vorschau unnötig verwirft. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

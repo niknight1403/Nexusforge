@@ -1044,9 +1044,28 @@ try {
   assert.equal(await el('roadmapSaveStatus').textContent(), '');
   await el('hubTab').click();
   await el('repoSearch').fill('old-session-project');
-  await el('networkTab').click();
-  await el('networkSearch').fill('old-session-project');
-  await el('token').fill(randomBytes(32).toString('hex'));
+  let releaseOldInventory,finishOldInventory,seenOldInventory=false;
+  const oldInventoryHold=new Promise(resolve=>{releaseOldInventory=resolve});
+  const oldInventoryDone=new Promise(resolve=>{finishOldInventory=resolve});
+  const oldSessionInventory=async route=>{
+    seenOldInventory=true;
+    await oldInventoryHold;
+    try{await route.fulfill({json:healthyInventory})}catch{}
+    finally{finishOldInventory()}
+  };
+  await page.route(repositoriesPath,oldSessionInventory);
+  try{
+    const pending=page.waitForRequest(request=>request.url()===repositoriesPath);
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===repositoriesPath});
+    await el('syncRepos').click();
+    await pending;
+    await el('networkTab').click();
+    await el('networkSearch').fill('old-session-project');
+    await el('token').fill(randomBytes(32).toString('hex'));
+    await aborted;
+    await el('inventoryStatus').filter({hasText:'Zugriff geändert'}).waitFor({state:'attached'});
+    assert.equal(await el('repoList').getAttribute('aria-busy'),null);
+  }finally{releaseOldInventory();if(seenOldInventory)await oldInventoryDone;await page.unroute(repositoriesPath,oldSessionInventory)}
   await statusText('roadmapStatus', 'Zugriff geändert');
   assert.equal(await el('repoSearch').inputValue(),'');
   assert.equal(await el('networkSearch').inputValue(),'');

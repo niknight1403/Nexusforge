@@ -111,10 +111,16 @@ function clearProjectAccess(){
  $('inventoryStatus').textContent='Zugriff verweigert. Projekte erneut synchronisieren.';
  $('roadmapStatus').textContent='Zugriff verweigert. Lade die Aufgaben nach erneuter Anmeldung.';
 }
+let inventoryRequest=null;
+function cancelInventoryRefresh(){
+ const active=inventoryRequest;inventoryRequest=null;
+ active?.abort();
+}
 $('syncRepos').onclick=async()=>{
  const b=$('syncRepos'), status=$('inventoryStatus'), generation=accessGeneration;
  if(b.disabled)return;
  const controller=new AbortController();
+ inventoryRequest=controller;
  let timedOut=false;
  const deadline=setTimeout(()=>{timedOut=true;controller.abort()},35000);
  b.disabled=true;$('repoList').setAttribute('aria-busy','true');status.textContent='Synchronisiere GitHub …';
@@ -136,7 +142,7 @@ $('syncRepos').onclick=async()=>{
    const detail=timedOut?'Zeitlimit der Projektliste erreicht.':e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
    status.textContent=detail+(repositories.length?' Letzter geladener Stand sichtbar; erneut versuchen.':' Erneut versuchen.');
   }
- }finally{clearTimeout(deadline);if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
+ }finally{clearTimeout(deadline);if(inventoryRequest===controller)inventoryRequest=null;if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
 };
 async function scanRepo(r){
  const name=r.full_name;
@@ -631,7 +637,7 @@ async function loadRoadmap(){
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
- sessionStorage.removeItem('nf-token');accessGeneration++;cancelRoadmapLoad();$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelInventoryRefresh();cancelRoadmapLoad();$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
  clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
