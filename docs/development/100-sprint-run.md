@@ -1,0 +1,37 @@
+# NexusForge: 100-Sprint-Lauf
+
+Dieser Lauf zählt 100 **neue** Entwicklungssprints. Er überschreibt weder die
+M1-Live-Abnahme (Sprint 13 noch offen) noch historische Portfolio-Nachweise.
+Basis: Draft #3, `e0d5567f2208dcc96d429736754754e87f704d3d`.
+Arbeitsbranch: `integration/sprint-loop-100`.
+
+| Nr. | Ergebnis und Einzelprüfung |
+|---|---|
+| 1 | Portfolio-Checkpoint akzeptiert 11 und höhere Sprintnummern. Roundtrips 10, 11, 100, 101 geprüft. |
+| 2 | Der Modellclient folgt keinen Weiterleitungen; die nächste konfigurierte Route funktioniert. Isolierter Regressionstest bestanden. |
+| 3 | Lange Chats bleiben innerhalb der HTTP-Grenzen; der sichtbare Verlauf bleibt erhalten. Der echte JS-Payload-Builder mit 17 Turns und UTF-8-Grenzfall geprüft. |
+| 4 | Wiederholbares Gate für einen sauberen Git-Checkpoint. Das Gate prüft Race-Tests, Vet, Build und Chat-Payload in einer Reihenfolge. |
+
+Der **nächste** Sprint prüft den Neustart-Nachweis der Roadmap auf einem
+temporären Datenspeicher. Danach folgen Android-Hauptframe-Fehler, Datenlimit und
+parallele Roadmap-Zugriffe, klare Trennung von Liveness und Provider-Bereitschaft,
+isolierter Browser-Abnahmepfad und Betriebsdokumentation. Die restliche Reihenfolge
+entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
+geprüfte Änderung, nicht ein abgehakter Plan.
+
+## Ablauf
+
+1. Den Remote-Branch mit diesem Laufdokument und den letzten Prüfergebnissen
+   abrufen. Den Commit festhalten. Externe PRs können nur lesend abgeglichen werden.
+2. Genau einen begrenzten, reversiblen Sprint ändern und mit einem gezielten Test
+   abnehmen. Nur die dafür notwendigen Dateien committen.
+3. `scripts/sprint-gate.sh` gegen den sauberen Checkout ausführen. Grüne
+   lokale Prüfungen sind keine GitHub-, Container-, Geräte- oder Live-Abnahme.
+   GitHub-Läufe separat an genau diesen Commit binden.
+4. Ergebnis und verbleibende Grenzen protokollieren und den nächsten Sprint
+   ohne künstliche Wartezeit starten. Bei Unterbrechung denselben Branch
+   fortsetzen, nicht den Zähler zurücksetzen.
+5. Bei wiederholtem identischem Fehler oder fehlendem unverzichtbaren Zugriff
+   die belegte Ursache nennen, nicht überspringen oder einen Erfolg behaupten.
+   Keine Releases, Main-Merges, Produktionsänderungen oder Mehrkosten aus
+   diesem Lauf ableiten.
