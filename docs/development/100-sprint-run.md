@@ -24,7 +24,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 13 | Dieselben Blueprint-Regeln gelten beim Speichern, Lesen und Wiederholen. Drei beschädigte Datensätze mit unveränderter ID abgewiesen, ohne sie zu überschreiben. |
 
-Der **nächste** Sprint bindet die Wiederanlaufprüfung an einen vor dem Neustart gespeicherten Nachweis. Die restliche Reihenfolge
+| 14 | Live-Workflow bindet den Nachweis an die ID und den Hash des ganzen Auftrags vor der Container-Ersetzung. Vier lokale HTTP-Fixture-Tests, inklusive Prüfung ohne GitHub-Neuabfrage und unveränderter ID mit abweichenden Inhalten. |
+
+Der **nächste** Sprint macht diese lokalen Regressionen zu einem obligatorischen CI-Gate. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

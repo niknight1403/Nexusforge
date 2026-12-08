@@ -3,8 +3,11 @@
 Requires a source manifest containing the explicitly selected dependency category.
 Writes a real planned task to that instance, but never dispatches an agent.
 """
+import argparse
+import hashlib
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -16,7 +19,40 @@ def require(name):
         raise RuntimeError("Missing environment variable: " + name)
     return value
 
+def check(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+def task_receipt(task):
+    task_id = task.get("id")
+    check(isinstance(task_id, str) and re.fullmatch(r"[a-f0-9]{64}", task_id), "Invalid task ID")
+    check(task.get("status") == "planned" and bool(task.get("created_at")), "Invalid task state")
+    canonical = json.dumps(task, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+    return {"version": 1, "id": task_id, "sha256": hashlib.sha256(canonical.encode("ascii")).hexdigest()}
+
+def saved_task(call, task_id):
+    tasks = call("/api/ecosystem/roadmap")["tasks"]
+    matches = [task for task in tasks if task["id"] == task_id]
+    check(len(matches) == 1, "Previously saved task missing or duplicated")
+    return matches[0]
+
+def read_receipt(path):
+    with open(path, encoding="utf-8") as file:
+        raw = file.read(513)
+    check(len(raw) <= 512, "Oversized receipt")
+    receipt = json.loads(raw)
+    check(isinstance(receipt, dict) and receipt.keys() == {"version", "id", "sha256"}
+          and type(receipt["version"]) is int and receipt["version"] == 1
+          and all(isinstance(receipt[k], str) and re.fullmatch(r"[a-f0-9]{64}", receipt[k])
+                  for k in ("id", "sha256")), "Invalid receipt")
+    return receipt
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--write-receipt", metavar="PATH")
+    mode.add_argument("--verify-receipt", metavar="PATH")
+    args = parser.parse_args()
     base = require("NEXUSFORGE_TEST_URL").rstrip("/")
     parsed = urllib.parse.urlsplit(base)
     if parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path:
@@ -24,11 +60,6 @@ def main():
     if parsed.scheme != "https" and not (parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1", "::1")):
         raise RuntimeError("HTTPS required outside loopback")
     token = require("NEXUSFORGE_ACCESS_TOKEN")
-    source = require("NEXUSFORGE_TEST_SOURCE")
-    target = require("NEXUSFORGE_TEST_TARGET")
-    need = require("NEXUSFORGE_TEST_NEED")
-    if source.casefold() == target.casefold():
-        raise RuntimeError("Source and target must differ")
 
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -46,9 +77,16 @@ def main():
                 raise RuntimeError("Response too large")
             return json.loads(raw)
 
-    def check(condition, message):
-        if not condition:
-            raise RuntimeError(message)
+    if args.verify_receipt:
+        receipt = read_receipt(args.verify_receipt)
+        check(task_receipt(saved_task(call, receipt["id"])) == receipt, "Previously saved task differs")
+        print("PASS: persisted task matches the pre-replacement receipt without rediscovery or recreation")
+        return
+
+    source = require("NEXUSFORGE_TEST_SOURCE")
+    target = require("NEXUSFORGE_TEST_TARGET")
+    need = require("NEXUSFORGE_TEST_NEED")
+    check(source.casefold() != target.casefold(), "Source and target must differ")
 
     # Exercise authentication against the real service before any writes.
     for path in ("/api/ecosystem/repositories", "/api/ecosystem/roadmap"):
@@ -73,23 +111,16 @@ def main():
     check(len(revision) == 40 and all(c in "0123456789abcdef" for c in revision), "Invalid revision")
     check(candidate["status"] == "investigation-required" and bool(candidate["evidence"]), "Missing evidence")
     payload = {"source": source, "target": target, "need": need, "revision": revision}
-    if "--verify-existing" in sys.argv[1:]:
-        tasks = call("/api/ecosystem/roadmap")["tasks"]
-        matches = [task for task in tasks if task["blueprint"]["source"].casefold() == source.casefold()
-                   and task["blueprint"]["target"].casefold() == target.casefold()
-                   and task["blueprint"]["revision"] == revision
-                   and task["blueprint"]["category"] == need]
-        check(len(matches) == 1, "Previously saved task missing or duplicated")
-        check(matches[0]["status"] == "planned" and matches[0]["blueprint"]["prompt"] == candidate["prompt"], "Previously saved task differs")
-        print("PASS: previously saved task survived restart without recreation")
-        return
     first = call("/api/ecosystem/roadmap", payload)
     second = call("/api/ecosystem/roadmap", payload)
-    check(first["id"] == second["id"] and first["status"] == "planned", "Idempotency failed")
-    listed = call("/api/ecosystem/roadmap")["tasks"]
-    matches = [task for task in listed if task["id"] == first["id"]]
-    check(len(matches) == 1 and matches[0]["blueprint"]["prompt"] == candidate["prompt"], "Stored prompt mismatch")
-    print("PASS: live discovery, pinned manifest, candidate, persistent task, duplicate protection, prompt equality")
+    receipt = task_receipt(first)
+    check(task_receipt(second) == receipt, "Idempotency failed")
+    listed = saved_task(call, receipt["id"])
+    check(listed["blueprint"] == candidate and task_receipt(listed) == receipt, "Stored task mismatch")
+    with open(args.write_receipt, "x", encoding="utf-8",
+              opener=lambda path, flags: os.open(path, flags, 0o600)) as file:
+        json.dump(receipt, file, sort_keys=True)
+    print("PASS: live discovery, pinned manifest, persistent task, duplicate protection and private receipt")
 
 if __name__ == "__main__":
     try:
