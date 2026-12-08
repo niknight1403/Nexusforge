@@ -156,7 +156,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 93 | Der Chat meldet nach erfolgreicher Antwort, wenn ältere Austausche nicht an das Modell gesendet wurden. Ein Chromium-Test mit 16 echten lokalen Chat-Aufrufen prüft den sichtbaren vollständigen Verlauf und die tatsächlich übergebenen 29 Nachrichten. |
 
-Der **nächste** Sprint prüft eine Tastaturaktion zum Senden, ohne mehrzeiliges Schreiben zu stören. Die restliche Reihenfolge
+| 94 | Der Chat unterstützt Strg+Enter bzw. ⌘+Enter zum Senden, während Enter einen Zeilenumbruch erzeugt und laufende Texteingabekomposition unangetastet bleibt. Chromium prüft den mehrzeiligen Entwurf und genau einen echten Request per Strg+Enter. |
+
+Der **nächste** Sprint ergänzt einen lokalen Textexport des sichtbaren Chatverlaufs. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
