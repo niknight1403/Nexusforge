@@ -86,9 +86,96 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 58 | Roadmap-Karten haben einen zugänglichen Projektnamen, Kontext zu Status und Revision sowie kontextbezogene Aktionsbeschreibungen. Chromium findet zwei ähnliche Karten über ihre berechneten zugänglichen Namen und prüft ihre Beschreibungen. |
 
-Der **nächste** Sprint prüft die Rückkehr zum passenden Bedienelement nach einer Roadmap-Listenaktualisierung. Die restliche Reihenfolge
-entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
-geprüfte Änderung, nicht ein abgehakter Plan.
+| 59 | Ein gültiger Listenabruf erhält bei unveränderter Karte den Fokus auf derselben Aktion. Fehlt die Aktion, bleibt Fokus auf Karte oder Suche; fremder Fokus wird nicht verschoben. Chromium prüft echten HTTP-Abruf und beide Fokusfälle. |
+
+| 60 | Ein per Tastatur geöffneter Auftrag führt zur fokussierten Prompt-Vorschau mit benanntem Quell- und Zielprojekt. Chromium prüft den Fokus, die zugängliche Beschreibung und dass der Chat ohne ausdrückliche Übergabe leer bleibt. |
+
+| 61 | Wird ein ausgewählter gespeicherter Prompt geändert oder entfernt, leert ein gültiger Listenabgleich nur diese Vorschau und sperrt Kopie und Übergabe. Chromium ändert eine echte lokale Aufgabendatei und verifiziert, dass erst die erneute Auswahl die Übergabe freigibt. |
+
+| 62 | Die Vorschau kennzeichnet nach einem fehlgeschlagenen oder abgebrochenen Listenabruf gespeicherte Prompts als zuletzt geladen. Chromium prüft echten HTTP 503 und die wieder verschwundene Warnung nach gültiger Aktualisierung. |
+
+| 63 | Der Speicherbeleg lehnt geänderte Prompts, Schritte oder Belege unter derselben ID und Erstellzeit ab. Chromium prüft Änderungen auf der Festplatte, den gesperrten Download sowie erneute Bestätigung nach Listenabgleich. Das exportierte Belegschema bleibt unverändert. |
+
+| 64 | Auch die Prompt-Vorschau verwirft nach gültigem Listenabruf denselben Auftrag bei geänderten Schritten oder Belegen trotz identischem Prompt. Chromium prüft Änderungen auf der Festplatte und blockiert Kopie sowie Chat-Übergabe bis zur erneuten Auswahl. |
+
+| 65 | Ein echter 404 oder ein bestätigter Inhaltswechsel bei der einzelnen Speicherprüfung sperrt sofort die Vorschau dieses Auftrags, ohne einen Listenabruf abzuwarten. Chromium prüft beide Antworten, die blockierte Tastaturaktion auch nach Filtern und erneute Auswahl nach Wiederherstellung. |
+
+| 66 | Verzögerte Kopiermeldungen betreffen nur die aktuelle Vorschau; ein später Clipboard-Fehler stiehlt keinen Fokus. Chromium koppelt einen verzögerten Clipboard-Testadapter an echte Speicheränderungen und prüft zusätzlich den weiterhin verfügbaren manuellen Kopierpfad. |
+
+| 67 | Die fokussierbare Prompt-Vorschau unterscheidet dauerhaft gespeicherten Auftrag und ungespeicherten Untersuchungsvorschlag, unabhängig von Kopiermeldungen. Chromium prüft den Tastaturwechsel nach einem echten Speicherfehler, das Ausblenden der alten Warnung und die unveränderte Herkunft nach Listenabgleich. |
+
+| 68 | Andere Kandidatenfilter oder eine erneute Analyse verwerfen nur die Kandidatenergebnisse, nicht den ausgewählten gespeicherten Auftrag. Chromium prüft eine unvollständige und eine erfolgreiche Analyse mit weiterhin sichtbarer Vorschau und unverändert leerem Chat. |
+
+| 69 | Ein abgewiesener Kandidatenabruf entfernt gespeicherte Roadmap-Inhalte und die Prompt-Übergabe; die Tastatur landet wieder am Zugriffsfeld. Chromium prüft echten HTTP 401 und das autorisierte Neuladen. Sonstige Fehler zeigen keine externen Fehlertexte an. |
+
+| 70 | Die Kandidatenanalyse bricht nach zehn Sekunden ab und gibt den erneuten Versuch frei, ohne den gespeicherten Prompt zu entfernen. Chromium prüft den Grenzwert mit kontrollierter Browser-Uhr, den tatsächlichen Abbruch und einen erfolgreichen Folgeabruf. |
+
+| 71 | Beim Tabwechsel wird eine laufende Kandidatenanalyse abgebrochen, ohne die gespeicherte Prompt-Vorschau zu löschen. Chromium prüft den Netzwerkabbruch, die Meldung bei Rückkehr und eine erfolgreich wiederholte Analyse. |
+
+| 72 | Die Kandidatenanalyse hat einen benannten Ergebnisbereich, einen zugeordneten Status und einen maschinenlesbaren Ladezustand. Chromium prüft den Zustand während der Anfrage und nach Abbruch, Zeitlimit und Erfolg. |
+
+| 73 | Auch eine hängende Manifest-Analyse endet nach zehn Sekunden. Chromium prüft den Zeitpunkt mit kontrollierter Browser-Uhr, den Abbruch ohne alte Manifest-Daten und den erfolgreichen erneuten Abruf desselben Repositories. |
+
+| 74 | Der Projekt-Hub bricht eine laufende Manifest-Analyse beim Tabwechsel sofort ab. Chromium prüft den Netzwerkabbruch vor jeder weiteren Projektwahl, die Meldung bei Rückkehr und anschließend die intakten Manifest-Daten von Projekt B. |
+
+| 75 | Der benannte Manifest-Ergebnisbereich kennzeichnet seinen Ladezustand maschinenlesbar und setzt ihn bei Tabwechsel, Zeitlimit und Erfolg zurück. Chromium prüft den vollständigen Zustandswechsel. Eine native TalkBack-Abnahme ist separat offen. |
+
+| 76 | Ein serverseitig abgewiesener Manifest-Abruf entfernt zwischengespeicherte Projekt- und Roadmap-Daten und führt den Fokus zum Zugriffsfeld zurück. Chromium prüft echten HTTP 401 und das autorisierte Neuladen. |
+
+| 77 | Ein abgewiesener Inventarabruf nutzt denselben Reset wie die Manifest-Analyse und entfernt Projektliste, Roadmap sowie Prompt-Herkunft. Chromium prüft echten HTTP 401, Tastaturfokus und autorisiertes Wiederladen. |
+
+| 78 | Die Projektliste bricht einen hängenden Abruf nach 35 Sekunden ab, lässt den letzten gültigen Stand sichtbar und erlaubt eine Wiederholung. Chromium prüft den genauen Grenzwert, den Netzwerkabbruch und einen erfolgreichen Folgeabruf. |
+
+| 79 | Ein Wechsel des Server-Zugriffstokens bricht den alten Inventarabruf ab. Der Browser prüft den Netzwerkabbruch, das Ende des Ladezustands und eine intakte neue Sitzung; der JavaScript-Test prüft die Freigabe des alten Controllers. |
+
+| 80 | Eine erfolgreich aktualisierte GitHub-Projektliste lässt eine unabhängig geladene Roadmap-Vorschau stehen. Chromium prüft, dass derselbe Prompt bei HTTP 200 erhalten bleibt und beim anschließenden echten HTTP 401 dennoch entfernt wird. |
+
+| 81 | Der Chat-Router wertet eine nur aus Leerraum bestehende Modellantwort nicht als Erfolg. Ein API-Test mit zwei lokalen HTTP-Testdiensten prüft die Ausweichroute, die tatsächliche Weitergabe des Auftrags und getrennte Zugangsdaten. Kein externes Modell wurde aufgerufen. |
+
+| 82 | Provider-Antworten über 1 MiB werden abgelehnt, auch wenn der abgeschnittene Anfang gültiges JSON ergibt. Echte lokale HTTP-Tests prüfen die bytegenaue Grenze und die anschließende Ausweichroute. Nicht erfolgreiche Antworten werden nicht eingelesen. |
+
+| 83 | Chromium sendet einen Chat über den echten Go-Prozess an einen getrennten lokalen Ollama-Protokoll-Testdienst. Geprüft sind Route, Modell, übergebener Text, fehlende fremde Zugangsdaten und sichtbare Antwort. Das ist keine echte Modellinferenz. |
+
+| 84 | Eine spät eintreffende Chatantwort löscht keinen inzwischen bearbeiteten Entwurf. Chromium hält eine echte lokale HTTP-Antwort zurück, prüft den unveränderten neuen Entwurf und gleicht den gesendeten Verlauf ab. |
+
+| 85 | Der Chat zeigt den Wartezustand und Fehler direkt am Sendebereich an. Chromium prüft eine echte lokale HTTP-503-Kette und erfolgreiche Wiederholung mit identischem Verlauf, ohne doppelten Eintrag oder verlorenen Entwurf. |
+
+| 86 | Ein Wechsel des Server-Zugriffstokens bricht eine laufende Chat-Anfrage ab. Chromium prüft den Browser- und Backend-Abbruch bis zum lokalen Modell-Testdienst sowie einen neuen Chat ohne alten Verlauf. |
+
+| 87 | Für eine hängende Chat-Anfrage gibt es zusätzlich zur Server-Frist ein 60-Sekunden-Limit im Browser. Chromium prüft den Grenzwert, den erhaltenen Entwurf und erneutes Senden ohne doppelten Eintrag. |
+
+| 88 | „Antwort abbrechen“ beendet eine laufende Chat-Anfrage, erhält den Text und führt den Fokus zum Senden zurück. Chromium prüft den Tastaturabbruch und das erneute Senden ohne zusätzlichen Verlaufseintrag der abgebrochenen Anfrage. |
+
+| 89 | Nach einem Abbruch ruft der Router keinen weiteren Provider auf und verwirft veraltete Antworten. Ein lokaler Go-Test prüft exakt einen Transportversuch und den expliziten Abbruchstatus. |
+
+| 90 | Die Chat-API akzeptiert genau ein vollständiges JSON-Dokument im Größenlimit. Ein Go-Test prüft gültigen Leerraum, ein zweites Dokument, ungültige Restdaten und ein zu großes Ende. Ungültige Eingaben erreichen keinen Provider. |
+
+| 91 | Der Chat prüft das JSON-Bytebudget auch für eine einzelne Nachricht. Ein JavaScript-Test deckt die exakte Grenze und ein Byte mehr ab; Chromium prüft lokal, dass ein übergroßer Entwurf erhalten bleibt, ohne einen HTTP-Aufruf auszulösen. |
+
+| 92 | HTTP 200 allein genügt im Chat nicht: Provider, Modell und Antworttext müssen vorhanden sein. Chromium prüft drei unvollständige Antworten ohne falschen Verlaufseintrag und eine danach erfolgreiche reale lokale Anfrage. |
+
+| 93 | Der Chat meldet nach erfolgreicher Antwort, wenn ältere Austausche nicht an das Modell gesendet wurden. Ein Chromium-Test mit 16 echten lokalen Chat-Aufrufen prüft den sichtbaren vollständigen Verlauf und die tatsächlich übergebenen 29 Nachrichten. |
+
+| 94 | Der Chat unterstützt Strg+Enter bzw. ⌘+Enter zum Senden, während Enter einen Zeilenumbruch erzeugt und laufende Texteingabekomposition unangetastet bleibt. Chromium prüft den mehrzeiligen Entwurf und genau einen echten Request per Strg+Enter. |
+
+| 95 | Der Chat exportiert bestätigte Austausche lokal als UTF-8-Text, auch solche außerhalb des Modellfensters. Chromium prüft mehrzeilige Inhalte, Ausschluss von ungesendetem Entwurf und Zugriffstoken, keinen neuen Modellaufruf und deaktivierten Export nach Sitzungswechsel. |
+
+| 96 | Die Modellliste zeigt nur Konfiguration; ein erfolgreicher Chat liefert einen getrennten Beleg für die aktuelle Sitzung. Chromium prüft, dass erneutes Auflisten keinen Modellaufruf verursacht, den Beleg nicht überschreibt und der Tokenwechsel ihn entfernt. |
+
+| 97 | Eine neue Verbindungsprüfung oder ein Tokenwechsel bricht die alte Provider-Abfrage ab. Der JavaScript-Test erzwingt verspätete Antworten in derselben und nach einer anderen Sitzung. Zusätzlich ist der Abruf auf zehn Sekunden begrenzt. |
+
+| 98 | Der gemeinsame Schutz für authentifizierte API-Routen setzt `Cache-Control: no-store` vor der Zugriffskontrolle. Go-Tests prüfen die Header für erfolgreiche und abgewiesene Modelllisten sowie für fehlerhafte Chat- und Roadmap-Antworten. |
+
+| 99 | Unvollständige Antworten der Modellliste gelten nicht als Nachweis, dass keine Routen konfiguriert sind. Chromium prüft drei unvollständige Antworten, einen gültigen leeren Katalog und die erneute echte Abfrage ohne LLM-Aufruf. |
+
+| 100 | Das Sprint-Gate prüft die lückenlose Reihenfolge und ob jeder Sprint einen konkreten Nachweistext im Laufprotokoll hat. Regressionen prüfen fehlende, doppelte, vertauschte und leere Einträge; der Abschlussmodus verlangt alle 100. |
+
+## Abschlussprüfung
+
+- Vollständigkeit des Protokolls: `python3 scripts/check-sprint-ledger.py --expected 100`.
+- Lokal: `scripts/sprint-gate.sh --browser` auf einem sauberen Git-Stand. Geprüft werden Go-Race-Tests, Vet, Build, Browser-Logik, Roadmap-Belege und Chromium mit lokalen HTTP-Diensten bei 390 px.
+- GitHub Actions sind ein separater Nachweis am exakten Stand des Draft-PRs.
+- Ein lokaler Modell-Testdienst ersetzt keine echte Inferenz. Die Freigabe auf `main`, ein Release, Android-Geräteabnahme und produktive M1-Abnahme sind nicht Teil dieses Laufs.
 
 ## Ablauf
 
