@@ -138,7 +138,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 84 | Eine spät eintreffende Chatantwort löscht keinen inzwischen bearbeiteten Entwurf. Chromium hält eine echte lokale HTTP-Antwort zurück, prüft den unveränderten neuen Entwurf und gleicht den gesendeten Verlauf ab. |
 
-Der **nächste** Sprint prüft die verständliche Rückmeldung direkt im Chat bei einer fehlgeschlagenen Modellantwort. Die restliche Reihenfolge
+| 85 | Der Chat zeigt den Wartezustand und Fehler direkt am Sendebereich an. Chromium prüft eine echte lokale HTTP-503-Kette und erfolgreiche Wiederholung mit identischem Verlauf, ohne doppelten Eintrag oder verlorenen Entwurf. |
+
+Der **nächste** Sprint prüft, ob ein Sitzungswechsel auch laufende Chat-Anfragen abbricht. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

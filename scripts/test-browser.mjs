@@ -1090,7 +1090,7 @@ try {
   await el('token').fill('');
   await stopApp('SIGTERM');
   const modelRequests=[];
-  let modelGate=null, notifyModelEntered=null;
+  let modelGate=null, notifyModelEntered=null, modelStatus=200;
   modelFixture=createHTTPServer(async (req,res)=>{
     const parts=[];
     for await(const piece of req)parts.push(piece);
@@ -1099,7 +1099,8 @@ try {
       payload:JSON.parse(Buffer.concat(parts).toString('utf8'))});
     notifyModelEntered?.();
     if(modelGate)await modelGate;
-    res.writeHead(200,{'content-type':'application/json'});
+    res.writeHead(modelStatus,{'content-type':'application/json'});
+    if(modelStatus!==200){res.end(JSON.stringify({error:'local fixture offline'}));return}
     res.end(JSON.stringify({choices:[{message:{content:'Antwort des lokalen Protokoll-Testdienstes'}}]}));
   }).listen(0,'127.0.0.1');
   await once(modelFixture,'listening');
@@ -1133,6 +1134,7 @@ try {
     await el('prompt').fill('Zweite Nachricht');
     await el('send').click();
     await enteredModel;
+    await el('chatStatus').filter({hasText:'Warte auf Modellantwort'}).waitFor();
     await el('prompt').fill('Mein neuer Entwurf');
     releaseModel();
     assert.equal((await waitingReply).status(),200);
@@ -1145,6 +1147,18 @@ try {
       {role:'user',content:'Zweite Nachricht'},
     ]);
   }finally{releaseModel();modelGate=null;notifyModelEntered=null}
+  assert.equal(await el('send').getAttribute('aria-describedby'),'chatStatus');
+  modelStatus=503;
+  await clickApi('send','/api/chat',503);
+  await el('chatStatus').filter({hasText:'Keine Modellroute hat geantwortet'}).waitFor();
+  assert.equal(await el('prompt').inputValue(),'Mein neuer Entwurf');
+  assert.equal(await el('history').locator('.msg').count(),2);
+  modelStatus=200;
+  await clickApi('send','/api/chat',200);
+  await el('chatStatus').filter({hasText:'Antwort von Ollama'}).waitFor();
+  assert.equal(await el('prompt').inputValue(),'');
+  assert.equal(await el('history').locator('.msg').count(),3);
+  assert.deepEqual(modelRequests.at(-1).payload.messages,modelRequests.at(-2).payload.messages);
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');
