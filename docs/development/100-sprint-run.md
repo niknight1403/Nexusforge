@@ -58,7 +58,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 44 | Die Einzelprüfung bricht beim Verlassen der Roadmap oder bei Tokenwechsel ab. Chromium hält echte Browseranfragen absichtlich an und prüft, dass weder alte Statusmeldungen noch Download-Schaltflächen zurückkehren. |
 
-Der **nächste** Sprint validiert Roadmap-Zeitstempel im Anzeigevertrag gegen das tatsächlich gespeicherte RFC-3339-Format. Die restliche Reihenfolge
+| 45 | Zeitstempel im Browser müssen einen RFC-3339-Zeitbezug und einen existierenden Kalendertag haben. Chromium verwirft z. B. den normalisierbaren 30. Februar und eine Uhrzeit ohne Offset, lässt aber die letzte echte Liste sichtbar. |
+
+Der **nächste** Sprint macht den privaten Neustartnachweis unabhängig von nicht beteiligten Datensätzen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -235,7 +235,10 @@ try {
   const invalidList=url=>url.origin===origin&&url.pathname==='/api/ecosystem/roadmap';
   let taskFixture=[savedTask,poison];
   await page.route(invalidList,route=>route.fulfill({json:{tasks:taskFixture}}));
-  for(const tasks of [taskFixture,[savedTask,savedTask],[savedTask,{...poison,created_at:savedTask.created_at,
+  for(const tasks of [taskFixture,[savedTask,savedTask],
+      [savedTask,{...poison,created_at:'2026-02-30T12:00:00Z'}],
+      [savedTask,{...poison,created_at:'2026-02-03 12:00:00'}],
+      [savedTask,{...poison,created_at:savedTask.created_at,
       blueprint:{...poison.blueprint,revision:'unpinned'}}]]){
     taskFixture=tasks;
     await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);

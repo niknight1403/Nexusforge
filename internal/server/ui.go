@@ -427,6 +427,15 @@ $('roadmapNext').onclick=()=>changeRoadmapPage(1);
 function clearRoadmapAccess(){
  resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
 }
+function validRoadmapTimestamp(value){
+ if(typeof value!=='string')return false;
+ const match=/^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+ if(!match||!Number.isFinite(Date.parse(value)))return false;
+ const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]);
+ const feb=y%4===0&&(y%100!==0||y%400===0)?29:28;
+ const end=[31,feb,31,30,31,30,31,31,30,31,30,31][m-1];
+ return y>0&&d>=1&&d<=end;
+}
 function validRoadmapResponse(data){
  if(!Array.isArray(data?.tasks)||data.tasks.length>1000)return false;
  const seen=new Set(), text=v=>typeof v==='string'&&v.trim().length>0;
@@ -434,7 +443,7 @@ function validRoadmapResponse(data){
  for(const t of data.tasks){
   const b=t?.blueprint;
   if(typeof t?.id!=='string'||!/^[a-f0-9]{64}$/.test(t.id)||seen.has(t.id)||t.status!=='planned'
-    ||typeof t.created_at!=='string'||!Number.isFinite(Date.parse(t.created_at))
+    ||!validRoadmapTimestamp(t.created_at)
     ||!repo(b?.source)||!repo(b.target)||b.source.toLowerCase()===b.target.toLowerCase()
     ||!text(b.category)||/[\r\n]/.test(b.category)||typeof b.revision!=='string'||!/^[a-f0-9]{40}$/.test(b.revision)
     ||b.status!=='investigation-required'||!text(b.prompt)||!Array.isArray(b.evidence)||b.evidence.length===0
