@@ -29,6 +29,23 @@ jobs:
           python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
           python3 scripts/test-litellm.py
       - run: go build -o nexusforge ./cmd/nexusforge
+      - run: docker build --tag nexusforge:ci .
+      - run: cp .env.example .env && docker compose config --quiet
+      - name: Validate LiteLLM Compose overlay with a non-secret placeholder
+        env:
+          LITELLM_MASTER_KEY: ci-only-placeholder-not-a-secret
+        run: docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model config --quiet
+  capability-browser:
+    # Playwright 1.58.2 has a supported Chromium build for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o nexusforge ./cmd/nexusforge
       - name: Test the capability review at 320px and 390px
         shell: bash
         run: |
@@ -37,9 +54,3 @@ jobs:
           npm install --prefix "$browser_dir" --no-audit --no-fund playwright@1.58.2
           "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium --only-shell
           PLAYWRIGHT_MODULE="$browser_dir/node_modules/playwright" node scripts/test-capability-ui.mjs "$PWD/nexusforge"
-      - run: docker build --tag nexusforge:ci .
-      - run: cp .env.example .env && docker compose config --quiet
-      - name: Validate LiteLLM Compose overlay with a non-secret placeholder
-        env:
-          LITELLM_MASTER_KEY: ci-only-placeholder-not-a-secret
-        run: docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model config --quiet
