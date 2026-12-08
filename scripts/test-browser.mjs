@@ -362,6 +362,34 @@ try {
     assert.equal(await selectedPrompt.getAttribute('aria-disabled'),null);
   }
   await selectedPrompt.click();
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText(value){
+      return new Promise((resolve,reject)=>{window.finishCopy={value,resolve,reject}});
+    }}});
+  });
+  for(const fails of [false,true]){
+    await el('copyPrompt').click();
+    assert.equal(await page.evaluate(()=>window.finishCopy.value),blueprint.prompt);
+    await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),blueprint:{...blueprint,steps:['Different while copying.']}}));
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await el('exportStatus').filter({hasText:'Der gespeicherte Auftrag hat sich geändert'}).waitFor();
+    await el('roadmapSearch').focus();
+    await page.evaluate(async reject=>{
+      const copy=window.finishCopy;delete window.finishCopy;
+      if(reject)copy.reject(new Error('Clipboard unavailable'));else copy.resolve();
+      await Promise.resolve();
+    },fails);
+    assert.match(await el('exportStatus').textContent(),/Der gespeicherte Auftrag hat sich geändert/);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'roadmapSearch');
+    await writeFile(taskPath,taskJson);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await selectedPrompt.click();
+  }
+  await el('copyPrompt').click();
+  await page.evaluate(()=>{window.finishCopy.reject(new Error('Clipboard unavailable'));delete window.finishCopy});
+  await el('exportStatus').filter({hasText:'Markierten Text manuell kopieren'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'exportPrompt');
+  await page.evaluate(()=>{delete navigator.clipboard});
   const invalidReceiptHeader=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
   await page.route(receiptPath,invalidReceiptHeader);
   try{

@@ -8,6 +8,8 @@ const last = ui.indexOf('// Keep the full', first);
 const resetStart = ui.indexOf("let roadmapSaveRequest=");
 const resetEnd = ui.indexOf("async function saveRoadmap", resetStart);
 assert.ok(resetStart >= 0 && resetEnd > resetStart);
+const previewState = ui.match(/^let matchGeneration=.*promptPreviewRevision=.*;$/m)?.[0];
+assert.ok(previewState);
 const accessStart = ui.indexOf("function clearRoadmapAccess()");
 const accessEnd = ui.indexOf("function validRoadmapTimestamp", accessStart);
 const loadStart = ui.indexOf("let roadmapLoadController=");
@@ -30,7 +32,7 @@ const context = vm.createContext({
   renderNetwork() {}, renderRepos() {},
   fetch: () => new Promise(resolve => inflight.push(resolve)),
 });
-vm.runInContext(ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(accessStart,accessEnd) + ui.slice(loadStart,loadEnd) + ui.slice(firstInput,lastInput), context);
+vm.runInContext(previewState + "\n" + ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(accessStart,accessEnd) + ui.slice(loadStart,loadEnd) + ui.slice(firstInput,lastInput), context);
 
 function setToken(token) {
   $("token").value = token;

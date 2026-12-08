@@ -100,7 +100,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 65 | Ein echter 404 oder ein bestätigter Inhaltswechsel bei der einzelnen Speicherprüfung sperrt sofort die Vorschau dieses Auftrags, ohne einen Listenabruf abzuwarten. Chromium prüft beide Antworten, die blockierte Tastaturaktion auch nach Filtern und erneute Auswahl nach Wiederherstellung. |
 
-Der **nächste** Sprint prüft, ob verzögerte Kopier-Rückmeldungen zu einer nicht mehr gültigen Vorschau durchdringen. Die restliche Reihenfolge
+| 66 | Verzögerte Kopiermeldungen betreffen nur die aktuelle Vorschau; ein später Clipboard-Fehler stiehlt keinen Fokus. Chromium koppelt einen verzögerten Clipboard-Testadapter an echte Speicheränderungen und prüft zusätzlich den weiterhin verfügbaren manuellen Kopierpfad. |
+
+Der **nächste** Sprint prüft, ob kontextuelle Beschreibungen beim Wechsel von gespeicherten zu frisch analysierten Prompts korrekt bleiben. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

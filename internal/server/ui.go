@@ -264,11 +264,11 @@ $('networkListToggle').onclick=()=>{networkListMode=!networkListMode;$('networkL
 $('networkInspect').onclick=()=>{if(selectedRepo){selectTab('hub');scanRepo(selectedRepo)}};
 refreshNetworkLanguages();renderNetwork();
 
-let matchGeneration=0, matchRequest=null;
+let matchGeneration=0, matchRequest=null, promptPreviewRevision=0, promptCopyAttempt=0;
 function clearMatchResults(){
  roadmapExportSnapshot=null;
  matchGeneration++;matchRequest?.abort();matchRequest=null;$('findMatches').disabled=false;
- $('matchResults').replaceChildren();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('matchStatus').textContent='Noch keine aktuelle Analyse.'}
+ $('matchResults').replaceChildren();promptPreviewRevision++;$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('matchStatus').textContent='Noch keine aktuelle Analyse.'}
 function refreshMatchProjects(){
  for(const id of ['matchSource','matchTarget']){
   const el=$(id),prev=el.value;
@@ -308,7 +308,7 @@ $('findMatches').onclick=async()=>{
    const meta=document.createElement('p');meta.textContent=item.category+' · Prüfung erforderlich · '+item.revision;
    const evidence=document.createElement('p');evidence.textContent=item.evidence.map(e=>e.dependency+' ('+e.path+')').join(', ');
    const steps=document.createElement('ol');for(const s of item.steps){const li=document.createElement('li');li.textContent=s;steps.append(li)}
-   const b=document.createElement('button');b.textContent='Prompt übernehmen';b.onclick=()=>{roadmapExportSnapshot=null;renderRoadmapExportFreshness();$('exportPrompt').value=item.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Entwicklungsauftrag ausgewählt.'};
+   const b=document.createElement('button');b.textContent='Prompt übernehmen';b.onclick=()=>{roadmapExportSnapshot=null;renderRoadmapExportFreshness();promptPreviewRevision++;$('exportPrompt').value=item.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Entwicklungsauftrag ausgewählt.'};
    const save=document.createElement('button');save.textContent='In Roadmap übernehmen';
    save.onclick=()=>saveRoadmap({source:item.source,target:item.target,need:item.category,revision:item.revision},save);
    card.append(title,meta,evidence,steps,b,save);$('matchResults').append(card)
@@ -316,7 +316,21 @@ $('findMatches').onclick=async()=>{
  }catch(e){if(gen===matchGeneration)$('matchStatus').textContent='Fehler: '+e.message}
  finally{if(gen===matchGeneration){btn.disabled=false;matchRequest=null}}
 };
-$('copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText($('exportPrompt').value);$('exportStatus').textContent='Kopiert.'}catch(e){$('exportPrompt').focus();$('exportPrompt').select();$('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markierten Text manuell kopieren.'}};
+$('copyPrompt').onclick=async()=>{
+ const preview=$('exportPrompt'),button=$('copyPrompt'),value=preview.value;
+ if(button.disabled||!value)return;
+ const revision=promptPreviewRevision, attempt=++promptCopyAttempt;
+ const current=()=>revision===promptPreviewRevision&&attempt===promptCopyAttempt&&!$('matchPanel').hidden;
+ try{
+  await navigator.clipboard.writeText(value);
+  if(current())$('exportStatus').textContent='Kopiert.';
+ }catch(e){
+  if(!current())return;
+  if(document.activeElement===button){preview.focus();preview.select();
+   $('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markierten Text manuell kopieren.';
+  }else $('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markiere den Prompt zum manuellen Kopieren.';
+ }
+};
 $('handoffChat').onclick=()=>{if(!$('exportPrompt').value)return;if($('prompt').value.trim()&&!window.confirm('Vorhandenen Chatentwurf ersetzen?'))return;$('prompt').value=$('exportPrompt').value;selectTab('chat');$('prompt').focus()};
 
 let roadmapGeneration=0, accessGeneration=0, roadmapTasks=null, roadmapPage=0;
@@ -453,7 +467,7 @@ function recheckRoadmapPrompt(tasks){
 function invalidateRoadmapPrompt(id){
  if(roadmapExportSnapshot?.id!==id)return;
  roadmapExportSnapshot=null;
- $('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;
+ promptPreviewRevision++;$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;
  $('exportStatus').textContent='Der gespeicherte Auftrag hat sich geändert oder fehlt. Lade die Aufgaben erneut und wähle einen aktuellen Auftrag.';
  renderRoadmapExportFreshness();
 }
@@ -461,7 +475,7 @@ function openStoredRoadmapPrompt(task){
  if(outdatedRoadmapIDs.has(task.id))return;
  const b=task.blueprint, preview=$('exportPrompt');
  roadmapExportSnapshot=task;
- preview.value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;
+ promptPreviewRevision++;preview.value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;
  $('exportStatus').textContent='Gespeicherter Auftrag: '+b.source+' → '+b.target+'. Noch nicht an den Chat übergeben.';
  preview.setAttribute('aria-describedby','exportStatus exportFreshness');renderRoadmapExportFreshness();preview.focus();
 }
@@ -500,7 +514,7 @@ function changeRoadmapPage(delta){
 $('roadmapPrevious').onclick=()=>changeRoadmapPage(-1);
 $('roadmapNext').onclick=()=>changeRoadmapPage(1);
 function clearRoadmapAccess(){
- roadmapExportSnapshot=null;roadmapListStale=false;$('exportFreshness').hidden=true;$('exportFreshness').textContent='';cancelRoadmapLoad();resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
+ roadmapExportSnapshot=null;roadmapListStale=false;$('exportFreshness').hidden=true;$('exportFreshness').textContent='';cancelRoadmapLoad();resetRoadmapSave();resetRoadmapList();promptPreviewRevision++;$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
 }
 function validRoadmapTimestamp(value){
  if(typeof value!=='string')return false;
