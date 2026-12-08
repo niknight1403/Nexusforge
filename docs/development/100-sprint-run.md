@@ -56,7 +56,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 43 | Nach erfolgreicher Einzelprüfung lässt sich ein minimaler JSON-Beleg speichern, ohne Prompt, Zugangsdaten oder Agentenstatus. Chromium prüft den tatsächlichen Download und exakte erlaubte Felder. |
 
-Der **nächste** Sprint ergänzt die unabhängige Regressionsprüfung gegen veraltete Einzelbelege bei einem Zugriffs- und Ansichtswechsel, ohne die gespeicherte Roadmap anzufassen. Die restliche Reihenfolge
+| 44 | Die Einzelprüfung bricht beim Verlassen der Roadmap oder bei Tokenwechsel ab. Chromium hält echte Browseranfragen absichtlich an und prüft, dass weder alte Statusmeldungen noch Download-Schaltflächen zurückkehren. |
+
+Der **nächste** Sprint validiert Roadmap-Zeitstempel im Anzeigevertrag gegen das tatsächlich gespeicherte RFC-3339-Format. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
