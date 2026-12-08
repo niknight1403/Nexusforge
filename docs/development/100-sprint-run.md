@@ -22,7 +22,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 12 | Betriebsanleitung trennt lokales Gate, CI-Container, echten GitHub-Test und Zielserver. Pfade, Token, Datenvolume und Fehlerfälle gegen Code und Workflow abgeglichen. |
 
-Der **nächste** Sprint prüft gespeicherte Roadmap-Inhalte beim Lesen gegen dieselben Regeln wie beim Speichern. Die restliche Reihenfolge
+| 13 | Dieselben Blueprint-Regeln gelten beim Speichern, Lesen und Wiederholen. Drei beschädigte Datensätze mit unveränderter ID abgewiesen, ohne sie zu überschreiben. |
+
+Der **nächste** Sprint bindet die Wiederanlaufprüfung an einen vor dem Neustart gespeicherten Nachweis. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
