@@ -814,7 +814,8 @@ try {
     await el('findMatches').click();
     await statusText('matchStatus','Ungültige Kandidatenantwort');
     assert.equal(await el('matchResults').locator('article').count(),0);
-    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+    assert.match(await el('exportOrigin').textContent(),/Gespeicherter Auftrag/);
   }
   candidatesBody={...acceptedCandidates,candidates:[]};
   await el('findMatches').click();
@@ -1001,6 +1002,12 @@ try {
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   assert.equal(await el('roadmapList').locator('article').count(),1);
   await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  await el('hubTab').click();
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
+  await el('matchTab').click();
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  assert.match(await el('exportOrigin').textContent(),/Gespeicherter Auftrag/);
+  assert.equal(await el('handoffChat').isEnabled(),true);
   await el('hubTab').click();
   const denyInventory=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
   await page.route(repositoriesPath,denyInventory);

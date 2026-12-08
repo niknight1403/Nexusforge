@@ -128,7 +128,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 79 | Ein Wechsel des Server-Zugriffstokens bricht den alten Inventarabruf ab. Der Browser prüft den Netzwerkabbruch, das Ende des Ladezustands und eine intakte neue Sitzung; der JavaScript-Test prüft die Freigabe des alten Controllers. |
 
-Der **nächste** Sprint prüft, ob ein erfolgreicher Inventarabruf eine unabhängig gespeicherte Roadmap-Vorschau unnötig verwirft. Die restliche Reihenfolge
+| 80 | Eine erfolgreich aktualisierte GitHub-Projektliste lässt eine unabhängig geladene Roadmap-Vorschau stehen. Chromium prüft, dass derselbe Prompt bei HTTP 200 erhalten bleibt und beim anschließenden echten HTTP 401 dennoch entfernt wird. |
+
+Der **nächste** Sprint überprüft den lokalen Nachweis des LLM-Fallbacks, ohne externe Modellkonten oder Produktion zu verwenden. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

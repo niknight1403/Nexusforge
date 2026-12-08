@@ -100,9 +100,9 @@ function validInventory(d){
  }
  return true;
 }
-function replaceInventory(next){
+function replaceInventory(next,keepSaved=false){
  cancelScan();repositories=next;selectedRepo=null;networkPage=0;repoPage=0;
- clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
+ clearMatchResults(keepSaved);refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';
 }
 function clearProjectAccess(){
@@ -128,7 +128,7 @@ $('syncRepos').onclick=async()=>{
   const d=await request('/api/ecosystem/repositories',undefined,controller.signal);
   if(generation!==accessGeneration)return;
   if(!validInventory(d))throw Error('Ungültige Inventarantwort');
-  replaceInventory(d.repositories);
+  replaceInventory(d.repositories,true);
   status.textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');
  }catch(e){
   if(generation!==accessGeneration)return;
