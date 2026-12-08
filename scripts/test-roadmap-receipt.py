@@ -28,6 +28,8 @@ class ReceiptTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.receipt = Path(self.temp.name) / "receipt.json"
         self.tasks = [copy.deepcopy(TASK)]
+        self.single_task = copy.deepcopy(TASK)
+        self.list_unavailable = False
         self.calls = []
         test = self
 
@@ -54,6 +56,10 @@ class ReceiptTest(unittest.TestCase):
                     payload = {"manifest_found": True, "candidates": [BLUEPRINT]}
                 elif path == "/api/ecosystem/roadmap":
                     payload = {"tasks": test.tasks}
+                    status = 503 if test.list_unavailable else 200
+                elif path == "/api/ecosystem/roadmap/" + TASK["id"]:
+                    payload = test.single_task
+                    status = 404 if payload is None else 200
                 else:
                     status = 404
                 body = json.dumps(payload).encode()
@@ -93,12 +99,13 @@ class ReceiptTest(unittest.TestCase):
     def verify(self, code):
         result = self.cli("--verify-receipt")
         self.assertEqual(result.returncode, code, result.stderr)
-        self.assertEqual(self.calls, [("GET", "/api/ecosystem/roadmap", True)])
+        self.assertEqual(self.calls, [("GET", "/api/ecosystem/roadmap/" + TASK["id"], True)])
         self.calls.clear()
 
     def test_round_trip_accepts_reordered_keys_without_rediscovery(self):
         self.record()
-        self.tasks = [dict(reversed(list(TASK.items())))]
+        self.single_task = dict(reversed(list(TASK.items())))
+        self.list_unavailable = True
         self.verify(0)
 
     def test_same_id_with_changed_content_is_rejected(self):
@@ -110,13 +117,13 @@ class ReceiptTest(unittest.TestCase):
                     changed["blueprint"]["evidence"].clear()
                 else:
                     changed[field] = "changed"
-                self.tasks = [changed]
+                self.single_task = changed
                 self.verify(1)
 
-    def test_missing_and_duplicate_task_are_rejected(self):
+    def test_missing_and_wrong_id_are_rejected(self):
         self.record()
-        for tasks in ([], [TASK, TASK]):
-            self.tasks = tasks
+        for value in (None, {**TASK, "id": "c" * 64}):
+            self.single_task = value
             self.verify(1)
 
     def test_missing_malformed_and_oversized_receipt_stop_before_network(self):

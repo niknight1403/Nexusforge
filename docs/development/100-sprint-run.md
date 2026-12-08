@@ -50,7 +50,19 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 40 | Eine Speicherbestätigung gilt nur für die angefragte Quelle, das Ziel, die Kategorie und die gepinnte Revision. Chromium erhält HTTP 200 für einen anderen Commit, meldet keine Speicherung und bestätigt erst die passende Wiederholungsantwort. |
 
-Der **nächste** Sprint macht den Abruf eines bereits gespeicherten einzelnen Auftrags unabhängig von einer vollständigen Roadmap-Liste. Die restliche Reihenfolge
+| 41 | Autorisierte Einzelabfrage liefert den unveränderten Auftrag, auch wenn ein fremder Listeneintrag beschädigt ist. Go prüft Authentifizierung, Fehlerschlüssel, nicht vorhandene/beeinträchtigte Datensätze, Symlinks und den nicht zwischenspeicherbaren Beleg. |
+
+| 42 | Eine Roadmap-Karte kann ihren Speicherbeleg ausdrücklich prüfen, ohne einen Auftrag zu starten. Chromium bestätigt den realen GET-Beleg bei gleichzeitig defektem anderem Eintrag und blockierter Listenaktualisierung. |
+
+| 43 | Nach erfolgreicher Einzelprüfung lässt sich ein minimaler JSON-Beleg speichern, ohne Prompt, Zugangsdaten oder Agentenstatus. Chromium prüft den tatsächlichen Download und exakte erlaubte Felder. |
+
+| 44 | Die Einzelprüfung bricht beim Verlassen der Roadmap oder bei Tokenwechsel ab. Chromium hält echte Browseranfragen absichtlich an und prüft, dass weder alte Statusmeldungen noch Download-Schaltflächen zurückkehren. |
+
+| 45 | Zeitstempel im Browser müssen einen RFC-3339-Zeitbezug und einen existierenden Kalendertag haben. Chromium verwirft z. B. den normalisierbaren 30. Februar und eine Uhrzeit ohne Offset, lässt aber die letzte echte Liste sichtbar. |
+
+| 46 | Der private Neustartnachweis liest nur den exakten Auftrag und vergleicht weiterhin dessen gesamten Hash. Lokale HTTP-/Subprozess-Tests prüfen 503 für die übrige Liste, abweichenden Inhalt, falsche ID und fehlenden Auftrag ohne Wiederanlage. |
+
+Der **nächste** Sprint hält fehlgeschlagene oder unterbrochene lokale Prüfungen im Bedienhinweis klar von tatsächlichen Live-Belegen getrennt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

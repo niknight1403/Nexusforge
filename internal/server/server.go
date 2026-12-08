@@ -87,6 +87,7 @@ func (a *API) Handler() http.Handler {
  mux.HandleFunc("GET /api/ecosystem/scan", a.protected(a.scanRepository))
  mux.HandleFunc("GET /api/ecosystem/candidates", a.protected(a.integrationCandidates))
  mux.HandleFunc("GET /api/ecosystem/roadmap", a.protected(a.listRoadmap))
+ mux.HandleFunc("GET /api/ecosystem/roadmap/{id}", a.protected(a.getRoadmapTask))
  mux.HandleFunc("POST /api/ecosystem/roadmap", a.protected(a.acceptRoadmap))
  mux.HandleFunc("GET /api/dot/portfolio", a.dotProtected(a.dotPortfolio))
  mux.HandleFunc("POST /api/dot/cleanup/plan", a.dotProtected(a.dotCleanupPlan))

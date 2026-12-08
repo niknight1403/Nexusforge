@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -138,6 +138,49 @@ try {
   assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   await statusText('roadmapList', blueprint.revision);
+  const exportReceipt=el('roadmapList').getByRole('button',{name:'Prüfbeleg als JSON speichern'});
+  assert.equal(await exportReceipt.isVisible(),false);
+  const unreadablePath=join(storage,'roadmap','b'.repeat(64)+'.json');
+  await writeFile(unreadablePath,'{}',{mode:0o600});
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',503);
+  await statusText('roadmapStatus','Letzter geladener Stand sichtbar');
+  const lookup=page.waitForResponse(response=>response.url()===origin+'/api/ecosystem/roadmap/'+id&&response.request().method()==='GET');
+  await el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'}).click();
+  assert.equal((await lookup).status(),200);
+  await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
+  assert.match(await el('roadmapReceipt-'+id).textContent(),/Keine Ausführung/);
+  const downloadWait=page.waitForEvent('download');
+  await exportReceipt.click();
+  const checkedDownload=await downloadWait;
+  assert.equal(checkedDownload.suggestedFilename(),'nexusforge-beleg-'+id.slice(0,12)+'.json');
+  const receiptJSON=JSON.parse(await readFile(await checkedDownload.path(),'utf8'));
+  assert.deepEqual(receiptJSON,{schema:'nexusforge-roadmap-receipt/v1',id,status:'planned',
+    created_at:'2026-01-01T00:00:00Z',source:blueprint.source,target:blueprint.target,
+    category:blueprint.category,revision:blueprint.revision,evidence:'stored-task-only'});
+
+  const receiptPath=origin+'/api/ecosystem/roadmap/'+id;
+  for(const leave of [async()=>el('hubTab').click(),async()=>el('token').fill('changed-token')]){
+    let release,done;
+    const held=new Promise(resolve=>{release=resolve});
+    const finishing=new Promise(resolve=>{done=resolve});
+    const deliver=async route=>{try{await held;await route.fulfill({json:JSON.parse(taskJson)})}catch{}finally{done()}};
+    await page.route(receiptPath,deliver);
+    const started=page.waitForRequest(request=>request.url()===receiptPath);
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===receiptPath});
+    try{
+      await el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'}).click();
+      await started;
+      await leave();
+      await aborted;
+    }finally{release();await finishing;await page.unroute(receiptPath,deliver)}
+    await el('matchTab').click();
+    assert.equal(await exportReceipt.isVisible(),false);
+    assert.doesNotMatch(await el('roadmapList').textContent(),/Speicherung bestätigt|Prüfe einzelnen Beleg/);
+  }
+  await el('token').fill(token);
+  await rm(unreadablePath);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await statusText('roadmapStatus','1 gespeicherte Aufgaben');
   await writeFile(taskPath, '{}');
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 503);
   await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');
@@ -192,7 +235,10 @@ try {
   const invalidList=url=>url.origin===origin&&url.pathname==='/api/ecosystem/roadmap';
   let taskFixture=[savedTask,poison];
   await page.route(invalidList,route=>route.fulfill({json:{tasks:taskFixture}}));
-  for(const tasks of [taskFixture,[savedTask,savedTask],[savedTask,{...poison,created_at:savedTask.created_at,
+  for(const tasks of [taskFixture,[savedTask,savedTask],
+      [savedTask,{...poison,created_at:'2026-02-30T12:00:00Z'}],
+      [savedTask,{...poison,created_at:'2026-02-03 12:00:00'}],
+      [savedTask,{...poison,created_at:savedTask.created_at,
       blueprint:{...poison.blueprint,revision:'unpinned'}}]]){
     taskFixture=tasks;
     await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
