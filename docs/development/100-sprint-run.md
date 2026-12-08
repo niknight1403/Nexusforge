@@ -60,7 +60,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 45 | Zeitstempel im Browser müssen einen RFC-3339-Zeitbezug und einen existierenden Kalendertag haben. Chromium verwirft z. B. den normalisierbaren 30. Februar und eine Uhrzeit ohne Offset, lässt aber die letzte echte Liste sichtbar. |
 
-Der **nächste** Sprint macht den privaten Neustartnachweis unabhängig von nicht beteiligten Datensätzen. Die restliche Reihenfolge
+| 46 | Der private Neustartnachweis liest nur den exakten Auftrag und vergleicht weiterhin dessen gesamten Hash. Lokale HTTP-/Subprozess-Tests prüfen 503 für die übrige Liste, abweichenden Inhalt, falsche ID und fehlenden Auftrag ohne Wiederanlage. |
+
+Der **nächste** Sprint hält fehlgeschlagene oder unterbrochene lokale Prüfungen im Bedienhinweis klar von tatsächlichen Live-Belegen getrennt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
