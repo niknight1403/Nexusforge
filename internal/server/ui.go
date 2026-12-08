@@ -140,8 +140,19 @@ async function scanRepo(r){
   const d=await request('/api/ecosystem/scan?repository='+encodeURIComponent(name),undefined,controller.signal);
   if(generation!==scanGeneration)return;
   renderManifest(name,d);
- }catch(e){if(generation===scanGeneration)$('scanStatus').textContent=timedOut?'Zeitlimit der Manifest-Analyse erreicht. Erneut versuchen.':e.status===401||e.status===403?'Zugriff verweigert. Prüfe den Server-Zugriffstoken.':e.message==='Ungültige Manifest-Antwort'?e.message:'Manifest-Analyse fehlgeschlagen. Erneut versuchen.'}
- finally{clearTimeout(deadline);if(generation===scanGeneration){activeScan=null;$('scanResult').setAttribute('aria-busy','false')}}
+ }catch(e){
+  if(generation!==scanGeneration)return;
+  if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===$('scanHeading');
+   $('repoSearch').value='';$('networkSearch').value='';
+   replaceInventory([]);clearRoadmapAccess();
+   $('inventoryStatus').textContent='Zugriff verweigert. Projekte erneut synchronisieren.';
+   $('roadmapStatus').textContent='Zugriff verweigert. Lade die Aufgaben nach erneuter Anmeldung.';
+   $('scanPanel').hidden=false;
+   $('scanStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
+  }else $('scanStatus').textContent=timedOut?'Zeitlimit der Manifest-Analyse erreicht. Erneut versuchen.':e.message==='Ungültige Manifest-Antwort'?e.message:'Manifest-Analyse fehlgeschlagen. Erneut versuchen.';
+ }finally{clearTimeout(deadline);if(generation===scanGeneration){activeScan=null;$('scanResult').setAttribute('aria-busy','false')}}
 }
 
 function renderManifest(name,snapshot){

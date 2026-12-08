@@ -120,7 +120,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 75 | Der benannte Manifest-Ergebnisbereich kennzeichnet seinen Ladezustand maschinenlesbar und setzt ihn bei Tabwechsel, Zeitlimit und Erfolg zurück. Chromium prüft den vollständigen Zustandswechsel. Eine native TalkBack-Abnahme ist separat offen. |
 
-Der **nächste** Sprint prüft den Umgang mit einem abgewiesenen Zugriff beim Manifest-Abruf. Die restliche Reihenfolge
+| 76 | Ein serverseitig abgewiesener Manifest-Abruf entfernt zwischengespeicherte Projekt- und Roadmap-Daten und führt den Fokus zum Zugriffsfeld zurück. Chromium prüft echten HTTP 401 und das autorisierte Neuladen. |
+
+Der **nächste** Sprint überprüft, ob die Inventar-Synchronisierung nach einem Zugriffsfehler dieselben Daten zurücksetzt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
