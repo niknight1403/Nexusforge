@@ -29,6 +29,14 @@ jobs:
           python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
           python3 scripts/test-litellm.py
       - run: go build -o nexusforge ./cmd/nexusforge
+      - name: Test the capability review at 320px and 390px
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_dir="$RUNNER_TEMP/nexusforge-browser"
+          npm install --prefix "$browser_dir" --no-audit --no-fund playwright@1.58.2
+          "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium --only-shell
+          PLAYWRIGHT_MODULE="$browser_dir/node_modules/playwright" node scripts/test-capability-ui.mjs "$PWD/nexusforge"
       - run: docker build --tag nexusforge:ci .
       - run: cp .env.example .env && docker compose config --quiet
       - name: Validate LiteLLM Compose overlay with a non-secret placeholder

@@ -37,7 +37,7 @@ const context = vm.createContext({
   $, AbortController, setTimeout, clearTimeout, accessGeneration: 0, roadmapGeneration: 0, roadmapExportSnapshot: null, roadmapListStale: false, scanGeneration: 0, scanning: false,
   repositories: [], selectedRepo: null, repoPage: 0, messages: [],
   sessionStorage: { setItem() {}, removeItem() {} },
-  cancelScan() {}, resetRoadmapList() {}, clearMatchResults() {}, refreshMatchProjects() {}, refreshNetworkLanguages() {},
+  cancelScan() {}, resetCapabilities() {}, resetRoadmapList() {}, clearMatchResults() {}, refreshMatchProjects() {}, refreshNetworkLanguages() {},
   renderNetwork() {}, renderRepos() {},
   fetch: (_path,{signal}) => new Promise(resolve => {signals.push(signal);inflight.push(resolve)}),
 });

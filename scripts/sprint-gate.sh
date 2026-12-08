@@ -38,6 +38,7 @@ python3 scripts/check-sprint-ledger.py --self-test
 if [[ "$browser" == requested ]]; then
   node scripts/test-browser.mjs "$scratch/nexusforge"
   node scripts/test-dot-ui.mjs
+  node scripts/test-capability-ui.mjs "$scratch/nexusforge"
   browser=pass
 fi
 require_clean
