@@ -974,13 +974,25 @@ try {
   await el('matchTab').click();
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   assert.equal(await el('roadmapList').locator('article').count(),1);
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
   await el('hubTab').click();
-  inventoryStatus=401;
-  await clickApi('syncRepos', '/api/ecosystem/repositories', 401);
-  await statusText('inventoryStatus','Zugriff verweigert');
-  assert.equal(await el('repoList').locator('article').count(),0);
-  assert.equal(await el('matchSource').locator('option').count(),1);
+  const denyInventory=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
+  await page.route(repositoriesPath,denyInventory);
+  try{
+    await el('syncRepos').focus();
+    const denied=page.waitForResponse(response=>response.url()===repositoriesPath);
+    await page.keyboard.press('Enter');
+    assert.equal((await denied).status(),401);
+    await el('inventoryStatus').filter({hasText:'Zugriff verweigert'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'token');
+    assert.equal(await el('repoList').locator('article').count(),0);
+    assert.equal(await el('matchSource').locator('option').count(),1);
+    assert.equal(await el('roadmapList').locator('article').count(),0);
+    assert.equal(await el('exportOrigin').textContent(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+  }finally{await page.unroute(repositoriesPath,denyInventory)}
   await el('matchTab').click();
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await page.unroute(repositoriesPath);
   await page.unroute(candidatesPath);
   await page.unroute(roadmapPath);

@@ -122,7 +122,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 76 | Ein serverseitig abgewiesener Manifest-Abruf entfernt zwischengespeicherte Projekt- und Roadmap-Daten und führt den Fokus zum Zugriffsfeld zurück. Chromium prüft echten HTTP 401 und das autorisierte Neuladen. |
 
-Der **nächste** Sprint überprüft, ob die Inventar-Synchronisierung nach einem Zugriffsfehler dieselben Daten zurücksetzt. Die restliche Reihenfolge
+| 77 | Ein abgewiesener Inventarabruf nutzt denselben Reset wie die Manifest-Analyse und entfernt Projektliste, Roadmap sowie Prompt-Herkunft. Chromium prüft echten HTTP 401, Tastaturfokus und autorisiertes Wiederladen. |
+
+Der **nächste** Sprint prüft ein Zeitlimit für einen hängenden Inventarabruf. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

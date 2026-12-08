@@ -105,6 +105,12 @@ function replaceInventory(next){
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';
 }
+function clearProjectAccess(){
+ $('repoSearch').value='';$('networkSearch').value='';
+ replaceInventory([]);clearRoadmapAccess();
+ $('inventoryStatus').textContent='Zugriff verweigert. Projekte erneut synchronisieren.';
+ $('roadmapStatus').textContent='Zugriff verweigert. Lade die Aufgaben nach erneuter Anmeldung.';
+}
 $('syncRepos').onclick=async()=>{
  const b=$('syncRepos'), status=$('inventoryStatus'), generation=accessGeneration;
  if(b.disabled)return;
@@ -118,8 +124,10 @@ $('syncRepos').onclick=async()=>{
  }catch(e){
   if(generation!==accessGeneration)return;
   if(e.status===401||e.status===403){
-   $('repoSearch').value='';$('networkSearch').value='';replaceInventory([]);
+   const restoreFocus=document.activeElement===b||document.activeElement===document.body;
+   clearProjectAccess();
    status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
   }
   else{
    const detail=e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
@@ -144,10 +152,7 @@ async function scanRepo(r){
   if(generation!==scanGeneration)return;
   if(e.status===401||e.status===403){
    const restoreFocus=document.activeElement===$('scanHeading');
-   $('repoSearch').value='';$('networkSearch').value='';
-   replaceInventory([]);clearRoadmapAccess();
-   $('inventoryStatus').textContent='Zugriff verweigert. Projekte erneut synchronisieren.';
-   $('roadmapStatus').textContent='Zugriff verweigert. Lade die Aufgaben nach erneuter Anmeldung.';
+   clearProjectAccess();
    $('scanPanel').hidden=false;
    $('scanStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
    if(restoreFocus)$('token').focus();
