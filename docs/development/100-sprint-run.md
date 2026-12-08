@@ -102,7 +102,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 66 | Verzögerte Kopiermeldungen betreffen nur die aktuelle Vorschau; ein später Clipboard-Fehler stiehlt keinen Fokus. Chromium koppelt einen verzögerten Clipboard-Testadapter an echte Speicheränderungen und prüft zusätzlich den weiterhin verfügbaren manuellen Kopierpfad. |
 
-Der **nächste** Sprint prüft, ob kontextuelle Beschreibungen beim Wechsel von gespeicherten zu frisch analysierten Prompts korrekt bleiben. Die restliche Reihenfolge
+| 67 | Die fokussierbare Prompt-Vorschau unterscheidet dauerhaft gespeicherten Auftrag und ungespeicherten Untersuchungsvorschlag, unabhängig von Kopiermeldungen. Chromium prüft den Tastaturwechsel nach einem echten Speicherfehler, das Ausblenden der alten Warnung und die unveränderte Herkunft nach Listenabgleich. |
+
+Der **nächste** Sprint prüft, ob Eingaben in der Kandidatenanalyse eine unabhängige Roadmap-Vorschau unnötig verwerfen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
