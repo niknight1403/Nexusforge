@@ -78,7 +78,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 54 | Der Roadmap-Listenabruf bricht nach zehn Sekunden ohne vollständige Antwort ab. Chromium stellt die Browseruhr gezielt weiter, bestätigt echten Netzwerkabbruch, erhaltene Altdaten und erfolgreichen erneuten Abruf. |
 
-Der **nächste** Sprint prüft ein eigenes Zeitlimit für den Einzelbeleg und bewahrt dabei dessen getrennten Ergebnisstatus. Die restliche Reihenfolge
+| 55 | Die Einzelprüfung bricht nach zehn Sekunden ohne vollständige Antwort ab, ohne einen Beleg freizugeben oder den Listenstatus zu ändern. Chromium prüft den Netzwerkabbruch und eine nachfolgende echte erfolgreiche Einzelprüfung. |
+
+Der **nächste** Sprint verbessert die Tastaturnavigation nach verweigertem Listenabruf. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

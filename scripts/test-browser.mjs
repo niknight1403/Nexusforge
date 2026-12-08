@@ -221,6 +221,27 @@ try {
   await statusText('roadmapStatus','Zeitlimit beim Laden erreicht. Letzter geladener Stand sichtbar.');
   assert.equal(await el('roadmapList').locator('article').count(),1);
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  let unblockReceipt,finishReceipt,sawHeldReceipt=false;
+  const receiptHeld=new Promise(resolve=>{unblockReceipt=resolve});
+  const receiptFinished=new Promise(resolve=>{finishReceipt=resolve});
+  const stallReceipt=async route=>{sawHeldReceipt=true;try{await receiptHeld;await route.fulfill({json:JSON.parse(taskJson)})}catch{}finally{finishReceipt()}};
+  await page.route(receiptPath,stallReceipt);
+  const timedReceiptButton=el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'});
+  try{
+    const received=page.waitForRequest(request=>request.url()===receiptPath);
+    await timedReceiptButton.click();
+    await received;
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===receiptPath});
+    await page.clock.fastForward(10001);
+    await aborted;
+    await statusText('roadmapReceipt-'+id,'Zeitlimit der Speicherprüfung erreicht. Kein Beleg.');
+    assert.equal(await timedReceiptButton.isEnabled(),true);
+    assert.equal(await exportReceipt.isVisible(),false);
+    await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  }finally{unblockReceipt();if(sawHeldReceipt)await receiptFinished;await page.unroute(receiptPath,stallReceipt)}
+  await timedReceiptButton.click();
+  await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
+  assert.equal(await exportReceipt.isVisible(),true);
   const secondBlueprint={...blueprint,target:'fixture/second'};
   const secondID=createHash('sha256').update([secondBlueprint.source,secondBlueprint.target,secondBlueprint.revision,secondBlueprint.category].join('\n')).digest('hex');
   const secondPath=join(storage,'roadmap',secondID+'.json');

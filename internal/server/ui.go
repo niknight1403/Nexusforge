@@ -343,6 +343,8 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
  const current=()=>accessGen===accessGeneration&&roadmapReceiptRequest===active&&status.isConnected;
  exportButton.hidden=true;exportButton.onclick=null;
  status.textContent='Prüfe einzelnen Beleg …';
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
  try{
   const result=await request('/api/ecosystem/roadmap/'+encodeURIComponent(task.id),undefined,controller.signal);
   if(!current())return;
@@ -359,7 +361,8 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
   exportButton.hidden=false;
  }catch(e){
   if(!current())return;
-  if(e.status===401||e.status===403){
+  if(timedOut)status.textContent='Zeitlimit der Speicherprüfung erreicht. Kein Beleg.';
+  else if(e.status===401||e.status===403){
    const restoreFocus=document.activeElement===button||document.activeElement===document.body;
    clearRoadmapAccess();
    $('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
@@ -369,6 +372,7 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
   else if(e.status===503)status.textContent='Speicherprüfung derzeit nicht verfügbar. Kein Beleg.';
   else status.textContent='Beleg konnte nicht verifiziert werden.';
  }finally{
+  clearTimeout(deadline);
   if(current()){roadmapReceiptRequest=null;button.disabled=false}
  }
 }
