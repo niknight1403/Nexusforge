@@ -158,7 +158,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 94 | Der Chat unterstützt Strg+Enter bzw. ⌘+Enter zum Senden, während Enter einen Zeilenumbruch erzeugt und laufende Texteingabekomposition unangetastet bleibt. Chromium prüft den mehrzeiligen Entwurf und genau einen echten Request per Strg+Enter. |
 
-Der **nächste** Sprint ergänzt einen lokalen Textexport des sichtbaren Chatverlaufs. Die restliche Reihenfolge
+| 95 | Der Chat exportiert bestätigte Austausche lokal als UTF-8-Text, auch solche außerhalb des Modellfensters. Chromium prüft mehrzeilige Inhalte, Ausschluss von ungesendetem Entwurf und Zugriffstoken, keinen neuen Modellaufruf und deaktivierten Export nach Sitzungswechsel. |
+
+Der **nächste** Sprint prüft, ob der Modellstatus zwischen reiner Konfiguration und einem bereits lokal beobachteten Chat-Erfolg unterscheidet. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
