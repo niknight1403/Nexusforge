@@ -215,8 +215,10 @@ $('networkListToggle').onclick=()=>{networkListMode=!networkListMode;$('networkL
 $('networkInspect').onclick=()=>{if(selectedRepo){selectTab('hub');scanRepo(selectedRepo)}};
 refreshNetworkLanguages();renderNetwork();
 
-let matchGeneration=0;
-function clearMatchResults(){matchGeneration++;$('matchResults').replaceChildren();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('matchStatus').textContent='Noch keine aktuelle Analyse.'}
+let matchGeneration=0, matchRequest=null;
+function clearMatchResults(){
+ matchGeneration++;matchRequest?.abort();matchRequest=null;$('findMatches').disabled=false;
+ $('matchResults').replaceChildren();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('matchStatus').textContent='Noch keine aktuelle Analyse.'}
 function refreshMatchProjects(){
  for(const id of ['matchSource','matchTarget']){
   const el=$(id),prev=el.value;
@@ -231,9 +233,10 @@ $('findMatches').onclick=async()=>{
  clearMatchResults();
  const source=$('matchSource').value,target=$('matchTarget').value,need=$('matchNeed').value;
  if(!source||!target||source===target){$('matchStatus').textContent='Wähle zwei unterschiedliche Projekte.';return}
- const gen=matchGeneration,btn=$('findMatches');btn.disabled=true;$('matchStatus').textContent='Prüfe Manifest und Quellrevision …';
+ const gen=matchGeneration,btn=$('findMatches'),controller=new AbortController();
+ matchRequest=controller;btn.disabled=true;$('matchStatus').textContent='Prüfe Manifest und Quellrevision …';
  try{
-  const d=await request('/api/ecosystem/candidates?'+new URLSearchParams({source,target,need}).toString());
+  const d=await request('/api/ecosystem/candidates?'+new URLSearchParams({source,target,need}).toString(),undefined,controller.signal);
   if(gen!==matchGeneration)return;
   if(!Array.isArray(d.candidates))throw Error('Ungültige Kandidatenantwort');
   $('matchStatus').textContent=d.candidates.length+' Untersuchungskandidaten · '+(d.manifest_found?'Manifest gefunden':'Manifest nicht verfügbar');
@@ -266,7 +269,7 @@ $('findMatches').onclick=async()=>{
    card.append(title,meta,evidence,steps,b,save);$('matchResults').append(card)
   }
  }catch(e){if(gen===matchGeneration)$('matchStatus').textContent='Fehler: '+e.message}
- finally{btn.disabled=false}
+ finally{if(gen===matchGeneration){btn.disabled=false;matchRequest=null}}
 };
 $('copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText($('exportPrompt').value);$('exportStatus').textContent='Kopiert.'}catch(e){$('exportPrompt').focus();$('exportPrompt').select();$('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markierten Text manuell kopieren.'}};
 $('handoffChat').onclick=()=>{if(!$('exportPrompt').value)return;if($('prompt').value.trim()&&!window.confirm('Vorhandenen Chatentwurf ersetzen?'))return;$('prompt').value=$('exportPrompt').value;selectTab('chat');$('prompt').focus()};

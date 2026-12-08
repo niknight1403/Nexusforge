@@ -329,7 +329,36 @@ try {
   await el('matchTab').click();
   await el('matchSource').selectOption(blueprint.source);
   await el('matchTarget').selectOption(blueprint.target);
-  await el('findMatches').click();
+  let releaseCandidate, oldCandidateDone;
+  const candidateHold=new Promise(resolve=>{releaseCandidate=resolve});
+  const oldCandidate=new Promise(resolve=>{oldCandidateDone=resolve});
+  const candidateNeed='tool-integration';
+  const needOf=request=>new URL(request.url()).searchParams.get('need');
+  const delayedCandidate=async route=>{
+    if(needOf(route.request())!==candidateNeed)return route.fallback();
+    await candidateHold;
+    try{await route.fulfill({json:{candidates:[],manifest_found:false}})}
+    catch{/* Request aborted by the browser. */}
+    finally{oldCandidateDone()}
+  };
+  await page.route(candidatesPath,delayedCandidate);
+  await el('matchNeed').selectOption(candidateNeed);
+  const oldSent=page.waitForRequest(request=>needOf(request)===candidateNeed);
+  const oldCanceled=page.waitForEvent('requestfailed',{predicate:request=>needOf(request)===candidateNeed});
+  try{
+    await el('findMatches').click();
+    await oldSent;
+    assert.equal(await el('findMatches').isDisabled(),true);
+    await el('matchNeed').selectOption(blueprint.category);
+    await oldCanceled;
+    assert.equal(await el('findMatches').isEnabled(),true);
+    await el('findMatches').click();
+    await statusText('matchStatus','1 Untersuchungskandidaten');
+  }finally{releaseCandidate()}
+  await oldCandidate;
+  await page.unroute(candidatesPath,delayedCandidate);
+  await statusText('matchStatus','1 Untersuchungskandidaten');
+  console.log('PASS Chromium localhost: changing the integration need cancels the stale candidate request');
   const save = page.getByRole('button', {name:'In Roadmap übernehmen'});
   await writeFile(taskPath, '{}');
   await save.click();

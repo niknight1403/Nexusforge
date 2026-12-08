@@ -30,8 +30,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 22 | Eine neue Projektwahl bricht die alte Manifest-Abfrage ab. Der Browser prüft einen verzögerten Auftrag A, den Wechsel zu B und dass A die Anzeige nicht überschreibt. |
 | 23 | Manifest-Ansicht unterscheidet Abhängigkeitshinweise, fehlende Zuordnung, fehlende Datei und ungültige Projektdaten. Strukturierte Darstellung und Identitätsabgleich mit Chromium-Fixtures geprüft. |
 | 24 | Aus einem Manifest-Hinweis lassen sich Quelle und Bedarf als Entwurf in die Integration Factory übernehmen. Chromium prüft Zielwahl, Fokus und dass noch keine Analyse angefordert wird. |
+| 25 | Kandidatenabfragen werden bei geändertem Auftrag abgebrochen, der nächste Auftrag ist sofort anwählbar. Chromium prüft den Wechsel bei verzögerter Antwort und dass nur der neue Kandidat sichtbar bleibt. |
 
-Der **nächste** Sprint bricht veraltete Kandidatenabfragen bei geändertem Auftrag ab. Die restliche Reihenfolge
+Der **nächste** Sprint validiert den angezeigten Kandidaten gegen die ausgewählte Quelle, Ziel und Revision. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
