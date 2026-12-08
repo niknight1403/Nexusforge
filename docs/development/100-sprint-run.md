@@ -104,7 +104,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 67 | Die fokussierbare Prompt-Vorschau unterscheidet dauerhaft gespeicherten Auftrag und ungespeicherten Untersuchungsvorschlag, unabhängig von Kopiermeldungen. Chromium prüft den Tastaturwechsel nach einem echten Speicherfehler, das Ausblenden der alten Warnung und die unveränderte Herkunft nach Listenabgleich. |
 
-Der **nächste** Sprint prüft, ob Eingaben in der Kandidatenanalyse eine unabhängige Roadmap-Vorschau unnötig verwerfen. Die restliche Reihenfolge
+| 68 | Andere Kandidatenfilter oder eine erneute Analyse verwerfen nur die Kandidatenergebnisse, nicht den ausgewählten gespeicherten Auftrag. Chromium prüft eine unvollständige und eine erfolgreiche Analyse mit weiterhin sichtbarer Vorschau und unverändert leerem Chat. |
+
+Der **nächste** Sprint prüft den Umgang mit abgewiesenem Zugriff bei der Kandidatenanalyse. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

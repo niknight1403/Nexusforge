@@ -761,6 +761,18 @@ try {
   const matchDraft=el('matchResults').getByRole('button',{name:'Prompt übernehmen'});
   await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
   await el('exportOrigin').filter({hasText:'Gespeicherter Auftrag:'}).waitFor();
+  await el('matchTarget').selectOption('');
+  assert.equal(await matchDraft.count(),0);
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  await el('findMatches').click();
+  await el('matchStatus').filter({hasText:'Wähle zwei unterschiedliche Projekte.'}).waitFor();
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  assert.equal(await el('handoffChat').isEnabled(),true);
+  await el('matchTarget').selectOption(blueprint.target);
+  await el('findMatches').click();
+  await el('matchStatus').filter({hasText:'1 Untersuchungskandidat'}).waitFor();
+  assert.match(await el('exportOrigin').textContent(),/Gespeicherter Auftrag/);
+  assert.equal(await el('prompt').inputValue(),'');
   await writeFile(taskPath,'{}');
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',503);
   await el('exportFreshness').filter({hasText:'Noch nicht erneut bestätigt'}).waitFor();

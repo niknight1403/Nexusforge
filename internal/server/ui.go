@@ -182,7 +182,7 @@ function renderManifest(name,snapshot){
 function openCandidateDraft(repository,category){
  const source=repositories.find(r=>r.full_name.toLowerCase()===repository.toLowerCase());
  if(!source)return;
- selectTab('match');clearMatchResults();
+ selectTab('match');clearMatchResults(true);
  $('matchSource').value=source.full_name;
  if($('matchTarget').value===source.full_name)$('matchTarget').value='';
  $('matchNeed').value=category;
@@ -265,10 +265,13 @@ $('networkInspect').onclick=()=>{if(selectedRepo){selectTab('hub');scanRepo(sele
 refreshNetworkLanguages();renderNetwork();
 
 let matchGeneration=0, matchRequest=null, promptPreviewRevision=0, promptCopyAttempt=0;
-function clearMatchResults(){
- roadmapExportSnapshot=null;renderRoadmapExportFreshness();
+function clearMatchResults(keepSaved=false){
  matchGeneration++;matchRequest?.abort();matchRequest=null;$('findMatches').disabled=false;
- $('matchResults').replaceChildren();promptPreviewRevision++;$('exportOrigin').textContent='';$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('matchStatus').textContent='Noch keine aktuelle Analyse.'}
+ $('matchResults').replaceChildren();$('matchStatus').textContent='Noch keine aktuelle Analyse.';
+ if(keepSaved&&roadmapExportSnapshot)return;
+ roadmapExportSnapshot=null;renderRoadmapExportFreshness();
+ promptPreviewRevision++;$('exportOrigin').textContent='';$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';
+}
 function refreshMatchProjects(){
  for(const id of ['matchSource','matchTarget']){
   const el=$(id),prev=el.value;
@@ -278,7 +281,7 @@ function refreshMatchProjects(){
  }
 }
 $('matchTab').onclick=()=>selectTab('match');
-for(const id of ['matchSource','matchTarget','matchNeed'])$(id).onchange=clearMatchResults;
+for(const id of ['matchSource','matchTarget','matchNeed'])$(id).onchange=()=>clearMatchResults(true);
 function validCandidateResponse(d,source,target,need){
  const nonempty=v=>typeof v==='string'&&v.trim().length>0;
  const sameRepo=(a,b)=>nonempty(a)&&a.toLowerCase()===b.toLowerCase();
@@ -291,7 +294,7 @@ function validCandidateResponse(d,source,target,need){
     &&item.evidence.every(e=>e?.path==='package.json'&&e.category===need&&nonempty(e.dependency)));
 }
 $('findMatches').onclick=async()=>{
- clearMatchResults();
+ clearMatchResults(true);
  const source=$('matchSource').value,target=$('matchTarget').value,need=$('matchNeed').value;
  if(!source||!target||source===target){$('matchStatus').textContent='Wähle zwei unterschiedliche Projekte.';return}
  const gen=matchGeneration,btn=$('findMatches'),controller=new AbortController();
