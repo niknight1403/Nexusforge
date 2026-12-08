@@ -25,7 +25,7 @@ try{
  assert.equal(ready,true,'Go service started');
  browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:['--disable-background-networking']});
  for(const width of [320,390]){
-  let mode='normal',matched=0,pending;
+  let mode='normal',matched=0,scans=0,pending;
   const outside=[],errors=[];
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true});
   await context.route('**/*',async route=>{
@@ -38,6 +38,7 @@ try{
    ]});
    if(u.pathname==='/api/ecosystem/candidates'){matched++;return deliver({})}
    if(u.pathname!=='/api/ecosystem/scan')return route.continue();
+   scans++;
    assert.equal(u.searchParams.get('format'),'graph');
    const name=u.searchParams.get('repository'),go=name==='fixture/go';
    assert.equal(route.request().headers()['x-nexusforge-token'],token);
@@ -48,8 +49,8 @@ try{
    if(mode==='denied')return deliver({},401);
    if(mode==='delayed'){pending();await new Promise(ok=>{release=ok})}
    const category='api-interface';
-   return deliver({schemaVersion:'1.0.0',parserVersion:'1',status:go?'valid':'partial',configsRead:2,configsSkipped:go?0:1,cacheHit:go,
-    configSignals:['ci-go-toolchain','<img src=x onerror=alert(1)>'],
+   return deliver({schemaVersion:'1.0.0',parserVersion:mode==='parser-change'?'2':'1',status:go?'valid':'partial',configsRead:2,configsSkipped:go?0:1,cacheHit:go,
+    configSignals:[go?'ci-go-toolchain':'ci-node-toolchain','<img src=x onerror=alert(1)>'],
     repo:{id:name,revision:(go?'a':'b').repeat(40),stack:[go?'Go':'Expo'],entrypoints:['App.tsx'],
      capabilities:[category],dependencyEvidence:[{path:'package.json',dependency:'@trpc/server',category}],
      hygiene:{status:go?'green':'fail',hasReadme:true,hasGitignore:true,hasEnvExample:true,hasCiWorkflow:go,sensitiveFiles:go?0:1,buildArtifacts:0,leakedEnvFiles:[]}}
@@ -78,7 +79,29 @@ try{
   await scan('fixture/expo');await wait('capabilityStatus','ausgelassen');
   assert.deepEqual(await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),[width,width]);
   assert.equal(await card('fixture/expo').getByText('Teilweise gelesen',{exact:true}).isVisible(),true);
+  await el('capCompare').locator('summary').click();
+  const beforeCompare=scans;
+  await el('capCompareA').selectOption('fixture/go');
+  await el('capCompareB').selectOption('fixture/go');
+  await wait('capCompareStatus','verschiedene Projekte');
+  await el('capCompareB').selectOption('fixture/expo');
+  await wait('capCompareStatus','unvollständig');
+  const compare=el('capCompareResults');
+  await compare.getByText('a'.repeat(40),{exact:true}).waitFor();
+  await compare.getByText('b'.repeat(40),{exact:true}).waitFor();
+  const group=title=>compare.locator('section').filter({has:page.getByRole('heading',{name:title,exact:false})});
+  await group('Beidseitig beobachtet').getByText('Abhängigkeit · @trpc/server (API-Schnittstelle)',{exact:true}).waitFor();
+  await group('Nur bei fixture/go beobachtet').getByText('Konfiguration · Go in CI',{exact:true}).waitFor();
+  await group('Nur bei fixture/expo beobachtet').getByText('Konfiguration · Node in CI',{exact:true}).waitFor();
+  assert.equal(await compare.locator('img').count(),0);
+  assert.equal(scans,beforeCompare);
+  assert.equal(matched,0);
+  mode='parser-change';await scan('fixture/expo');await wait('capCompareStatus','Unterschiedliche Prüfregeln');
+  assert.equal(await compare.locator('section').count(),0);
+  mode='normal';await scan('fixture/expo');await wait('capCompareStatus','unvollständig');
   await el('capabilityStack').selectOption('Expo');
+  assert.equal(await el('capCompareA').inputValue(),'fixture/go');
+  assert.equal(await compare.locator('section').count(),3);
   assert.equal(await card('fixture/go').count(),0);
   await el('capabilityHygiene').selectOption('green');
   await el('capabilityResults').getByText('Keine geladenen Befunde passen zu den Filtern.').waitFor();
@@ -88,6 +111,9 @@ try{
   assert.equal(await el('capabilityResults').locator('article').count(),0);
   await el('capabilitySearch').fill('');
   mode='blocked';await scan('fixture/go');await wait('capabilityStatus','Kontingent erreicht');
+  await wait('capCompareStatus','abgewählt');
+  assert.equal(await el('capCompareA').inputValue(),'');
+  assert.equal(await compare.locator('section').count(),0);
   await el('capabilityState').selectOption('stale');
   await card('fixture/go').locator('summary').click();
   assert.equal(await card('fixture/go').getByRole('button',{name:'Match prüfen:',exact:false}).count(),0);
@@ -110,9 +136,11 @@ try{
   release?.();
   assert.equal(await el('capabilityPanel').isHidden(),true);
   assert.equal(await el('capabilityResults').locator('article').count(),0);
+  assert.equal(await el('capCompareB').inputValue(),'');
+  assert.equal(await compare.locator('section').count(),0);
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
   await context.close();
-  console.log('PASS capability review at '+width+'px: cache, partial, filters, manual handoff, auth reset, stale and canceled states');
+  console.log('PASS capability review at '+width+'px: cache, partial, filters, manual handoff, comparison and parser-version checks, auth reset, stale and canceled states');
  }
 } finally {
  release?.();await browser?.close();

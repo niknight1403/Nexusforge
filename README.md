@@ -268,3 +268,17 @@ NexusForge-Katalog und Roadmap von Modellrouting und Agentenausführung.
 `python3 scripts/check-git-hygiene.py` prüft den committeten Stand.
 Mit `--base origin/main` werden auch die neuen Commits einzeln geprüft.
 Die Ausgabe enthält keine Trefferzeilen, Dateinamen oder Secret-Werte.
+
+### WP-05: Zwei Capability-Befunde vergleichen
+
+Unter **Projekt-Hub → Capability-Befunde → Befunde vergleichen** zwei
+bereits geladene Projekte wählen. Die Übersicht trennt gemeinsam beobachtete
+Stack-, Fähigkeits-, Konfigurations- und Abhängigkeitshinweise von einseitig
+beobachteten Hinweisen und nennt beide Commits. Teilweise geprüfte Befunde
+bleiben gekennzeichnet. Ältere Befunde nach einem fehlgeschlagenen neuen
+Scan, nicht sichtbare Repos und unterschiedliche Parser-Versionen werden
+nicht als gültiges Paar verglichen.
+
+Der Vergleich verwendet nur die Sitzung im Browser: keine zusätzliche
+GitHub-Abfrage, Schreibaktion, Kompatibilitätszusage oder automatische
+Integration.

@@ -18,6 +18,11 @@ const indexHTML = `<!doctype html>
 .capabilityCard summary,#capabilityPanel button,.capabilityAction{min-height:44px}.capabilityCard summary{cursor:pointer;padding:9px 0;box-sizing:border-box}
 .capabilityBadge{color:#f9a8d4}.capabilityCommit{font-family:monospace}
 @media(max-width:360px){.capabilityFilters{grid-template-columns:minmax(0,1fr)}}
+.capabilityCompare{margin:12px 0;border-top:1px solid #263448;padding-top:6px;overflow-wrap:anywhere}
+.capabilityCompare summary{min-height:44px;cursor:pointer;padding:9px 0;box-sizing:border-box}
+.capabilityCompare summary:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
+.capabilityCompareGroup h5{font-size:1rem;margin:0;color:#67e8f9}
+.capabilityCompareGroup ul{padding-left:22px;margin-bottom:0}
 </style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status" role="status">Bereit</p><p class="small" id="modelEvidence" role="status"></p><p class="small" id="catalog" role="status">Hunter-Katalog: nicht geprüft</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="openDot" type="button">Portfolio &amp; DOT öffnen</button><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult" role="region" aria-label="Ergebnisse der Manifest-Analyse" aria-busy="false"></div></section><section id="capabilityPanel" aria-labelledby="capabilityHeading" hidden>
 <h3 id="capabilityHeading" tabindex="-1">Capability-Befunde</h3>
 <p>GitHub-Dateisignale am jeweiligen Commit. Keine geprüften Integrationen. Bis zu 100 Befunde in dieser Sitzung.</p>
@@ -29,6 +34,12 @@ const indexHTML = `<!doctype html>
 </div>
 <button id="capabilityCancel" type="button" hidden>Abfrage abbrechen</button>
 <p id="capabilityStatus" role="status"></p><p id="capabilityCount" role="status"></p>
+<details id="capCompare" class="capabilityCompare"><summary>Befunde vergleichen</summary>
+<div class="capabilityFilters">
+<label>Erstes Projekt<select id="capCompareA" disabled><option value="">Projekt wählen</option></select></label>
+<label>Zweites Projekt<select id="capCompareB" disabled><option value="">Projekt wählen</option></select></label>
+</div><p id="capCompareStatus" role="status">Lade mindestens zwei aktuelle Capability-Befunde.</p>
+<div id="capCompareResults" role="region" aria-label="Ergebnis des Projektvergleichs"></div></details>
 <div id="capabilityResults"></div></section><p id="repoPageStatus" role="status"></p><div class="networkControls" id="repoPages" aria-label="Projektseiten" hidden><button type="button" id="repoPrevious">Zurück</button><button type="button" id="repoNext">Weiter</button></div><div id="repoList"></div></section><section class="panel" id="matchPanel" hidden><h2>Integration Factory</h2><p>Manifestbasierte Untersuchungsvorschläge, keine bestätigten Integrationen.</p><div id="matchForm"><label>Quellprojekt<select id="matchSource"></select></label><label>Zielprojekt<select id="matchTarget"></select></label><label>Benötigte Fähigkeit<select id="matchNeed"><option value="event-stream-queue">Queues und Streams</option><option value="tool-integration">MCP Tools</option><option value="telemetry-health-check">Monitoring</option><option value="api-interface">API-Schnittstelle</option><option value="payment-integration">Payment-Integration</option><option value="audio-media">Audio und Medien</option><option value="hardware-audio-media">MIDI und Hardware</option></select></label><button id="findMatches" aria-describedby="matchStatus">Kandidaten analysieren</button></div><p id="matchStatus" role="status">Synchronisiere zuerst den Hub.</p><div id="matchResults" role="region" aria-label="Ergebnisse der Kandidatenanalyse" aria-busy="false"></div><h3>Roadmap</h3><button id="refreshRoadmap">Gespeicherte Aufgaben laden</button><p id="roadmapStatus" role="status">Noch nicht geladen</p><p id="roadmapSaveStatus" role="status"></p><button type="button" id="roadmapRetry" aria-describedby="roadmapSaveStatus" hidden>Denselben Auftrag erneut versuchen</button><label>Gespeicherte Aufgaben suchen<input id="roadmapSearch" type="search" placeholder="Projekt, Kategorie oder Revision"></label><p id="roadmapPageStatus" role="status"></p><div class="networkControls" id="roadmapPages" aria-label="Roadmap-Seiten" hidden><button type="button" id="roadmapPrevious">Zurück</button><button type="button" id="roadmapNext">Weiter</button></div><div id="roadmapList"></div><h3>Prompt-Export</h3><textarea id="exportPrompt" readonly aria-label="Exportierter Entwicklungsauftrag" aria-describedby="exportOrigin exportStatus exportFreshness"></textarea><button id="copyPrompt" disabled>Prompt kopieren</button><button id="handoffChat" disabled>In KI-Chat übernehmen</button><p id="exportOrigin"></p><p id="exportStatus" role="status"></p><p id="exportFreshness" role="status" hidden></p></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><label>Projekt in der Konstellation suchen<input id="networkSearch" type="search" placeholder="Organisation, Name oder Branch"></label><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="networkControls" id="networkPages" hidden aria-label="Projektlistenseiten"><button id="networkPrevious" type="button">Zurück</button><button id="networkNext" type="button">Weiter</button></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" role="log" aria-label="Chatverlauf"></div><button type="button" id="exportChat" disabled>Chatverlauf als Text speichern</button><label>Nachricht<textarea id="prompt" aria-describedby="chatShortcut" placeholder="Was soll NexusForge entwickeln?"></textarea></label><p class="small" id="chatShortcut">Strg+Enter oder ⌘+Enter sendet. Enter schreibt eine neue Zeile.</p><button id="send" aria-describedby="chatStatus">Senden</button> <button type="button" id="cancelChat" aria-describedby="chatStatus" hidden>Antwort abbrechen</button><p id="chatStatus" role="status"></p><p id="chatContextStatus" role="status"></p></section>
 <section class="panel" id="dotPanel" hidden aria-labelledby="dotHeading">
 <h2 id="dotHeading" tabindex="-1">Portfolio &amp; DOT</h2>
@@ -346,7 +357,8 @@ const capabilityLabel={
 function resetCapabilities(){
  cancelCapabilityScan(false);capabilityRows.clear();
  $('capabilityPanel').hidden=true;$('capabilityStatus').textContent='';
- for(const id of ['capabilitySearch','capabilityState','capabilityHygiene','capabilityStack'])$(id).value='';
+ $('capCompare').open=false;
+ for(const id of ['capabilitySearch','capabilityState','capabilityHygiene','capabilityStack','capCompareA','capCompareB'])$(id).value='';
  renderCapabilities();
 }
 function cancelCapabilityScan(note){
@@ -415,7 +427,71 @@ function capabilityCard(row){
  }
  card.append(details);return card;
 }
+function capabilityEvidenceKeys(graph){
+ const r=graph.repo,pairs=new Map();
+ const add=(group,key,label)=>pairs.set(JSON.stringify([group,key]),group+' · '+label);
+ for(const item of r.stack)add('Stack',item,item);
+ for(const item of r.capabilities)add('Fähigkeit',item,capabilityText(item));
+ for(const item of graph.configSignals)add('Konfiguration',item,capabilityText(item));
+ for(const e of r.dependencyEvidence)add('Abhängigkeit',[e.dependency,e.category],e.dependency+' ('+capabilityText(e.category)+')');
+ return pairs;
+}
+function capabilityComparisonGroup(title, entries){
+ const group=capabilityNode('section','','repo capabilityCompareGroup');
+ group.append(capabilityNode('h5',title+' ('+entries.length+')'));
+ if(!entries.length){
+  group.append(capabilityNode('p','Keine Hinweise in dieser Gruppe.'));
+  return group;
+ }
+ const list=capabilityNode('ul','');
+ for(const line of entries.sort((a,b)=>a.localeCompare(b,'de')))list.append(capabilityNode('li',line));
+ group.append(list);
+ return group;
+}
+function renderCapabilityComparison(){
+ const results=$('capCompareResults'),status=$('capCompareStatus');
+ const eligible=[...capabilityRows.entries()].filter(([,row])=>row.graph&&['valid','partial'].includes(row.state))
+  .sort((a,b)=>a[1].name.localeCompare(b[1].name,'de'));
+ const lookup=new Map(eligible);
+ let removed=false;
+ for(const id of ['capCompareA','capCompareB']){
+  const s=$(id),prior=s.value;
+  s.replaceChildren(new Option('Projekt wählen',''));
+  for(const [key,row] of eligible)s.add(new Option(row.name,key));
+  if(lookup.has(prior))s.value=prior;
+  else if(prior)removed=true;
+  s.disabled=eligible.length<2;
+ }
+ results.replaceChildren();
+ const a=$('capCompareA').value,b=$('capCompareB').value;
+ if(removed){status.textContent='Ein gewählter Befund ist nicht mehr aktuell und wurde abgewählt.';return}
+ if(eligible.length<2){status.textContent='Lade mindestens zwei aktuelle Capability-Befunde.';return}
+ if(!a||!b){status.textContent='Wähle zwei Projekte. Die Listenfilter ändern deine Auswahl nicht.';return}
+ if(a===b){status.textContent='Wähle zwei verschiedene Projekte.';return}
+ const left=lookup.get(a),right=lookup.get(b);
+ if(left.graph.parserVersion!==right.graph.parserVersion){
+  status.textContent='Unterschiedliche Prüfregeln: Analysiere beide Projekte erneut, bevor du sie vergleichst.';
+  return;
+ }
+ const onLeft=capabilityEvidenceKeys(left.graph),onRight=capabilityEvidenceKeys(right.graph);
+ const shared=[],leftOnly=[],rightOnly=[];
+ for(const [key,label] of onLeft)(onRight.has(key)?shared:leftOnly).push(label);
+ for(const [key,label] of onRight)if(!onLeft.has(key))rightOnly.push(label);
+ for(const record of [left,right]){
+  const g=record.graph,info=capabilityNode('p','');
+  info.append(capabilityNode('strong',record.name),document.createTextNode(' · Commit '),
+   capabilityNode('code',g.repo.revision,'capabilityCommit'),
+   document.createTextNode(' · '+g.configsRead+' gelesen, '+g.configsSkipped+' ausgelassen'));
+  results.append(info);
+ }
+ results.append(capabilityComparisonGroup('Beidseitig beobachtet',shared),
+  capabilityComparisonGroup('Nur bei '+left.name+' beobachtet',leftOnly),
+  capabilityComparisonGroup('Nur bei '+right.name+' beobachtet',rightOnly));
+ status.textContent=(left.state==='partial'||right.state==='partial'?'Mindestens ein Befund ist unvollständig. ':'')
+  +'Nicht beobachtet heißt nicht, dass die Fähigkeit fehlt. Der Vergleich prüft keine Kompatibilität.';
+}
 function renderCapabilities(){
+ renderCapabilityComparison();
  const rows=[...capabilityRows.values()].sort((a,b)=>a.name.localeCompare(b.name,'de'));
  const select=$('capabilityStack'),prior=select.value;
  select.replaceChildren(new Option('Alle Stacks',''));
@@ -477,6 +553,7 @@ async function scanCapabilities(repo){
 for(const id of ['capabilitySearch','capabilityState','capabilityHygiene','capabilityStack']){
  $(id).addEventListener(id==='capabilitySearch'?'input':'change',renderCapabilities);
 }
+for(const id of ['capCompareA','capCompareB'])$(id).addEventListener('change',renderCapabilityComparison);
 $('capabilityCancel').onclick=()=>{cancelCapabilityScan(true);$('capabilityHeading').focus()};
 
 function openCandidateDraft(repository,category){
