@@ -94,7 +94,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 62 | Die Vorschau kennzeichnet nach einem fehlgeschlagenen oder abgebrochenen Listenabruf gespeicherte Prompts als zuletzt geladen. Chromium prüft echten HTTP 503 und die wieder verschwundene Warnung nach gültiger Aktualisierung. |
 
-Der **nächste** Sprint überprüft, ob die Belegprüfung auch Änderungen des Auftragsinhalts unter derselben ID erkennt. Die restliche Reihenfolge
+| 63 | Der Speicherbeleg lehnt geänderte Prompts, Schritte oder Belege unter derselben ID und Erstellzeit ab. Chromium prüft Änderungen auf der Festplatte, den gesperrten Download sowie erneute Bestätigung nach Listenabgleich. Das exportierte Belegschema bleibt unverändert. |
+
+Der **nächste** Sprint prüft, ob sich dieselbe Inhaltskontrolle für die Prompt-Vorschau nutzen lässt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

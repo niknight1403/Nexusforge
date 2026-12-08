@@ -335,6 +335,14 @@ function downloadRoadmapReceipt(task){
  const a=document.createElement('a');a.href=url;a.download='nexusforge-beleg-'+task.id.slice(0,12)+'.json';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function sameRoadmapContent(expected,stored){
+ const a=expected.blueprint,b=stored.blueprint,steps=a.steps??[],otherSteps=b.steps??[];
+ return a.prompt===b.prompt&&steps.length===otherSteps.length&&steps.every((step,i)=>step===otherSteps[i])&&
+  a.evidence.length===b.evidence.length&&a.evidence.every((e,i)=>{
+   const other=b.evidence[i];
+   return e.path===other.path&&e.dependency===other.dependency&&e.category===other.category;
+  });
+}
 async function verifyRoadmapReceipt(task,button,status,exportButton){
  if(button.disabled)return;
  resetRoadmapReceipt();
@@ -353,7 +361,7 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
     result.blueprint.source!==task.blueprint.source||result.blueprint.target!==task.blueprint.target||
     result.blueprint.category!==task.blueprint.category||result.blueprint.revision!==task.blueprint.revision)
    throw Error('Ungültiger Beleg');
-  if(result.created_at!==task.created_at){
+  if(result.created_at!==task.created_at||!sameRoadmapContent(task,result)){
    status.textContent='Der Speicherstand hat sich geändert. Aufgaben erneut laden.';
    return;
   }

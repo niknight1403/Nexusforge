@@ -311,6 +311,25 @@ try {
   await checkReceipt.click();
   await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
   assert.equal(await exportReceipt.isVisible(),true);
+  const sameIDChanges=[
+    {prompt:'A revised investigation prompt.'},
+    {steps:['Do a different first step.']},
+    {evidence:[{...blueprint.evidence[0],dependency:'different-queue'}]},
+  ];
+  for(const change of sameIDChanges){
+    await writeFile(taskPath,taskJson);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),blueprint:{...blueprint,...change}}));
+    const requested=page.waitForResponse(response=>response.url()===receiptPath);
+    await checkReceipt.click();
+    assert.equal((await requested).status(),200);
+    await statusText('roadmapReceipt-'+id,'Der Speicherstand hat sich geändert. Aufgaben erneut laden.');
+    assert.equal(await exportReceipt.isVisible(),false);
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await checkReceipt.click();
+    await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
+    assert.equal(await exportReceipt.isVisible(),true);
+  }
   await writeFile(taskPath,taskJson);
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
