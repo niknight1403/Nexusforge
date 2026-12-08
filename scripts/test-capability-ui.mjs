@@ -50,7 +50,8 @@ try{
    if(mode==='denied')return deliver({},401);
    if(mode==='delayed'){pending();await new Promise(ok=>{release=ok})}
    const category='api-interface';
-   return deliver({schemaVersion:'1.0.0',parserVersion:mode==='parser-change'?'2':'1',status:go?'valid':'partial',configsRead:2,configsSkipped:go?0:1,cacheHit:go,unexpectedAccessToken:token,
+   return deliver({schemaVersion:'1.0.0',parserVersion:mode==='parser-change'?'3':'2',status:go?'valid':'partial',configsRead:2,configsSkipped:go?0:3,cacheHit:go,unexpectedAccessToken:token,
+    configOmissions:mode==='legacy'?undefined:{scanLimit:go?0:1,size:go?0:1,encoding:go?0:mode==='bad-counts'?0:1,unknown:token},
     configSignals:[go?'ci-go-toolchain':'ci-node-toolchain','<img src=x onerror=alert(1)>'],
     repo:{id:name,revision:(go?'a':'b').repeat(40),stack:[go?'Go':'Expo'],entrypoints:['App.tsx'],
      capabilities:[category],dependencyEvidence:[{path:'package.json',dependency:'@trpc/server',category}],
@@ -96,6 +97,10 @@ try{
   await group('Beidseitig beobachtet').getByText('Abhängigkeit · @trpc/server (API-Schnittstelle)',{exact:true}).waitFor();
   await group('Nur bei fixture/go beobachtet').getByText('Konfiguration · Go in CI',{exact:true}).waitFor();
   await group('Nur bei fixture/expo beobachtet').getByText('Konfiguration · Node in CI',{exact:true}).waitFor();
+  await compare.getByText('Ausgelassen: 1 × Scan-Limit · 1 × Dateigröße · 1 × kein UTF-8.').waitFor();
+  await group('Nur bei fixture/go beobachtet').getByText('Bei fixture/expo wegen unvollständiger Prüfung nicht sicher auszuschließen.').waitFor();
+  assert.equal(await group('Nur bei fixture/expo beobachtet').getByText('nicht sicher auszuschließen.',{exact:false}).count(),0);
+
   assert.equal(await compare.locator('img').count(),0);
   const download=async()=>{
    const [file]=await Promise.all([page.waitForEvent('download'),exportButton.click()]);
@@ -108,9 +113,9 @@ try{
   assert.equal(raw.includes(token),false);
   assert.equal(raw.includes('<img'),false);
   assert.deepEqual(JSON.parse(raw),{
-   schemaVersion:'1.0.0',kind:'nexusforge-capability-comparison',parserVersion:'1',
-   left:{repository:'fixture/go',revision:'a'.repeat(40),coverage:'valid',configsRead:2,configsSkipped:0},
-   right:{repository:'fixture/expo',revision:'b'.repeat(40),coverage:'partial',configsRead:2,configsSkipped:1},
+   schemaVersion:'1.1.0',kind:'nexusforge-capability-comparison',parserVersion:'2',
+   left:{repository:'fixture/go',revision:'a'.repeat(40),coverage:'valid',configsRead:2,configsSkipped:0,configOmissions:{scanLimit:0,size:0,encoding:0}},
+   right:{repository:'fixture/expo',revision:'b'.repeat(40),coverage:'partial',configsRead:2,configsSkipped:3,configOmissions:{scanLimit:1,size:1,encoding:1}},
    shared:{items:[{type:'dependency',id:'@trpc/server',category:'api-interface'},{type:'capability',id:'api-interface'}],omitted:1},
    leftOnly:{items:[{type:'configuration',id:'ci-go-toolchain'},{type:'stack',id:'Go'}],omitted:0},
    rightOnly:{items:[{type:'configuration',id:'ci-node-toolchain'},{type:'stack',id:'Expo'}],omitted:0},
@@ -119,6 +124,12 @@ try{
   assert.deepEqual(await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),[width,width]);
   assert.equal(scans,beforeCompare);
   assert.equal(matched,0);
+  mode='legacy';await scan('fixture/expo');await compare.getByText('Gründe für ausgelassene Konfigurationen nicht verfügbar.').waitFor();
+  assert.equal(JSON.parse(await download()).right.configOmissions,null);
+  mode='bad-counts';await scan('fixture/expo');await wait('capabilityStatus','Ungültiger Capability-Befund');
+  assert.equal(await exportButton.isDisabled(),true);
+  mode='normal';await scan('fixture/expo');await wait('capabilityStatus','ausgelassen');
+  await el('capCompareB').selectOption('fixture/expo');
   mode='parser-change';await scan('fixture/expo');await wait('capCompareStatus','Unterschiedliche Prüfregeln');
   assert.equal(await exportButton.isDisabled(),true);
   assert.equal(await compare.locator('section').count(),0);
@@ -166,7 +177,7 @@ try{
   assert.equal(await compare.locator('section').count(),0);
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
   await context.close();
-  console.log('PASS capability review at '+width+'px: cache, partial, filters, manual handoff, comparison, local JSON download and parser-version checks, auth reset, stale and canceled states');
+  console.log('PASS capability review at '+width+'px: cache, partial, filters, manual handoff, comparison, local JSON download, omission reasons and parser-version checks, auth reset, stale and canceled states');
  }
 } finally {
  release?.();await browser?.close();
