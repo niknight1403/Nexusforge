@@ -523,9 +523,9 @@ try {
       ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go',default_branch:i===198?'release-rare':'main'}))],
     retrieved_at: '2026-01-01T00:00:00Z',
   };
-  let inventoryBody=healthyInventory;
+  let inventoryBody=healthyInventory, inventoryError={error:'inventory fixture unavailable'};
   await page.route(repositoriesPath,route=>route.fulfill({status:inventoryStatus,
-    json:inventoryStatus===200?inventoryBody:{error:'inventory fixture unavailable'}}));
+    json:inventoryStatus===200?inventoryBody:inventoryError}));
   let candidateRequests=0;
   const acceptedCandidates={candidates:[blueprint],manifest_found:true,revision:blueprint.revision};
   let candidatesBody=acceptedCandidates;
@@ -592,7 +592,7 @@ try {
   await statusText('inventoryStatus','201 Repositories');
   assert.equal(await el('repoList').locator('article').count(),50);
   inventoryStatus=502;
-  inventoryBody={code:'github_token_rejected',error:'private upstream detail'};
+  inventoryError={code:'github_token_rejected',error:'private upstream detail'};
   await clickApi('syncRepos','/api/ecosystem/repositories',502);
   await statusText('inventoryStatus','Der NexusForge-Server-Token wurde akzeptiert.');
   assert.equal(await el('repoList').locator('article').count(),0);
