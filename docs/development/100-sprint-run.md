@@ -148,7 +148,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 89 | Nach einem Abbruch ruft der Router keinen weiteren Provider auf und verwirft veraltete Antworten. Ein lokaler Go-Test prüft exakt einen Transportversuch und den expliziten Abbruchstatus. |
 
-Der **nächste** Sprint prüft, ob der Chat-API-Aufruf genau ein vollständiges JSON-Dokument verlangt. Die restliche Reihenfolge
+| 90 | Die Chat-API akzeptiert genau ein vollständiges JSON-Dokument im Größenlimit. Ein Go-Test prüft gültigen Leerraum, ein zweites Dokument, ungültige Restdaten und ein zu großes Ende. Ungültige Eingaben erreichen keinen Provider. |
+
+Der **nächste** Sprint prüft die Byte-Grenze im Chat-Editor für Nachrichten mit starkem JSON-Escaping. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

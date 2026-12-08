@@ -117,3 +117,32 @@ func TestCancellationPreventsAnotherProviderCall(t *testing.T) {
 		t.Fatalf("expected one attempt and cancellation; got %d attempts, error %v", visits, err)
 	}
 }
+
+func TestChatRequiresOneFullDocumentBeforeProviderCall(t *testing.T) {
+	const valid = `{"messages":[{"role":"user","content":"one document"}]}`
+	for _, tc := range []struct {
+		name, suffix    string
+		code, wantCalls int
+	}{
+		{name: "trailing whitespace", suffix: " \r\n\t", code: 200, wantCalls: 1},
+		{name: "second JSON value", suffix: " {}", code: 400},
+		{name: "non JSON suffix", suffix: " broken", code: 400},
+		{name: "body larger than limit", suffix: strings.Repeat(" ", 64<<10), code: 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			transport := roadmapTransport(func(*http.Request) (*http.Response, error) {
+				calls++
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"accepted"}}]}`))}, nil
+			})
+			api := &API{Token: "fixture-header", Router: Router{Client: &http.Client{Transport: transport}, Providers: []Provider{{Name: "fixture", Endpoint: "http://127.0.0.1:1"}}}}
+			req := httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(valid+tc.suffix))
+			req.Header.Set("X-NexusForge-Token", "fixture-header")
+			out := httptest.NewRecorder()
+			api.Handler().ServeHTTP(out, req)
+			if out.Code != tc.code || calls != tc.wantCalls {
+				t.Fatalf("unexpected status/route count: %d / %d", out.Code, calls)
+			}
+		})
+	}
+}
