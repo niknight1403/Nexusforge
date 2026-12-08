@@ -68,7 +68,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 49 | Ein gültiger Einzelbeleg mit abweichender Erstellzeit verlangt einen Listenabgleich, statt einen veralteten Datensatz zu bestätigen. Chromium tauscht den Zeitstempel im realen lokalen Speicher aus und prüft Sperre und Wiederfreigabe. |
 
-Der **nächste** Sprint verbessert die Tastaturnavigation nach verweigertem Belegzugriff. Die restliche Reihenfolge
+| 50 | Ein verweigerter Einzelbeleg leert private Kartendaten und vorherige Prompt-Exporte und führt den Fokus nach Tastaturaktivierung zum Zugriffsfeld zurück. Chromium prüft echten HTTP 401 am lokalen Server und die Wiederherstellung mit gültigem Zugriff. |
+
+Der **nächste** Sprint untersucht, wie die Bedienoberfläche laufende Listenabfragen beim Verlassen der Roadmap begrenzt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -359,7 +359,12 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
   exportButton.hidden=false;
  }catch(e){
   if(!current())return;
-  if(e.status===401||e.status===403){clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.'}
+  if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===button||document.activeElement===document.body;
+   clearRoadmapAccess();
+   $('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
+  }
   else if(e.status===404)status.textContent='Auftrag nicht mehr im Speicher gefunden.';
   else if(e.status===503)status.textContent='Speicherprüfung derzeit nicht verfügbar. Kein Beleg.';
   else status.textContent='Beleg konnte nicht verifiziert werden.';

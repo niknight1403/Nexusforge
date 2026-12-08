@@ -234,6 +234,22 @@ try {
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   assert.equal(await el('roadmapList').locator('article').count(), 1);
 
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  const invalidReceiptHeader=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
+  await page.route(receiptPath,invalidReceiptHeader);
+  try{
+    await checkReceipt.focus();
+    const denied=page.waitForResponse(response=>response.url()===receiptPath);
+    await page.keyboard.press('Enter');
+    assert.equal((await denied).status(),401);
+    await statusText('roadmapStatus','Zugriff verweigert');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'token');
+    assert.equal(await el('roadmapList').locator('article').count(),0);
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+  }finally{await page.unroute(receiptPath,invalidReceiptHeader)}
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+
   await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
   assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
   await el('handoffChat').click();
