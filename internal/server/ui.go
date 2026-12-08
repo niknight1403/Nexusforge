@@ -8,7 +8,22 @@ const $=id=>document.getElementById(id), messages=[];
 $('token').value=sessionStorage.getItem('nf-token')||'';
 async function request(path,body){let token=$('token').value;sessionStorage.setItem('nf-token',token);const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});const json=await res.json();if(!res.ok)throw Error(json.error||'HTTP '+res.status);if(token!==$('token').value)throw Error('Zugriffstoken wurde geändert');return json}
 $('connect').onclick=async()=>{try{const d=await request('/api/providers');$('status').textContent=d.providers.length?d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine API-Schlüssel eingerichtet';}catch(e){$('status').textContent=e.message}};
-$('send').onclick=async()=>{const value=$('prompt').value.trim();if(!value)return;const btn=$('send');btn.disabled=true;const proposed=[...messages,{role:'user',content:value}];try{const d=await request('/api/chat',{messages:proposed});messages.push({role:'user',content:value},{role:'assistant',content:d.content});const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;$('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model}catch(e){$('status').textContent='Fehler: '+e.message}finally{btn.disabled=false}};
+// Keep the full on-screen conversation, but send only a contiguous suffix
+// of complete exchanges that fits both server limits.
+function chatPayload(value){
+ const encoder=new TextEncoder(), size=text=>encoder.encode(text).byteLength;
+ if(size(value)>16000)throw Error('Diese Nachricht ist zu lang.');
+ let selected=[{role:'user',content:value}];
+ for(let i=messages.length-2;i>=0&&selected.length+2<=30;i-=2){
+  const pair=messages.slice(i,i+2);
+  if(pair[0].role!=='user'||pair[1].role!=='assistant'||pair.some(item=>size(item.content)>16000))break;
+  const next=[...pair,...selected];
+  if(size(JSON.stringify({messages:next}))>65536)break;
+  selected=next;
+ }
+ return {messages:selected};
+}
+$('send').onclick=async()=>{const value=$('prompt').value.trim();if(!value)return;const btn=$('send');if(btn.disabled)return;btn.disabled=true;try{const d=await request('/api/chat',chatPayload(value));messages.push({role:'user',content:value},{role:'assistant',content:d.content});const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;$('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model}catch(e){$('status').textContent='Fehler: '+e.message}finally{btn.disabled=false}};
 
 let repositories=[], scanning=false, scanGeneration=0;
 function selectTab(tab){for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
