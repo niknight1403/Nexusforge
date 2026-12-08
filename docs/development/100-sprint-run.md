@@ -92,7 +92,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 61 | Wird ein ausgewählter gespeicherter Prompt geändert oder entfernt, leert ein gültiger Listenabgleich nur diese Vorschau und sperrt Kopie und Übergabe. Chromium ändert eine echte lokale Aufgabendatei und verifiziert, dass erst die erneute Auswahl die Übergabe freigibt. |
 
-Der **nächste** Sprint unterscheidet im Prompt-Bereich einen zuletzt gültigen Stand von einer frisch geladenen Liste. Die restliche Reihenfolge
+| 62 | Die Vorschau kennzeichnet nach einem fehlgeschlagenen oder abgebrochenen Listenabruf gespeicherte Prompts als zuletzt geladen. Chromium prüft echten HTTP 503 und die wieder verschwundene Warnung nach gültiger Aktualisierung. |
+
+Der **nächste** Sprint überprüft, ob die Belegprüfung auch Änderungen des Auftragsinhalts unter derselben ID erkennt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

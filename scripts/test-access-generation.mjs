@@ -23,7 +23,7 @@ const elements = new Map();
 const $ = id => { if (!elements.has(id)) elements.set(id, make()); return elements.get(id); };
 const inflight = [];
 const context = vm.createContext({
-  $, accessGeneration: 0, roadmapGeneration: 0, roadmapExportSnapshot: null, scanGeneration: 0, scanning: false,
+  $, accessGeneration: 0, roadmapGeneration: 0, roadmapExportSnapshot: null, roadmapListStale: false, scanGeneration: 0, scanning: false,
   repositories: [], selectedRepo: null, repoPage: 0, messages: [],
   sessionStorage: { setItem() {}, removeItem() {} },
   cancelScan() {}, resetRoadmapList() {}, clearMatchResults() {}, refreshMatchProjects() {}, refreshNetworkLanguages() {},
