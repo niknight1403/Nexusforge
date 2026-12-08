@@ -15,13 +15,23 @@ async function request(path,body,signal){
  if(!res.ok)throw Object.assign(Error(json?.error||'HTTP '+res.status),{status:res.status,code:json?.code});
  return json;
 }
+let providerCheck=null;
+function cancelProviderCheck(){
+ const active=providerCheck;providerCheck=null;active?.abort();
+}
 $('connect').onclick=async()=>{
- const generation=accessGeneration;
+ cancelProviderCheck();
+ const generation=accessGeneration,controller=new AbortController();
+ providerCheck=controller;
+ const current=()=>generation===accessGeneration&&providerCheck===controller;
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
  try{
-  const d=await request('/api/providers');
-  if(generation!==accessGeneration)return;
+  const d=await request('/api/providers',undefined,controller.signal);
+  if(!current())return;
   $('status').textContent=d.providers.length?'Konfiguriert, noch nicht live geprüft: '+d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine Modellroute konfiguriert';
- }catch(e){if(generation===accessGeneration)$('status').textContent=e.message}
+ }catch(e){if(current())$('status').textContent=timedOut?'Zeitlimit der Verbindungsprüfung erreicht. Erneut versuchen.':e.message}
+ finally{clearTimeout(deadline);if(current())providerCheck=null}
 };
 // Keep the full on-screen conversation, but send only a contiguous suffix
 // of complete exchanges that fits both server limits.
@@ -683,7 +693,7 @@ async function loadRoadmap(){
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
- sessionStorage.removeItem('nf-token');accessGeneration++;cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
  clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';

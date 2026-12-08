@@ -29,14 +29,14 @@ const make = () => ({ value: "", disabled: false, textContent: "", replaceChildr
   addEventListener(type, cb) { this[type] = cb; } });
 const elements = new Map();
 const $ = id => { if (!elements.has(id)) elements.set(id, make()); return elements.get(id); };
-const inflight = [];
+const inflight = [], signals=[];
 const context = vm.createContext({
-  $, accessGeneration: 0, roadmapGeneration: 0, roadmapExportSnapshot: null, roadmapListStale: false, scanGeneration: 0, scanning: false,
+  $, AbortController, setTimeout, clearTimeout, accessGeneration: 0, roadmapGeneration: 0, roadmapExportSnapshot: null, roadmapListStale: false, scanGeneration: 0, scanning: false,
   repositories: [], selectedRepo: null, repoPage: 0, messages: [],
   sessionStorage: { setItem() {}, removeItem() {} },
   cancelScan() {}, resetRoadmapList() {}, clearMatchResults() {}, refreshMatchProjects() {}, refreshNetworkLanguages() {},
   renderNetwork() {}, renderRepos() {},
-  fetch: () => new Promise(resolve => inflight.push(resolve)),
+  fetch: (_path,{signal}) => new Promise(resolve => {signals.push(signal);inflight.push(resolve)}),
 });
 vm.runInContext(ui.slice(chatStart,chatEnd) + ui.slice(inventoryStart,inventoryEnd) + previewState + "\n" + ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(accessStart,accessEnd) + ui.slice(loadStart,loadEnd) + ui.slice(firstInput,lastInput), context);
 
@@ -73,4 +73,16 @@ inflight[2]({ ok: false, status: 401, json: async () => ({ error: "OLD LOCAL ERR
 await oldFailure;
 assert.match($("status").textContent, /Zugriff geändert/);
 assert.doesNotMatch($("status").textContent, /OLD LOCAL ERROR/);
-console.log("PASS: stale A→B→A success and old error cannot overwrite authenticated state");
+assert.equal(signals[0].aborted,true);
+assert.equal(signals[2].aborted,true);
+const firstSameSession=$("connect").onclick();
+const secondSameSession=$("connect").onclick();
+assert.equal(signals[3].aborted,true);
+assert.equal(signals[4].aborted,false);
+inflight[4]({ok:true,json:async()=>({providers:[{name:"CURRENT ONLY",model:"fixture"}]})});
+await secondSameSession;
+inflight[3]({ok:true,json:async()=>({providers:[{name:"LATE OLD",model:"fixture"}]})});
+await firstSameSession;
+assert.match($("status").textContent,/CURRENT ONLY/);
+assert.doesNotMatch($("status").textContent,/LATE OLD/);
+console.log("PASS: canceled checks cannot overwrite a new access session or a newer check");

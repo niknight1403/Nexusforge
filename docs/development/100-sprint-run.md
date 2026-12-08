@@ -162,7 +162,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 96 | Die Modellliste zeigt nur Konfiguration; ein erfolgreicher Chat liefert einen getrennten Beleg für die aktuelle Sitzung. Chromium prüft, dass erneutes Auflisten keinen Modellaufruf verursacht, den Beleg nicht überschreibt und der Tokenwechsel ihn entfernt. |
 
-Der **nächste** Sprint prüft, ob eine verspätete Verbindungsauskunft eine neuere Auskunft überschreiben kann. Die restliche Reihenfolge
+| 97 | Eine neue Verbindungsprüfung oder ein Tokenwechsel bricht die alte Provider-Abfrage ab. Der JavaScript-Test erzwingt verspätete Antworten in derselben und nach einer anderen Sitzung. Zusätzlich ist der Abruf auf zehn Sekunden begrenzt. |
+
+Der **nächste** Sprint prüft Cache-Schutz für authentifizierte Antworten, auch bei verweigertem Zugriff. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
