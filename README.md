@@ -201,3 +201,21 @@ noch direkte Provider als Ersatz; die strukturierte LiteLLM-Route bleibt dann
 deaktiviert. Das Dashboard ruft nur den Katalogstatus ab und kennzeichnet ihn
 als Metadaten, nicht als Live-Modellnachweis. Ein Hunter-Chat muss eine
 Free-Only-Antwort mit bestätigter kostenloser Route liefern.
+
+### WP-01: Privaten Repository-Graph exportieren
+
+```sh
+go run ./cmd/nexus-scan -out data/nexus-graph.json \
+  niknight1403/Nexusforge=. niknight1403/Vision=/pfad/zum/vision-checkout
+```
+
+Der Befehl nimmt vorhandene Git-Checkouts oder Bare-Snapshots (auch aus GitHub)
+und liest den getrackten Stand von `HEAD`, nicht die Arbeitsdateien. Er führt
+keinen Fetch, keine projektspezifischen Skripte und keine LLM-Aufrufe aus.
+Hinweise zu Python, Gradle und Actions sind **Dateiindikatoren**, keine Auswertung
+der Konfiguration. Abhängigkeitsbelege stammen aus dem strukturiert gelesenen
+Root-`package.json`; Versionen, freie Texte und sensible Dateiinhalte werden
+nicht exportiert. Hygiene markiert verdächtige Dateien, nicht tatsächlich
+enthaltene Secrets. Der private Graph ist byte-stabil bei gleichem Git-Stand
+und gleicher Eingabe. Bei fehlerhafter Eingabe oder ungültigem Root-Manifest
+endet der Befehl mit Exit 1 und ersetzt keinen bestehenden Graph.
