@@ -134,12 +134,14 @@ async function scanRepo(r){
  const generation=scanGeneration, controller=new AbortController();
  activeScan={name,controller};
  $('scanPanel').hidden=false;$('scanStatus').textContent='Analysiere '+name+' …';$('scanResult').textContent='';$('scanHeading').focus();
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
  try{
   const d=await request('/api/ecosystem/scan?repository='+encodeURIComponent(name),undefined,controller.signal);
   if(generation!==scanGeneration)return;
   renderManifest(name,d);
- }catch(e){if(generation===scanGeneration)$('scanStatus').textContent=e.status===401||e.status===403?'Zugriff verweigert. Prüfe den Server-Zugriffstoken.':e.message==='Ungültige Manifest-Antwort'?e.message:'Manifest-Analyse fehlgeschlagen. Erneut versuchen.'}
- finally{if(generation===scanGeneration)activeScan=null}
+ }catch(e){if(generation===scanGeneration)$('scanStatus').textContent=timedOut?'Zeitlimit der Manifest-Analyse erreicht. Erneut versuchen.':e.status===401||e.status===403?'Zugriff verweigert. Prüfe den Server-Zugriffstoken.':e.message==='Ungültige Manifest-Antwort'?e.message:'Manifest-Analyse fehlgeschlagen. Erneut versuchen.'}
+ finally{clearTimeout(deadline);if(generation===scanGeneration)activeScan=null}
 }
 
 function renderManifest(name,snapshot){

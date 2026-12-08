@@ -114,7 +114,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 72 | Die Kandidatenanalyse hat einen benannten Ergebnisbereich, einen zugeordneten Status und einen maschinenlesbaren Ladezustand. Chromium prüft den Zustand während der Anfrage und nach Abbruch, Zeitlimit und Erfolg. |
 
-Der **nächste** Sprint prüft ein Zeitlimit für die separate Manifest-Analyse. Die restliche Reihenfolge
+| 73 | Auch eine hängende Manifest-Analyse endet nach zehn Sekunden. Chromium prüft den Zeitpunkt mit kontrollierter Browser-Uhr, den Abbruch ohne alte Manifest-Daten und den erfolgreichen erneuten Abruf desselben Repositories. |
+
+Der **nächste** Sprint prüft, ob die Manifest-Analyse nach einem Tabwechsel unnötig weiterläuft. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

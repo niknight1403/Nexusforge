@@ -704,6 +704,32 @@ try {
   await analyze.click();
   await statusText('scanStatus','Ungültige Manifest-Antwort');
   assert.equal(await el('scanResult').textContent(),'');
+  let releaseScanDeadline,finishScanDeadline,seenScanDeadline=false;
+  const scanDeadlineHold=new Promise(resolve=>{releaseScanDeadline=resolve});
+  const scanDeadlineDone=new Promise(resolve=>{finishScanDeadline=resolve});
+  const slowScan=async route=>{
+    seenScanDeadline=true;
+    await scanDeadlineHold;
+    try{await route.fulfill({json:snapshot})}catch{}
+    finally{finishScanDeadline()}
+  };
+  await page.route(scanPath,slowScan);
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+1000);
+  try{
+    const pending=page.waitForRequest(request=>scansFor(request,blueprint.target));
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>scansFor(request,blueprint.target)});
+    await analyze.evaluate(button=>button.click());
+    await pending;
+    await page.clock.runFor(9999);
+    assert.match(await el('scanStatus').textContent(),/Analysiere/);
+    await page.clock.runFor(1);
+    await aborted;
+    await el('scanStatus').filter({hasText:'Zeitlimit der Manifest-Analyse erreicht'}).waitFor();
+    assert.equal(await el('scanResult').textContent(),'');
+  }finally{releaseScanDeadline();if(seenScanDeadline)await scanDeadlineDone;await page.unroute(scanPath,slowScan);await page.clock.resume()}
+  snapshot={repository:blueprint.target,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:[]}};
+  await analyze.click();
+  await el('scanResult').filter({hasText:'Erkannter Stack: JavaScript'}).waitFor();
   await page.unroute(scanPath);
   console.log('PASS Chromium localhost: manifest evidence, unmapped, missing and mismatched responses remain distinct (HTTP fixtures)');
 
