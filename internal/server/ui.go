@@ -55,7 +55,7 @@ $('send').onclick=async()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;}
-function selectTab(tab){if(tab!=='match'&&!$('matchPanel').hidden){cancelRoadmapLoad(true);renderRoadmap()}for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+function selectTab(tab){if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
@@ -271,6 +271,11 @@ function clearMatchResults(keepSaved=false){
  if(keepSaved&&roadmapExportSnapshot)return;
  roadmapExportSnapshot=null;renderRoadmapExportFreshness();
  promptPreviewRevision++;$('exportOrigin').textContent='';$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';
+}
+function cancelCandidateOnLeave(){
+ if(!matchRequest)return;
+ clearMatchResults(true);
+ $('matchStatus').textContent='Kandidatenanalyse beim Tabwechsel abgebrochen. Erneut starten.';
 }
 function refreshMatchProjects(){
  for(const id of ['matchSource','matchTarget']){

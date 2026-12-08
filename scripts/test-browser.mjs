@@ -800,6 +800,31 @@ try {
   }finally{releaseTimeout();if(reachedTimeoutRoute)await routeSettled;await page.unroute(candidatesPath,slowCandidate);await page.clock.resume()}
   await el('findMatches').click();
   await el('matchStatus').filter({hasText:'1 Untersuchungskandidat'}).waitFor();
+  let releaseOnLeave,settledOnLeave,seenOnLeave=false;
+  const holdOnLeave=new Promise(resolve=>{releaseOnLeave=resolve});
+  const doneOnLeave=new Promise(resolve=>{settledOnLeave=resolve});
+  const routeOnLeave=async route=>{
+    seenOnLeave=true;
+    await holdOnLeave;
+    try{await route.fulfill({json:acceptedCandidates})}catch{}
+    finally{settledOnLeave()}
+  };
+  await page.route(candidatesPath,routeOnLeave);
+  try{
+    const pending=page.waitForRequest(request=>candidatesPath(new URL(request.url())));
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>candidatesPath(new URL(request.url()))});
+    await el('findMatches').click();
+    await pending;
+    await el('hubTab').click();
+    await aborted;
+    await el('matchTab').click();
+    await el('matchStatus').filter({hasText:'beim Tabwechsel abgebrochen'}).waitFor();
+    assert.equal(await matchDraft.count(),0);
+    assert.equal(await el('findMatches').isEnabled(),true);
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  }finally{releaseOnLeave();if(seenOnLeave)await doneOnLeave;await page.unroute(candidatesPath,routeOnLeave)}
+  await el('findMatches').click();
+  await el('matchStatus').filter({hasText:'1 Untersuchungskandidat'}).waitFor();
   await writeFile(taskPath,'{}');
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',503);
   await el('exportFreshness').filter({hasText:'Noch nicht erneut bestätigt'}).waitFor();
