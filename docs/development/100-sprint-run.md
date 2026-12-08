@@ -11,9 +11,10 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 2 | Der Modellclient folgt keinen Weiterleitungen; die nächste konfigurierte Route funktioniert. Isolierter Regressionstest bestanden. |
 | 3 | Lange Chats bleiben innerhalb der HTTP-Grenzen; der sichtbare Verlauf bleibt erhalten. Der echte JS-Payload-Builder mit 17 Turns und UTF-8-Grenzfall geprüft. |
 | 4 | Wiederholbares Gate für einen sauberen Git-Checkpoint. Das Gate prüft Race-Tests, Vet, Build und Chat-Payload in einer Reihenfolge. |
+| 5 | Roadmap-Aufgabe überlebt das Ende und den Neustart des HTTP-Prozesses. Zwei getrennte Loopback-Prozesse lesen dieselbe gespeicherte ID, Erstellzeit und Aufgabe. |
 
-Der **nächste** Sprint prüft den Neustart-Nachweis der Roadmap auf einem
-temporären Datenspeicher. Danach folgen Android-Hauptframe-Fehler, Datenlimit und
+Der **nächste** Sprint sichert die Roadmap-Verzeichniseinträge bei bestätigten Schreibvorgängen.
+Danach folgen Android-Hauptframe-Fehler, Datenlimit und
 parallele Roadmap-Zugriffe, klare Trennung von Liveness und Provider-Bereitschaft,
 isolierter Browser-Abnahmepfad und Betriebsdokumentation. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
