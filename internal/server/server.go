@@ -146,6 +146,11 @@ func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,erro
 }
 func reply(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
 const shutdownGrace = 8 * time.Second
+const requestReadTimeout = 30 * time.Second
+
+func newHTTPServer(handler http.Handler, readTimeout time.Duration) *http.Server {
+ return &http.Server{Handler:handler, ReadTimeout:readTimeout, ReadHeaderTimeout:10*time.Second, IdleTimeout:60*time.Second}
+}
 
 func Listen(addr string) error {
  return ListenContext(context.Background(),addr)
@@ -161,7 +166,7 @@ func ListenContext(ctx context.Context,addr string) error {
  listener,err:=net.Listen("tcp",addr)
  if err!=nil { return err }
  log.Printf("NexusForge listening at %s",listener.Addr())
- srv:=&http.Server{Addr:addr,Handler:a.Handler(),ReadHeaderTimeout:10*time.Second,IdleTimeout:60*time.Second}
+ srv:=newHTTPServer(a.Handler(),requestReadTimeout); srv.Addr=addr
  return serveUntilCanceled(ctx,srv,listener,shutdownGrace)
 }
 

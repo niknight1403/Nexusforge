@@ -17,6 +17,9 @@
 
 ## Storage and acceptance boundaries
 
+- The production HTTP server limits total request-read time to 30 seconds,
+  in addition to its existing header and idle timeouts. Chat request bodies
+  remain size-bounded and authenticated routes retain their existing contracts.
 - Roadmap persists on a shared local volume with file locks, verified exact retries
   and a maximum of 1,000 distinct tasks. Capacity is explicit HTTP 409, not eviction.
 - Local HTTP, Chromium and restart evidence exist. The production endpoint,

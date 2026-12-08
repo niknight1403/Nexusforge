@@ -7,11 +7,17 @@
 
 Bei Docker Compose wird der Dienst im Container auf `0.0.0.0` gebunden, der veröffentlichte Port auf dem Host aber nur auf `127.0.0.1`. Für Mobilgeräte einen HTTPS-Reverse-Proxy benutzen, nicht den Container-Port öffentlich freigeben. `NEXUSFORGE_ACCESS_TOKEN` ist bei einem nicht lokalen Bind zwingend. Niemals Token in URLs, Git, Logs oder Bildschirmaufnahmen aufnehmen. Eine rotierte Zugangsinformation muss im Browser neu eingegeben werden; der Browser behält sie nur in der Sitzung.
 
+Der HTTP-Server begrenzt die gesamte Lesezeit eines Requests auf 30 Sekunden
+(einschließlich Body). Die vorhandenen Größenbegrenzungen für Request-Bodies
+bleiben zusätzlich aktiv. Ein Proxy sollte Requests seinerseits zeitlich
+begrenzen und diese serverseitige Obergrenze nicht unnötig verlängern.
+
 ## Prüfgates und Aussagekraft
 
 | Nachweis | Was damit belegt ist |
 |---|---|
 | `scripts/sprint-gate.sh` | Go-Race-Tests, Vet, Build, JS-Regressionen und HTTP-Receipt-Tests auf einem sauberen Commit. Die JS- und Receipt-Tests laufen ebenfalls im Go-CI-Workflow, ohne Live-Geheimnisse oder externe Zugriffe. |
+| Go CI LiteLLM-Prüfung | Offline-Routen-/Kostenrichtlinien-Tests und Compose-Overlay-Validierung belegen Konfigurationsregressionen, nicht erreichbare Anbieter oder echte Modellantworten. |
 | Isolierter Chromium-Test | Bedienung eines lokalen, echten NexusForge-Prozesses im Browser. Kein Android-Gerät und keine echte Modellantwort. |
 | `GET /healthz` | Der Prozess antwortet. Das beweist weder GitHub-Zugriff noch funktionierende Modelle oder dauerhaften Speicher. |
 | `GET /api/providers` | Die Optionen sind konfiguriert (`configuration_only`), nicht live verifiziert. Remote-Modelle bleiben ohne Kostenfreigabe deaktiviert. |

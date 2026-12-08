@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['cmd/**', 'internal/**', 'go.mod', 'Dockerfile', 'compose.yaml', 'scripts/**', '.dockerignore', '.github/workflows/go-ci.yaml']
+    paths: ['cmd/**', 'internal/**', 'go.mod', 'Dockerfile', 'compose.yaml', 'compose.litellm.yaml', 'config/litellm/**', 'scripts/**', '.dockerignore', '.github/workflows/go-ci.yaml']
   pull_request:
 permissions:
   contents: read
@@ -24,6 +24,11 @@ jobs:
           node scripts/test-chat-window.mjs
           node scripts/test-access-generation.mjs
           python3 scripts/test-roadmap-receipt.py
+      - name: Run offline LiteLLM policy tests
+        run: |
+          python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+          python3 scripts/test-litellm.py
       - run: go build -o nexusforge ./cmd/nexusforge
       - run: docker build --tag nexusforge:ci .
       - run: cp .env.example .env && docker compose config --quiet
+      - run: docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model config --quiet
