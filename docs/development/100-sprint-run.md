@@ -160,7 +160,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 95 | Der Chat exportiert bestätigte Austausche lokal als UTF-8-Text, auch solche außerhalb des Modellfensters. Chromium prüft mehrzeilige Inhalte, Ausschluss von ungesendetem Entwurf und Zugriffstoken, keinen neuen Modellaufruf und deaktivierten Export nach Sitzungswechsel. |
 
-Der **nächste** Sprint prüft, ob der Modellstatus zwischen reiner Konfiguration und einem bereits lokal beobachteten Chat-Erfolg unterscheidet. Die restliche Reihenfolge
+| 96 | Die Modellliste zeigt nur Konfiguration; ein erfolgreicher Chat liefert einen getrennten Beleg für die aktuelle Sitzung. Chromium prüft, dass erneutes Auflisten keinen Modellaufruf verursacht, den Beleg nicht überschreibt und der Tokenwechsel ihn entfernt. |
+
+Der **nächste** Sprint prüft, ob eine verspätete Verbindungsauskunft eine neuere Auskunft überschreiben kann. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

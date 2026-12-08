@@ -1117,6 +1117,7 @@ try {
   await el('token').fill(token);
   await clickApi('connect','/api/providers',200);
   assert.equal(modelRequests.length,0);
+  assert.equal(await el('modelEvidence').textContent(),'');
   await el('chatTab').click();
   const question='Lokaler Pfadtest';
   await el('prompt').fill(question);
@@ -1127,6 +1128,11 @@ try {
   assert.deepEqual(modelRequests,[{path:'/v1/chat/completions',method:'POST',authorized:false,
     payload:{model:'local-browser-smoke',max_tokens:1024,messages:[{role:'user',content:question}]}}]);
   console.log('PASS Browser → genuine Go chat endpoint → loopback Ollama protocol fixture; no model inference');
+  await el('modelEvidence').filter({hasText:'Letzte Chat-Antwort dieser Sitzung: Ollama / local-browser-smoke'}).waitFor();
+  await clickApi('connect','/api/providers',200);
+  assert.match(await el('status').textContent(),/Konfiguriert, noch nicht live geprüft/);
+  assert.match(await el('modelEvidence').textContent(),/Letzte Chat-Antwort dieser Sitzung/);
+  assert.equal(modelRequests.length,1);
   assert.equal(await el('prompt').inputValue(),'');
   let releaseModel;
   modelGate=new Promise(resolve=>{releaseModel=resolve});
@@ -1175,6 +1181,7 @@ try {
     await Promise.race([upstreamCanceled,delay(2500).then(()=>{throw Error('Old upstream chat did not cancel')})]);
     assert.equal(await el('history').textContent(),'');
     assert.equal(await el('chatStatus').textContent(),'');
+    assert.equal(await el('modelEvidence').textContent(),'');
     assert.equal(await el('send').isEnabled(),true);
   }finally{releaseOldChat();modelGate=null;notifyModelEntered=null;notifyModelAborted=null}
   await el('token').fill(token);
