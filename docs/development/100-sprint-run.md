@@ -33,8 +33,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 25 | Kandidatenabfragen werden bei geändertem Auftrag abgebrochen, der nächste Auftrag ist sofort anwählbar. Chromium prüft den Wechsel bei verzögerter Antwort und dass nur der neue Kandidat sichtbar bleibt. |
 | 26 | Kandidatenansicht prüft Quelle, Ziel, Kategorie, unveränderliche Revision und Nachweise vor Anzeige oder Übernahme. Chromium weist fünf abweichende Antworten ab und unterscheidet leere von ungültigen Ergebnissen. |
 | 27 | GitHub-Inventar weist bei widersprüchlicher Zuordnung von Repo-ID und Name alle Teilergebnisse ab. Zweite Seite mit beiden Konflikttypen und zulässige Wiederholung mit anderer Großschreibung lokal geprüft. |
+| 28 | Cache akzeptiert nur vollständige positive Auswertungen und bekannte Abhängigkeitszuordnungen. Sechs ungültige Datensätze abgewiesen; lokaler Transporttest lädt eine beschädigte Auswertung anhand der festen Revision neu. |
 
-Der **nächste** Sprint überprüft die Integrität zwischengespeicherter Manifest-Auswertungen. Die restliche Reihenfolge
+Der **nächste** Sprint prüft die Bedienbarkeit beim erneuten Laden des Projektinventars nach vorübergehendem Ausfall. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

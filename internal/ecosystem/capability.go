@@ -17,6 +17,8 @@ type ManifestAnalysis struct {
  Stack []string `json:"stack"`
  Evidence []Evidence `json:"evidence"`
 }
+var manifestCategories = map[string]string{"@modelcontextprotocol/sdk":"tool-integration","bullmq":"event-stream-queue","ioredis":"event-stream-queue","@opentelemetry/api":"telemetry-health-check","expo-av":"audio-media","expo-audio":"audio-media","react-native-midi":"hardware-audio-media","@trpc/server":"api-interface","stripe":"payment-integration"}
+
 func AnalyzePackageJSON(data []byte) (ManifestAnalysis,error) {
  var p struct {
   Dependencies map[string]string `json:"dependencies"`
@@ -26,10 +28,9 @@ func AnalyzePackageJSON(data []byte) (ManifestAnalysis,error) {
  result:=ManifestAnalysis{Stack:[]string{"JavaScript"},Evidence:[]Evidence{}}
  stack:=map[string]bool{"JavaScript":true}
  if _,ok:=p.DevDependencies["typescript"];ok {stack["TypeScript"]=true}
- categories:=map[string]string{"@modelcontextprotocol/sdk":"tool-integration","bullmq":"event-stream-queue","ioredis":"event-stream-queue","@opentelemetry/api":"telemetry-health-check","expo-av":"audio-media","expo-audio":"audio-media","react-native-midi":"hardware-audio-media","@trpc/server":"api-interface","stripe":"payment-integration"}
  for dep:=range p.Dependencies {
   switch dep {case "expo":stack["Expo"]=true;case "react-native":stack["React Native"]=true;case "typescript":stack["TypeScript"]=true}
-  if cat,ok:=categories[dep];ok {result.Evidence=append(result.Evidence,Evidence{Path:"package.json",Dependency:dep,Category:cat})}
+  if cat,ok:=manifestCategories[dep];ok {result.Evidence=append(result.Evidence,Evidence{Path:"package.json",Dependency:dep,Category:cat})}
  }
  result.Stack=result.Stack[:0]
  for s:=range stack {result.Stack=append(result.Stack,s)}
