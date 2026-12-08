@@ -77,3 +77,73 @@ Review the generated spec, plan and tasks before implementation. Check the
 constitution and update the baseline when behavior changes. Do not commit the
 active local feature pointer `.specify/feature.json`, generated agent state
 or credentials. Spec Kit does not change runtime dependencies or deploy the app.
+
+## Optional: internes LiteLLM-Gateway
+
+Compose-Overlay `compose.litellm.yaml` setzt den Text-Chat auf den internen
+OpenAI-kompatiblen Proxy (`http://litellm:4000/v1`). Kein Host-Port für
+LiteLLM oder Ollama. Ohne Overlay oder `LITELLM_BASE_URL` bleibt der bisherige
+direkte Router verfügbar. Wenn das Gateway konfiguriert ist, gibt es bei
+Fehlern **keinen** direkten Provider-Bypass. Das LiteLLM-Image (1.112.3)
+ist per Digest fixiert. Der Startgenerator liest `config/litellm/config.yaml`
+und schreibt nur aktive Routen und Secret-Referenzen in eine private temporäre
+Konfiguration.
+
+| Alias | Reihenfolge mit freigegebenen und konfigurierten Cloud-Routen |
+|---|---|
+| `fast-free` (Standard) | OpenRouter → Groq → Gemini → lokales Ollama |
+| `coder-default` | Groq → OpenRouter → Gemini → lokales Ollama |
+| `reasoning-default` | Gemini → OpenRouter → Groq → lokales Ollama |
+| `local-fallback` | Nur Ollama |
+
+Ohne `NEXUSFORGE_ALLOW_REMOTE_LLM=true` verwenden alle Aliase ausschließlich
+Ollama. Cloud-Provider ohne eigenen Key werden auch im freigegebenen Modus
+übersprungen. **Auch `fast-free` ist bei Cloud-Freigabe keine Kostengarantie.**
+LiteLLM darf bei 429/Fehlern bis zu drei andere Routen versuchen. Konfiguriert
+sind 60 Sekunden Cooldown, sechs Sekunden je Cloud-Aufruf, 22 Sekunden für
+Ollama und null Wiederholungen derselben Route pro Anfrage. Ein lokaler
+Modellname oder ein Alias ist kein Nachweis für JSON-/Tool-Fähigkeiten.
+
+1. `.env.example` nach `.env` kopieren, wenn die Datei noch nicht existiert.
+   `LITELLM_MASTER_KEY` getrennt vom `NEXUSFORGE_ACCESS_TOKEN` setzen
+   (z. B. einen frischen Wert aus `openssl rand -hex 32`). Beide Werte im
+   Secret Store oder in der ungetrackten `.env` halten.
+2. Für den kostenlosen lokalen Betrieb `OLLAMA_BASE_URL=http://ollama:11434`
+   und `OLLAMA_MODEL=llama3.2` setzen. Das optionale Modellprofil benötigt
+   lokalen Arbeitsspeicher, Plattenplatz und einmaligen Modelldownload.
+3. Bestehende Keys `GROQ_API_KEY`, `OPENROUTER_API_KEY` und `GEMINI_API_KEY`
+   nur im ausdrücklich freigegebenen Cloud-Modus setzen. Modelle optional per
+   `GROQ_MODEL`, `OPENROUTER_MODEL`, `GEMINI_MODEL` überschreiben. Den
+   Standardalias mit `LITELLM_MODEL_ALIAS` wählen. Wenn der Proxy separat läuft,
+   muss `LITELLM_BASE_URL` auf dessen `/v1` zeigen.
+
+```sh
+docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model config --quiet
+docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model up -d --build
+docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model exec ollama ollama pull llama3.2
+docker compose -f compose.yaml -f compose.litellm.yaml ps
+curl -fsS http://127.0.0.1:8080/healthz
+```
+
+Der Container-Healthcheck prüft intern `/health/liveliness`, nicht die
+Modellverfügbarkeit. Danach im bestehenden NexusForge-Chat eine kurze echte
+Testnachricht senden. Konfigurationen nach einer Änderung mit demselben
+`up -d`-Befehl und zusätzlich `--force-recreate` für `litellm nexusforge`
+neu einlesen. Nur die CLI-Liveness und ein synthetischer Upstream-Test gelten
+nicht als Produktiv- oder Modellnachweis.
+
+Für SDKs: Base-URL `http://127.0.0.1:8080/api/llm`, API-Schlüssel
+`NEXUSFORGE_ACCESS_TOKEN` (nie der LiteLLM-Master-Key). Der geschützte
+`POST /api/llm/chat/completions` reicht Text, `response_format`,
+Function-Tool-Schemas und SSE an LiteLLM durch, soweit das jeweilige Modell
+sie unterstützt. Er führt keine Tools aus und akzeptiert keine
+Routing-Overrides oder Multimedia-URLs. `/api/chat` bleibt textkompatibel.
+Vom SDK angebotene Modellverwaltung wird über diese App-Route nicht exponiert.
+
+Reproduzierbarer Proxy-Vertragstest mit echtem LiteLLM und lokalen HTTP-Fixtures
+(keine realen Anbieteraufrufe und kein Modellguthaben):
+
+```sh
+uv run --no-project --with 'litellm[proxy]==1.112.3' python scripts/test-litellm.py --live litellm
+scripts/sprint-gate.sh --browser
+```

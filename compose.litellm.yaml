@@ -1,0 +1,58 @@
+# Explicit overlay: keeps existing deployments on the legacy router unless selected.
+services:
+  nexusforge:
+    environment:
+      LITELLM_BASE_URL: http://litellm:4000/v1
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set a dedicated random LITELLM_MASTER_KEY}
+      LITELLM_MODEL_ALIAS: ${LITELLM_MODEL_ALIAS:-fast-free}
+      GROQ_API_KEY: ""
+      OPENROUTER_API_KEY: ""
+      GEMINI_API_KEY: ""
+      OLLAMA_BASE_URL: ""
+    depends_on:
+      litellm:
+        condition: service_healthy
+  litellm:
+    image: ghcr.io/berriai/litellm@sha256:316c6ca078b508527a05db43293262aef49b13b1e018259c7628bfc9f5c25799
+    restart: unless-stopped
+    entrypoint: ["python", "/opt/nexusforge-litellm/entrypoint.py"]
+    volumes:
+      - ./config/litellm:/opt/nexusforge-litellm:ro
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set a dedicated random LITELLM_MASTER_KEY}
+      NEXUSFORGE_ALLOW_REMOTE_LLM: ${NEXUSFORGE_ALLOW_REMOTE_LLM:-false}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      LITELLM_TELEMETRY: "False"
+      DO_NOT_TRACK: "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness',timeout=3).close()"]
+      start_period: 25s
+      interval: 15s
+      timeout: 5s
+      retries: 4
+    cpus: 1
+    mem_limit: 768m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    init: true
+  ollama:
+    image: ollama/ollama@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    profiles: ["local-model"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - ollama-models:/root/.ollama
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+volumes:
+  ollama-models:

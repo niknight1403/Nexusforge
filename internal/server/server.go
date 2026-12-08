@@ -22,7 +22,7 @@ type Message struct { Role string `json:"role"`; Content string `json:"content"`
 type ChatRequest struct { Messages []Message `json:"messages"` }
 type ChatResponse struct { Provider string `json:"provider"`; Model string `json:"model"`; Content string `json:"content"` }
 type Router struct { Providers []Provider; Client *http.Client }
-type API struct { Router Router; Token string; githubHTTP *http.Client }
+type API struct { Router Router; Token string; githubHTTP *http.Client; gateway *liteGateway }
 var errUnavailable = errors.New("all configured routes unavailable")
 
 func configured() []Provider {
@@ -46,7 +46,18 @@ func configured() []Provider {
 }
 func isLoopback(host string) bool { return strings.EqualFold(host,"localhost") || (net.ParseIP(host)!=nil && net.ParseIP(host).IsLoopback()) }
 func env(k, fallback string) string { if v := os.Getenv(k); v != "" { return v }; return fallback }
-func New() *API { return &API{Router:Router{Providers:configured(), Client:&http.Client{Timeout:25*time.Second}}, Token:os.Getenv("NEXUSFORGE_ACCESS_TOKEN")} }
+func New() *API {
+ a:=&API{Token:os.Getenv("NEXUSFORGE_ACCESS_TOKEN")}
+ if raw:=os.Getenv("LITELLM_BASE_URL");raw!="" {
+  a.gateway=configuredLiteGateway(raw,os.Getenv("LITELLM_MASTER_KEY"),env("LITELLM_MODEL_ALIAS","fast-free"),os.Getenv("NEXUSFORGE_ALLOW_REMOTE_LLM")=="true")
+  if a.gateway!=nil {
+   a.Router=Router{Providers:[]Provider{a.gateway.provider},Client:a.gateway.client}
+  }
+ }else{
+  a.Router=Router{Providers:configured(),Client:&http.Client{Timeout:25*time.Second}}
+ }
+ return a
+}
 
 func (a *API) Handler() http.Handler {
  mux := http.NewServeMux()
@@ -60,6 +71,7 @@ func (a *API) Handler() http.Handler {
   })
  }))
  mux.HandleFunc("POST /api/chat", a.protected(a.chat))
+ mux.HandleFunc("POST /api/llm/chat/completions", a.gatewayChat)
  mux.HandleFunc("GET /api/ecosystem/repositories", a.protected(a.discoverRepositories))
  mux.HandleFunc("GET /api/ecosystem/scan", a.protected(a.scanRepository))
  mux.HandleFunc("GET /api/ecosystem/candidates", a.protected(a.integrationCandidates))

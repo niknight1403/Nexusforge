@@ -1,0 +1,25 @@
+# Input to entrypoint.py; it emits a LiteLLM config with active routes only.
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  disable_spend_logs: true
+litellm_settings:
+  request_timeout: 22
+  drop_params: false
+  telemetry: false
+  set_verbose: false
+router_settings:
+  routing_strategy: simple-shuffle
+  allowed_fails: 1
+  cooldown_time: 60
+  num_retries: 0
+  max_fallbacks: 3
+nexusforge:
+  aliases: [fast-free, coder-default, reasoning-default, local-fallback]
+  cloud:
+    - { id: groq, provider: groq, model_env: GROQ_MODEL, default_model: llama-3.3-70b-versatile, key_env: GROQ_API_KEY }
+    - { id: openrouter, provider: openrouter, model_env: OPENROUTER_MODEL, default_model: 'meta-llama/llama-3.3-70b-instruct:free', key_env: OPENROUTER_API_KEY }
+    - { id: gemini, provider: gemini, model_env: GEMINI_MODEL, default_model: gemini-2.0-flash, key_env: GEMINI_API_KEY }
+  order:
+    fast-free: [openrouter, groq, gemini, local-fallback]
+    coder-default: [groq, openrouter, gemini, local-fallback]
+    reasoning-default: [gemini, openrouter, groq, local-fallback]
