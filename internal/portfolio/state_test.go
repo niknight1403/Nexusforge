@@ -23,8 +23,17 @@ func TestStateRoundTrip(t *testing.T) {
 
 func TestStateRejectsInvalid(t *testing.T) {
  path:=filepath.Join(t.TempDir(),"state.json")
- for _,data:=range []string{"{", "{\"version\":2}", "{\"version\":1} {}", "{\"version\":1,\"completed_sprint\":11}"} {
+ for _,data:=range []string{"{", "{\"version\":2}", "{\"version\":1} {}", "{\"version\":1,\"completed_sprint\":-1}"} {
   if err:=os.WriteFile(path,[]byte(data),0600);err!=nil { t.Fatal(err) }
   if _,err:=LoadState(path);err==nil { t.Fatal("invalid state accepted") }
+ }
+}
+
+func TestStateBeyondInitialSprints(t *testing.T) {
+ for _, sprint := range []int{10, 11, 100, 101} {
+  path := filepath.Join(t.TempDir(), "state.json")
+  if err := SaveState(path, State{Version: 1, CompletedSprint: sprint}); err != nil { t.Fatal(err) }
+  got, err := LoadState(path)
+  if err != nil || got.CompletedSprint != sprint { t.Fatalf("sprint %d: got %v, err %v", sprint, got, err) }
  }
 }
