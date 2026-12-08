@@ -20,8 +20,12 @@ func TestRoadmapCandidateFlow(t *testing.T){
  t.Setenv("NEXUSFORGE_ECOSYSTEM_DIR",t.TempDir())
  t.Setenv("NEXUSFORGE_GITHUB_TOKEN","test-only")
  revision:=strings.Repeat("a",40)
+ upstreamCalls:=0
+ upstreamDown:=false
  transport:=roadmapTransport(func(r *http.Request)(*http.Response,error){
   if r.URL.Host!="api.github.com"||r.Header.Get("Authorization")!="Bearer test-only"{t.Fatal("unexpected GitHub request")}
+  upstreamCalls++
+  if upstreamDown{return &http.Response{StatusCode:503,Body:io.NopCloser(strings.NewReader("")),Header:make(http.Header)},nil}
   var body string
   switch r.URL.Path{
   case "/user/repos":body=`[{"id":1,"full_name":"owner/source","default_branch":"main"},{"id":2,"full_name":"owner/target","default_branch":"main"}]`
@@ -48,7 +52,20 @@ func TestRoadmapCandidateFlow(t *testing.T){
  if json.Unmarshal(call("POST","/api/ecosystem/roadmap",payload(revision),200),&first)!=nil||first.ID==""{t.Fatal("task not saved")}
  if json.Unmarshal(call("POST","/api/ecosystem/roadmap",payload(revision),200),&second)!=nil||second.ID!=first.ID{t.Fatal("duplicate task")}
  old:=revision;revision=strings.Repeat("b",40)
- call("POST","/api/ecosystem/roadmap",payload(old),409)
+ upstreamDown=true
+ callsBeforeRetry:=upstreamCalls
+ var recovered ecosystem.RoadmapTask
+ if json.Unmarshal(call("POST","/api/ecosystem/roadmap",payload(old),200),&recovered)!=nil ||
+   recovered.ID!=first.ID || !recovered.CreatedAt.Equal(first.CreatedAt) || recovered.Blueprint.Prompt!=first.Blueprint.Prompt ||
+   upstreamCalls!=callsBeforeRetry {t.Fatal("exact retry did not return the original task offline")}
+ unauthorized:=httptest.NewRecorder()
+ h.ServeHTTP(unauthorized,httptest.NewRequest("POST","/api/ecosystem/roadmap",strings.NewReader(payload(old))))
+ if unauthorized.Code!=401||upstreamCalls!=callsBeforeRetry{t.Fatal("retry bypassed NexusForge authentication")}
+ call("POST","/api/ecosystem/roadmap",payload(strings.Repeat("Z",40)),400)
+ if upstreamCalls!=callsBeforeRetry{t.Fatal("invalid revision reached upstream")}
+ call("POST","/api/ecosystem/roadmap",payload(revision),502)
+ upstreamDown=false
+ call("POST","/api/ecosystem/roadmap",payload(strings.Repeat("c",40)),409)
  var listed struct{Tasks []ecosystem.RoadmapTask `json:"tasks"`}
  if json.Unmarshal(call("GET","/api/ecosystem/roadmap","",200),&listed)!=nil||len(listed.Tasks)!=1||listed.Tasks[0].ID!=first.ID{t.Fatal("persisted task not returned")}
 }

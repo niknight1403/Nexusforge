@@ -32,6 +32,8 @@ The Android app connects to an existing HTTPS server and contains neither the ba
 
 ## Quality checks
 
+See [Betrieb & Abnahme](docs/development/operations.md) for the offline browser gate, storage requirements and the separate live acceptance.
+
 ```sh
 go test -race ./...
 go vet ./...

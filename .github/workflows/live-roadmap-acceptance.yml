@@ -35,9 +35,12 @@ jobs:
           image=nexusforge-live:test
           instance="nf-live-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           volume="$instance-data"
+          receipt_dir="$(mktemp -d)"
           cleanup() {
             docker rm -f "$instance" >/dev/null 2>&1 || true
             docker volume rm "$volume" >/dev/null 2>&1 || true
+            rm -f -- "$receipt_dir/roadmap.json"
+            rmdir -- "$receipt_dir"
           }
           trap cleanup EXIT
           docker build -t "$image" .
@@ -56,7 +59,7 @@ jobs:
             return 1
           }
           start
-          python3 scripts/live-roadmap-check.py
+          python3 scripts/live-roadmap-check.py --write-receipt "$receipt_dir/roadmap.json"
           docker rm -f "$instance" >/dev/null
           start
-          python3 scripts/live-roadmap-check.py --verify-existing
+          python3 scripts/live-roadmap-check.py --verify-receipt "$receipt_dir/roadmap.json"

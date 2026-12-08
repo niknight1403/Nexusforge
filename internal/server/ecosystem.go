@@ -3,6 +3,7 @@ package server
 import (
  "context"
  "encoding/json"
+ "errors"
  "io"
  "net/http"
  "os"
@@ -69,6 +70,14 @@ func (a *API) candidateRequest(w http.ResponseWriter,r *http.Request,accept bool
   expectedRevision=req.Revision
  }
  if source==""||target==""||strings.EqualFold(source,target)||len(source)>200||len(target)>200||len(need)>100||need=="" {reply(w,400,map[string]string{"error":"distinct source, target and explicit need required"});return}
+ if accept {
+  stored,err:=(ecosystem.Roadmap{Dir:os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR")}).Resume(source,target,need,expectedRevision)
+  switch {
+  case err==nil: reply(w,200,stored);return
+  case errors.Is(err,ecosystem.ErrInvalidRoadmapKey): reply(w,400,map[string]string{"error":"invalid roadmap request"});return
+  case !os.IsNotExist(err): replyRoadmapAcceptError(w,err);return
+  }
+ }
  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
  defer cancel()
  client:=ecosystem.Client{Token:token,HTTP:a.githubHTTP}
@@ -90,7 +99,7 @@ func (a *API) candidateRequest(w http.ResponseWriter,r *http.Request,accept bool
  if accept {
   if snapshot.Revision!=expectedRevision||len(candidates)!=1 {reply(w,409,map[string]string{"error":"candidate changed or unavailable; analyze again"});return}
   task,err:=(ecosystem.Roadmap{Dir:os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR")}).Accept(candidates[0])
-  if err!=nil {reply(w,503,map[string]string{"error":"roadmap persistence unavailable"});return}
+  if err!=nil {replyRoadmapAcceptError(w,err);return}
   reply(w,200,task);return
  }
  reply(w,200,map[string]any{"candidates":candidates,"manifest_found":snapshot.ManifestFound,"revision":snapshot.Revision})
@@ -102,4 +111,12 @@ func (a *API) listRoadmap(w http.ResponseWriter,r *http.Request){
  tasks,err:=(ecosystem.Roadmap{Dir:os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR")}).List()
  if err!=nil {reply(w,503,map[string]string{"error":"roadmap storage unavailable"});return}
  reply(w,200,map[string]any{"tasks":tasks})
+}
+
+func replyRoadmapAcceptError(w http.ResponseWriter,err error) {
+ if errors.Is(err,ecosystem.ErrRoadmapCapacity) {
+  reply(w,http.StatusConflict,map[string]string{"error":"roadmap capacity reached","code":"roadmap_capacity"})
+  return
+ }
+ reply(w,http.StatusServiceUnavailable,map[string]string{"error":"roadmap persistence unavailable"})
 }

@@ -2,16 +2,126 @@ package server
 
 const indexHTML = `<!doctype html>
 <html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>NexusForge</title>
-<style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}body{background:#06080d;color:#f8fafc;padding-bottom:90px} .panel{background:#101624;border-color:#263448} button{background:#00f0ff;color:#06080d;font-weight:650} button:focus-visible,input:focus-visible{outline:2px solid #8b5cf6;outline-offset:3px} .repo{padding:14px;border:1px solid #273449;border-radius:12px;margin:9px 0;background:#0b0f19;overflow-wrap:anywhere} .repo strong{color:#67e8f9} .repo p{font-size:13px;margin:7px 0} .tabs{position:sticky;bottom:0;background:#101624;display:flex;gap:8px;padding:12px;border:1px solid #263448;border-radius:12px;z-index:2} .tabs button{flex:1;margin:0} [hidden]{display:none!important} #inventoryStatus,#scanStatus{overflow-wrap:anywhere} pre{white-space:pre-wrap;overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#networkCanvas{width:100%;height:auto;min-height:260px;background:#04050a;border:1px solid #263448;border-radius:12px;touch-action:pan-y}#networkCanvas text{fill:#e2e8f0;font-size:10px;pointer-events:none}#networkCanvas g[role=button]{cursor:pointer}#networkCanvas g[role=button]:focus{outline:none}#networkCanvas g[role=button]:focus circle{stroke:#fff;stroke-width:3}.networkControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.networkControls button{margin:0}.networkControls select{font:inherit;background:#101624;color:#f8fafc;padding:10px;max-width:100%}.tabs button[aria-pressed=true]{box-shadow:inset 0 -3px #8b5cf6}.networkLegend{font-size:12px;color:#94a3b8} #matchForm label{display:block;margin:10px 0}#matchForm select{display:block;width:100%;padding:12px;background:#0b0f19;color:#f8fafc;border:1px solid #475569;border-radius:8px;font:inherit}.tabs{flex-wrap:wrap}.tabs button{min-width:65px} </style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status">Bereit</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><div id="repoList"></div><section id="scanPanel" hidden><h3>Manifest-Analyse</h3><p id="scanStatus" role="status"></p><pre id="scanResult"></pre></section></section><section class="panel" id="matchPanel" hidden><h2>Integration Factory</h2><p>Manifestbasierte Untersuchungsvorschläge, keine bestätigten Integrationen.</p><div id="matchForm"><label>Quellprojekt<select id="matchSource"></select></label><label>Zielprojekt<select id="matchTarget"></select></label><label>Benötigte Fähigkeit<select id="matchNeed"><option value="event-stream-queue">Queues und Streams</option><option value="tool-integration">MCP Tools</option><option value="telemetry-health-check">Monitoring</option><option value="api-interface">API-Schnittstelle</option><option value="payment-integration">Payment-Integration</option><option value="audio-media">Audio und Medien</option><option value="hardware-audio-media">MIDI und Hardware</option></select></label><button id="findMatches">Kandidaten analysieren</button></div><p id="matchStatus" role="status">Synchronisiere zuerst den Hub.</p><div id="matchResults"></div><h3>Roadmap</h3><button id="refreshRoadmap">Gespeicherte Aufgaben laden</button><p id="roadmapStatus" role="status">Noch nicht geladen</p><div id="roadmapList"></div><h3>Prompt-Export</h3><textarea id="exportPrompt" readonly aria-label="Exportierter Entwicklungsauftrag"></textarea><button id="copyPrompt" disabled>Prompt kopieren</button><button id="handoffChat" disabled>In KI-Chat übernehmen</button><p id="exportStatus" role="status"></p></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" aria-live="polite"></div><label>Nachricht<textarea id="prompt" placeholder="Was soll NexusForge entwickeln?"></textarea></label><button id="send">Senden</button></section>
+<style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}body{background:#06080d;color:#f8fafc;padding-bottom:90px} .panel{background:#101624;border-color:#263448} button{background:#00f0ff;color:#06080d;font-weight:650} button:focus-visible,input:focus-visible,#scanHeading:focus{outline:2px solid #8b5cf6;outline-offset:3px} .repo{padding:14px;border:1px solid #273449;border-radius:12px;margin:9px 0;background:#0b0f19;overflow-wrap:anywhere} .repo strong{color:#67e8f9} .repo p{font-size:13px;margin:7px 0} .tabs{position:sticky;bottom:0;background:#101624;display:flex;gap:8px;padding:12px;border:1px solid #263448;border-radius:12px;z-index:2} .tabs button{flex:1;margin:0} [hidden]{display:none!important} #inventoryStatus,#scanStatus{overflow-wrap:anywhere} pre{white-space:pre-wrap;overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#networkCanvas{width:100%;height:auto;min-height:260px;background:#04050a;border:1px solid #263448;border-radius:12px;touch-action:pan-y}#networkCanvas text{fill:#e2e8f0;font-size:10px;pointer-events:none}#networkCanvas g[role=button]{cursor:pointer}#networkCanvas g[role=button]:focus{outline:none}#networkCanvas g[role=button]:focus circle{stroke:#fff;stroke-width:3}.networkControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.networkControls button{margin:0}.networkControls select{font:inherit;background:#101624;color:#f8fafc;padding:10px;max-width:100%}.tabs button[aria-pressed=true]{box-shadow:inset 0 -3px #8b5cf6}.networkLegend{font-size:12px;color:#94a3b8} #matchForm label{display:block;margin:10px 0}#matchForm select{display:block;width:100%;padding:12px;background:#0b0f19;color:#f8fafc;border:1px solid #475569;border-radius:8px;font:inherit}.tabs{flex-wrap:wrap}.tabs button{min-width:65px} </style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status" role="status">Bereit</p><p class="small" id="modelEvidence" role="status"></p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult" role="region" aria-label="Ergebnisse der Manifest-Analyse" aria-busy="false"></div></section><p id="repoPageStatus" role="status"></p><div class="networkControls" id="repoPages" aria-label="Projektseiten" hidden><button type="button" id="repoPrevious">Zurück</button><button type="button" id="repoNext">Weiter</button></div><div id="repoList"></div></section><section class="panel" id="matchPanel" hidden><h2>Integration Factory</h2><p>Manifestbasierte Untersuchungsvorschläge, keine bestätigten Integrationen.</p><div id="matchForm"><label>Quellprojekt<select id="matchSource"></select></label><label>Zielprojekt<select id="matchTarget"></select></label><label>Benötigte Fähigkeit<select id="matchNeed"><option value="event-stream-queue">Queues und Streams</option><option value="tool-integration">MCP Tools</option><option value="telemetry-health-check">Monitoring</option><option value="api-interface">API-Schnittstelle</option><option value="payment-integration">Payment-Integration</option><option value="audio-media">Audio und Medien</option><option value="hardware-audio-media">MIDI und Hardware</option></select></label><button id="findMatches" aria-describedby="matchStatus">Kandidaten analysieren</button></div><p id="matchStatus" role="status">Synchronisiere zuerst den Hub.</p><div id="matchResults" role="region" aria-label="Ergebnisse der Kandidatenanalyse" aria-busy="false"></div><h3>Roadmap</h3><button id="refreshRoadmap">Gespeicherte Aufgaben laden</button><p id="roadmapStatus" role="status">Noch nicht geladen</p><p id="roadmapSaveStatus" role="status"></p><button type="button" id="roadmapRetry" aria-describedby="roadmapSaveStatus" hidden>Denselben Auftrag erneut versuchen</button><label>Gespeicherte Aufgaben suchen<input id="roadmapSearch" type="search" placeholder="Projekt, Kategorie oder Revision"></label><p id="roadmapPageStatus" role="status"></p><div class="networkControls" id="roadmapPages" aria-label="Roadmap-Seiten" hidden><button type="button" id="roadmapPrevious">Zurück</button><button type="button" id="roadmapNext">Weiter</button></div><div id="roadmapList"></div><h3>Prompt-Export</h3><textarea id="exportPrompt" readonly aria-label="Exportierter Entwicklungsauftrag" aria-describedby="exportOrigin exportStatus exportFreshness"></textarea><button id="copyPrompt" disabled>Prompt kopieren</button><button id="handoffChat" disabled>In KI-Chat übernehmen</button><p id="exportOrigin"></p><p id="exportStatus" role="status"></p><p id="exportFreshness" role="status" hidden></p></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><label>Projekt in der Konstellation suchen<input id="networkSearch" type="search" placeholder="Organisation, Name oder Branch"></label><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="networkControls" id="networkPages" hidden aria-label="Projektlistenseiten"><button id="networkPrevious" type="button">Zurück</button><button id="networkNext" type="button">Weiter</button></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" role="log" aria-label="Chatverlauf"></div><button type="button" id="exportChat" disabled>Chatverlauf als Text speichern</button><label>Nachricht<textarea id="prompt" aria-describedby="chatShortcut" placeholder="Was soll NexusForge entwickeln?"></textarea></label><p class="small" id="chatShortcut">Strg+Enter oder ⌘+Enter sendet. Enter schreibt eine neue Zeile.</p><button id="send" aria-describedby="chatStatus">Senden</button> <button type="button" id="cancelChat" aria-describedby="chatStatus" hidden>Antwort abbrechen</button><p id="chatStatus" role="status"></p><p id="chatContextStatus" role="status"></p></section>
 <nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Hub</button><button id="matchTab" aria-pressed="false">Match</button><button id="networkTab" aria-pressed="false">Netzwerk</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav><script>
 const $=id=>document.getElementById(id), messages=[];
 $('token').value=sessionStorage.getItem('nf-token')||'';
-async function request(path,body){let token=$('token').value;sessionStorage.setItem('nf-token',token);const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});const json=await res.json();if(!res.ok)throw Error(json.error||'HTTP '+res.status);if(token!==$('token').value)throw Error('Zugriffstoken wurde geändert');return json}
-$('connect').onclick=async()=>{try{const d=await request('/api/providers');$('status').textContent=d.providers.length?d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine API-Schlüssel eingerichtet';}catch(e){$('status').textContent=e.message}};
-$('send').onclick=async()=>{const value=$('prompt').value.trim();if(!value)return;const btn=$('send');btn.disabled=true;const proposed=[...messages,{role:'user',content:value}];try{const d=await request('/api/chat',{messages:proposed});messages.push({role:'user',content:value},{role:'assistant',content:d.content});const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;$('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model}catch(e){$('status').textContent='Fehler: '+e.message}finally{btn.disabled=false}};
+async function request(path,body,signal){
+ const token=$('token').value, generation=accessGeneration;
+ sessionStorage.setItem('nf-token',token);
+ const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined,signal});
+ const json=await res.json().catch(e=>{if(res.ok)throw e;return null});
+ if(generation!==accessGeneration||token!==$('token').value)throw Error('Zugriffstoken wurde geändert');
+ if(!res.ok)throw Object.assign(Error(json?.error||'HTTP '+res.status),{status:res.status,code:json?.code});
+ return json;
+}
+let providerCheck=null;
+function cancelProviderCheck(){
+ const active=providerCheck;providerCheck=null;active?.abort();
+}
+$('connect').onclick=async()=>{
+ cancelProviderCheck();
+ const generation=accessGeneration,controller=new AbortController();
+ providerCheck=controller;
+ const current=()=>generation===accessGeneration&&providerCheck===controller;
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
+ try{
+  const d=await request('/api/providers',undefined,controller.signal);
+  if(!current())return;
+  const text=v=>typeof v==='string'&&v.trim().length>0;
+  if(d?.evidence!=='configuration_only'||!Array.isArray(d.providers)||d.configured_route_count!==d.providers.length||
+   !d.providers.every(p=>text(p?.name)&&text(p.model))){
+   $('status').textContent='Modellkonfiguration nicht verifiziert: unvollständige Antwort.';
+   return;
+  }
+  $('status').textContent=d.providers.length?'Konfiguriert, noch nicht live geprüft: '+d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine Modellroute konfiguriert';
+ }catch(e){
+  if(!current())return;
+  if(e.status===401||e.status===403){$('modelEvidence').textContent='';$('status').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.'}
+  else $('status').textContent=timedOut?'Zeitlimit der Verbindungsprüfung erreicht. Erneut versuchen.':'Modellkonfiguration konnte nicht geladen werden. Erneut versuchen.';
+ }
+ finally{clearTimeout(deadline);if(current())providerCheck=null}
+};
+// Keep the full on-screen conversation, but send only a contiguous suffix
+// of complete exchanges that fits both server limits.
+function chatPayload(value){
+ const encoder=new TextEncoder(), size=text=>encoder.encode(text).byteLength;
+ if(size(value)>16000)throw Error('Diese Nachricht ist zu lang.');
+ let selected=[{role:'user',content:value}];
+ if(size(JSON.stringify({messages:selected}))>65536)throw Error('Diese Nachricht ist zu lang.');
+ for(let i=messages.length-2;i>=0&&selected.length+2<=30;i-=2){
+  const pair=messages.slice(i,i+2);
+  if(pair[0].role!=='user'||pair[1].role!=='assistant'||pair.some(item=>size(item.content)>16000))break;
+  const next=[...pair,...selected];
+  if(size(JSON.stringify({messages:next}))>65536)break;
+  selected=next;
+ }
+ return {messages:selected};
+}
+let chatRequest=null;
+function resetChatRequest(){
+ const active=chatRequest;chatRequest=null;
+ active?.abort();
+ $('send').disabled=false;$('cancelChat').hidden=true;
+}
+$('send').onclick=async()=>{
+ const prompt=$('prompt'), draft=prompt.value, value=draft.trim(), btn=$('send'), generation=accessGeneration;
+ if(!value||btn.disabled)return;
+ const status=$('chatStatus'),controller=new AbortController();
+ chatRequest=controller;
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},60000);
+ btn.disabled=true;$('cancelChat').hidden=false;status.textContent='Warte auf Modellantwort …';
+ const contextStatus=$('chatContextStatus');contextStatus.textContent='';
+ try{
+  const payload=chatPayload(value);
+  const omitted=(messages.length+1-payload.messages.length)/2;
+  const d=await request('/api/chat',payload,controller.signal);
+  if(generation!==accessGeneration||chatRequest!==controller)return;
+  const nonempty=v=>typeof v==='string'&&v.trim().length>0;
+  if(!nonempty(d?.provider)||!nonempty(d.model)||!nonempty(d.content))throw Error('Ungültige Modellantwort.');
+  messages.push({role:'user',content:value},{role:'assistant',content:d.content});
+  const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;
+  $('history').append(box);$('exportChat').disabled=false;if(prompt.value===draft)prompt.value='';$('modelEvidence').textContent='Letzte Chat-Antwort dieser Sitzung: '+d.provider+' / '+d.model+'.';
+  status.textContent='Antwort von '+d.provider+' ('+d.model+').';
+  if(omitted)contextStatus.textContent=omitted===1
+   ?'Ein älterer Austausch wurde nicht an das Modell gesendet und bleibt im Verlauf sichtbar.'
+   :omitted+' ältere Austausche wurden nicht an das Modell gesendet und bleiben im Verlauf sichtbar.';
+ }catch(e){
+  if(generation!==accessGeneration||chatRequest!==controller)return;
+  status.textContent=timedOut?'Zeitlimit für die Modellantwort erreicht. Der Entwurf bleibt erhalten.':
+   e.status===401||e.status===403?'Zugriff verweigert. Prüfe den Server-Zugriffstoken.':
+   e.status===503?'Keine Modellroute hat geantwortet. Der Entwurf bleibt erhalten. Erneut senden.':
+   e.message==='Diese Nachricht ist zu lang.'?e.message:
+   e.message==='Ungültige Modellantwort.'?'Ungültige Modellantwort. Der Entwurf bleibt erhalten.':'Nachricht nicht bestätigt. Der Entwurf bleibt erhalten.';
+ }
+ finally{clearTimeout(deadline);if(chatRequest===controller){chatRequest=null;btn.disabled=false;$('cancelChat').hidden=true}}
+};
 
-let repositories=[], scanning=false, scanGeneration=0;
-function selectTab(tab){for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+$('exportChat').onclick=()=>{
+ if(!messages.length)return;
+ const text=messages.map(item=>(item.role==='user'?'Du: ':'Assistent: ')+item.content).join('\n\n')+'\n';
+ const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+ const link=document.createElement('a');link.href=url;link.download='nexusforge-chat.txt';
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('prompt').addEventListener('keydown',event=>{
+ if(event.key!=='Enter'||(!event.ctrlKey&&!event.metaKey)||event.altKey||event.shiftKey||event.isComposing)return;
+ event.preventDefault();
+ if(!event.repeat)$('send').click();
+});
+$('cancelChat').onclick=()=>{
+ if(!chatRequest)return;
+ resetChatRequest();
+ $('chatStatus').textContent='Anfrage abgebrochen. Der Entwurf bleibt erhalten.';
+ $('send').focus();
+};
+
+let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
+const repoPageSize=50;
+function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;$('scanResult').setAttribute('aria-busy','false')}
+function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
@@ -19,30 +129,161 @@ function renderRepos(){
  const list=$('repoList');list.replaceChildren();
  const q=$('repoSearch').value.toLowerCase().trim();
  const filtered=repositories.filter(r=>[r.full_name,r.language,r.default_branch].some(v=>String(v||'').toLowerCase().includes(q)));
- for(const r of filtered){
+ const last=Math.max(0,Math.ceil(filtered.length/repoPageSize)-1);
+ repoPage=Math.min(last,repoPage);
+ const offset=repoPage*repoPageSize, rows=filtered.slice(offset,offset+repoPageSize);
+ $('repoPages').hidden=last===0;
+ $('repoPrevious').disabled=repoPage===0;$('repoNext').disabled=repoPage===last;
+ $('repoPageStatus').textContent=filtered.length?'Projekte '+(offset+1)+'–'+(offset+rows.length)+' von '+filtered.length:'';
+ for(const r of rows){
   const card=document.createElement('article');card.className='repo';
-  const title=document.createElement('strong');title.textContent=r.full_name;
+  const title=document.createElement('strong');title.tabIndex=-1;title.textContent=r.full_name;
   const meta=document.createElement('p');meta.textContent=[r.language||'Sprache unbekannt',r.default_branch||'Branch unbekannt',r.private?'Privat':'Öffentlich',r.archived?'Archiviert':null,r.fork?'Fork':null].filter(Boolean).join(' · ');
-  const btn=document.createElement('button');btn.textContent='Manifest analysieren';btn.disabled=scanning;btn.onclick=()=>scanRepo(r);
+  const btn=document.createElement('button');btn.textContent='Manifest analysieren';btn.onclick=()=>scanRepo(r);
   card.append(title,meta,btn);list.append(card);
  }
  if(!filtered.length){const p=document.createElement('p');p.textContent='Keine passenden Projekte';list.append(p)}
 }
-$('repoSearch').oninput=renderRepos;
+$('repoSearch').oninput=()=>{repoPage=0;renderRepos()};
+function changeRepoPage(delta){
+ repoPage=Math.max(0,repoPage+delta);renderRepos();
+ $('repoList').querySelector('strong')?.focus();
+}
+$('repoPrevious').onclick=()=>changeRepoPage(-1);
+$('repoNext').onclick=()=>changeRepoPage(1);
+function validInventory(d){
+ if(!Array.isArray(d?.repositories)||d.repositories.length>10000||typeof d.retrieved_at!=='string'
+    ||!Number.isFinite(Date.parse(d.retrieved_at)))return false;
+ const ids=new Set(),names=new Set();
+ for(const r of d.repositories){
+  if(!Number.isSafeInteger(r?.id)||r.id<1||typeof r.full_name!=='string'
+     ||!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.full_name)
+     ||r.full_name.split('/').some(part=>part==='.'||part==='..')
+     ||['language','default_branch'].some(k=>r[k]!==undefined&&typeof r[k]!=='string'))return false;
+  const name=r.full_name.toLowerCase();
+  if(ids.has(r.id)||names.has(name))return false;
+  ids.add(r.id);names.add(name);
+ }
+ return true;
+}
+function replaceInventory(next,keepSaved=false){
+ cancelScan();repositories=next;selectedRepo=null;networkPage=0;repoPage=0;
+ clearMatchResults(keepSaved);refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
+ $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';
+}
+function clearProjectAccess(){
+ $('repoSearch').value='';$('networkSearch').value='';
+ replaceInventory([]);clearRoadmapAccess();
+ $('inventoryStatus').textContent='Zugriff verweigert. Projekte erneut synchronisieren.';
+ $('roadmapStatus').textContent='Zugriff verweigert. Lade die Aufgaben nach erneuter Anmeldung.';
+}
+let inventoryRequest=null;
+function cancelInventoryRefresh(){
+ const active=inventoryRequest;inventoryRequest=null;
+ active?.abort();
+}
 $('syncRepos').onclick=async()=>{
- const b=$('syncRepos');b.disabled=true;scanGeneration++;scanning=false;repositories=[];clearMatchResults();refreshMatchProjects();selectedRepo=null;refreshNetworkLanguages();renderNetwork();$('repoList').replaceChildren();$('scanPanel').hidden=true;$('scanResult').textContent='';$('inventoryStatus').textContent='Synchronisiere GitHub …';
- try{const d=await request('/api/ecosystem/repositories');if(!Array.isArray(d.repositories))throw Error('Ungültige Inventarantwort');repositories=d.repositories;refreshMatchProjects();refreshNetworkLanguages();renderNetwork();$('inventoryStatus').textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');renderRepos()}
- catch(e){$('inventoryStatus').textContent='Fehler: '+e.message}
- finally{b.disabled=false}
+ const b=$('syncRepos'), status=$('inventoryStatus'), generation=accessGeneration;
+ if(b.disabled)return;
+ const controller=new AbortController();
+ inventoryRequest=controller;
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},35000);
+ b.disabled=true;$('repoList').setAttribute('aria-busy','true');status.textContent='Synchronisiere GitHub …';
+ try{
+  const d=await request('/api/ecosystem/repositories',undefined,controller.signal);
+  if(generation!==accessGeneration)return;
+  if(!validInventory(d))throw Error('Ungültige Inventarantwort');
+  replaceInventory(d.repositories,true);
+  status.textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');
+ }catch(e){
+  if(generation!==accessGeneration)return;
+  if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===b||document.activeElement===document.body;
+   clearProjectAccess();
+   status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
+  }
+  else{
+   const detail=timedOut?'Zeitlimit der Projektliste erreicht.':e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
+   status.textContent=detail+(repositories.length?' Letzter geladener Stand sichtbar; erneut versuchen.':' Erneut versuchen.');
+  }
+ }finally{clearTimeout(deadline);if(inventoryRequest===controller)inventoryRequest=null;if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
 };
 async function scanRepo(r){
- if(scanning)return;scanning=true;const generation=++scanGeneration;renderRepos();$('scanPanel').hidden=false;$('scanStatus').textContent='Analysiere '+r.full_name+' …';$('scanResult').textContent='';
- try{const d=await request('/api/ecosystem/scan?repository='+encodeURIComponent(r.full_name));if(generation!==scanGeneration)return;$('scanStatus').textContent=d.repository+' · '+d.revision;$('scanResult').textContent=d.manifest_found?JSON.stringify(d.analysis,null,2):'package.json nicht verfügbar (fehlt oder Zugriff nicht möglich).'}
- catch(e){if(generation===scanGeneration)$('scanStatus').textContent='Fehler: '+e.message}
- finally{if(generation===scanGeneration){scanning=false;renderRepos()}}
+ const name=r.full_name;
+ if(activeScan?.name===name){$('scanHeading').focus();return}
+ cancelScan();
+ const generation=scanGeneration, controller=new AbortController();
+ activeScan={name,controller};
+ $('scanPanel').hidden=false;$('scanStatus').textContent='Analysiere '+name+' …';$('scanResult').textContent='';$('scanResult').setAttribute('aria-busy','true');$('scanHeading').focus();
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
+ try{
+  const d=await request('/api/ecosystem/scan?repository='+encodeURIComponent(name),undefined,controller.signal);
+  if(generation!==scanGeneration)return;
+  renderManifest(name,d);
+ }catch(e){
+  if(generation!==scanGeneration)return;
+  if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===$('scanHeading');
+   clearProjectAccess();
+   $('scanPanel').hidden=false;
+   $('scanStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
+  }else $('scanStatus').textContent=timedOut?'Zeitlimit der Manifest-Analyse erreicht. Erneut versuchen.':e.message==='Ungültige Manifest-Antwort'?e.message:'Manifest-Analyse fehlgeschlagen. Erneut versuchen.';
+ }finally{clearTimeout(deadline);if(generation===scanGeneration){activeScan=null;$('scanResult').setAttribute('aria-busy','false')}}
 }
 
-let selectedRepo=null, networkZoom=1, networkListMode=false;
+function renderManifest(name,snapshot){
+ const validText=v=>typeof v==='string'&&v.length>0;
+ if(!validText(snapshot?.repository)||snapshot.repository.toLowerCase()!==name.toLowerCase()
+    ||!validText(snapshot.revision)||!/^[a-f0-9]{40}$/.test(snapshot.revision)
+    ||typeof snapshot.manifest_found!=='boolean')throw Error('Ungültige Manifest-Antwort');
+ const result=$('scanResult'), content=document.createDocumentFragment();
+ const paragraph=text=>{const p=document.createElement('p');p.textContent=text;content.append(p);};
+ if(!snapshot.manifest_found){
+  paragraph('package.json nicht verfügbar: Datei fehlt oder der Zugriff ist nicht möglich.');
+ }else{
+  const {stack,evidence}=snapshot.analysis||{};
+  if(!Array.isArray(stack)||!stack.every(validText)||!Array.isArray(evidence)
+     ||!evidence.every(e=>validText(e?.path)&&validText(e.dependency)&&validText(e.category)))
+   throw Error('Ungültige Manifest-Antwort');
+  paragraph(stack.length?'Erkannter Stack: '+stack.join(', '):'Kein Stack erkannt.');
+  if(evidence.length){
+   paragraph('Gefundene Abhängigkeiten sind Hinweise, keine geprüften Integrationen.');
+   const list=document.createElement('ul');
+   const categories=new Set();
+   for(const e of evidence){
+    const li=document.createElement('li');li.textContent=e.dependency+' · '+e.category+' ('+e.path+')';list.append(li);categories.add(e.category);
+   }
+   content.append(list);
+   for(const option of $('matchNeed').options){
+    if(!categories.has(option.value))continue;
+    const action=document.createElement('button');action.type='button';
+    action.textContent=option.textContent+' untersuchen';
+    action.onclick=()=>openCandidateDraft(snapshot.repository,option.value);
+    content.append(action);
+   }
+  }else{
+   paragraph('Manifest vorhanden, aber keine Abhängigkeiten für bekannte Fähigkeiten gefunden.');
+  }
+ }
+ result.replaceChildren(content);
+ $('scanStatus').textContent=snapshot.repository+' · '+snapshot.revision;
+}
+function openCandidateDraft(repository,category){
+ const source=repositories.find(r=>r.full_name.toLowerCase()===repository.toLowerCase());
+ if(!source)return;
+ selectTab('match');clearMatchResults(true);
+ $('matchSource').value=source.full_name;
+ if($('matchTarget').value===source.full_name)$('matchTarget').value='';
+ $('matchNeed').value=category;
+ $('matchStatus').textContent='Quelle und Bedarf übernommen. Ziel wählen und Analyse starten.';
+ $('matchTarget').focus();
+}
+let selectedRepo=null, networkZoom=1, networkListMode=false, networkPage=0;
+const networkPageSize=50;
 const palette=['#38bdf8','#a855f7','#2dd4bf','#fbbf24','#ec4899','#818cf8','#34d399','#94a3b8'];
 const language=r=>r.language||'Unbekannt';
 function refreshNetworkLanguages(){
@@ -52,20 +293,32 @@ function refreshNetworkLanguages(){
  if([...select.options].some(o=>o.value===previous))select.value=previous;
 }
 function svgEl(tag,attrs){const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el}
-function focusRepo(r){selectedRepo=r;renderNetwork()}
-function renderNetwork(){
+function focusRepo(r,control){selectedRepo=r;renderNetwork(document.activeElement===control?control:null)}
+function renderNetwork(previousControl=null){
  const svg=$('networkCanvas'),list=$('networkList'),filter=$('networkLanguage').value;
  svg.replaceChildren();list.replaceChildren();svg.hidden=networkListMode;list.hidden=!networkListMode;
- const all=repositories.filter(r=>!filter||language(r)===filter);
+ const query=$('networkSearch').value.trim().toLowerCase();
+ const all=repositories.filter(r=>(!filter||language(r)===filter)
+  &&(!query||[r.full_name,r.default_branch].some(v=>String(v||'').toLowerCase().includes(query))));
  const visible=all.slice(0,200);
+ const lastPage=Math.max(0,Math.ceil(all.length/networkPageSize)-1);
+ networkPage=Math.min(networkPage,lastPage);
+ const offset=networkPage*networkPageSize;
+ const pageItems=all.slice(offset,offset+networkPageSize);
+ $('networkPages').hidden=!networkListMode||lastPage===0;
+ $('networkPrevious').disabled=networkPage===0;
+ $('networkNext').disabled=networkPage===lastPage;
  if(selectedRepo&&!all.some(r=>r.id===selectedRepo.id))selectedRepo=null;
- $('networkStatus').textContent=all.length?visible.length+' von '+all.length+' Projekten sichtbar':'Keine Projekte geladen oder passend';
+ $('networkStatus').textContent=!all.length?(repositories.length?'Keine Projekte entsprechen der Suche oder dem Sprachfilter.':'Noch keine Projekte geladen.')
+  :networkListMode?'Projekte '+(offset+1)+'–'+(offset+pageItems.length)+' von '+all.length
+  :visible.length+' von '+all.length+' Projekten im Diagramm'+(visible.length<all.length?' · Alle Treffer in der Liste':'');
  $('networkDetail').hidden=!selectedRepo;
  if(selectedRepo){$('networkName').textContent=selectedRepo.full_name;$('networkMeta').textContent=language(selectedRepo)+' · '+selectedRepo.default_branch}
  const groups=[...new Set(visible.map(language))].sort();
  const scene=svgEl('g',{});
  const n=groups.length,columns=Math.max(1,Math.ceil(Math.sqrt(n))),rows=Math.max(1,Math.ceil(n/columns)),cellW=640/columns,cellH=480/rows;
- let focusX=320,focusY=240;
+ let focusX=320,focusY=240,replacement=null;
+ const restoreSelectionFocus=previousControl!==null;
  groups.forEach((lang,i)=>{
   const cx=(i%columns+.5)*cellW,cy=(Math.floor(i/columns)+.5)*cellH,color=palette[i%palette.length],members=visible.filter(r=>language(r)===lang);
   const orbit=Math.max(12,Math.min(cellW,cellH)*.34);
@@ -75,24 +328,48 @@ function renderNetwork(){
    const a=2*Math.PI*j/members.length,radial=members.length>12?orbit*(.5+.5*(j%3)/2):orbit,x=cx+Math.cos(a)*radial,y=cy+Math.sin(a)*radial*.7;
    const active=selectedRepo&&selectedRepo.id===r.id;
    if(active){focusX=x;focusY=y}
-   const node=svgEl('g',{role:'button',tabindex:'0','aria-label':r.full_name,opacity:selectedRepo&&!active?'.4':'1'});
+   const node=svgEl('g',{role:'button',tabindex:'0','aria-label':r.full_name,'aria-pressed':String(Boolean(active)),opacity:selectedRepo&&!active?'.4':'1'});
    const title=svgEl('title',{});title.textContent=r.full_name;node.append(title,svgEl('circle',{cx:x,cy:y,r:active?9:5,fill:color,stroke:active?'#fff':color,'stroke-width':active?2:1}));
-   node.addEventListener('click',()=>focusRepo(r));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusRepo(r)}});scene.append(node);
-   const button=document.createElement('button');button.textContent=r.full_name;button.onclick=()=>focusRepo(r);list.append(button);
+   node.addEventListener('click',()=>focusRepo(r,node));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusRepo(r,node)}});scene.append(node);
+   if(active&&restoreSelectionFocus&&!networkListMode)replacement=node;
   });
  });
  svg.setAttribute('viewBox',[Math.max(0,Math.min(640-640/networkZoom,focusX-320/networkZoom)),Math.max(0,Math.min(480-480/networkZoom,focusY-240/networkZoom)),640/networkZoom,480/networkZoom].join(' '));svg.append(scene);
+ if(networkListMode)for(const r of pageItems){
+  const active=selectedRepo&&selectedRepo.id===r.id;
+  const button=document.createElement('button');button.textContent=r.full_name;button.setAttribute('aria-pressed',String(Boolean(active)));button.onclick=()=>focusRepo(r,button);list.append(button);
+  if(active&&restoreSelectionFocus)replacement=button;
+ }
+ replacement?.focus({preventScroll:true});
 }
-$('networkLanguage').onchange=()=>{selectedRepo=null;renderNetwork()};
+function changeNetworkPage(delta){
+ networkPage=Math.max(0,networkPage+delta);renderNetwork();
+ $('networkList').querySelector('button')?.focus();
+}
+$('networkPrevious').onclick=()=>changeNetworkPage(-1);
+$('networkNext').onclick=()=>changeNetworkPage(1);
+$('networkLanguage').onchange=()=>{networkPage=0;selectedRepo=null;renderNetwork()};
+$('networkSearch').oninput=()=>{networkPage=0;renderNetwork()};
 $('zoomIn').onclick=()=>{networkZoom=Math.min(4,networkZoom*1.25);renderNetwork()};
 $('zoomOut').onclick=()=>{networkZoom=Math.max(1,networkZoom/1.25);renderNetwork()};
-$('resetNetwork').onclick=()=>{networkZoom=1;selectedRepo=null;$('networkLanguage').value='';renderNetwork()};
+$('resetNetwork').onclick=()=>{networkZoom=1;networkPage=0;selectedRepo=null;$('networkLanguage').value='';$('networkSearch').value='';renderNetwork()};
 $('networkListToggle').onclick=()=>{networkListMode=!networkListMode;$('networkListToggle').setAttribute('aria-pressed',String(networkListMode));renderNetwork()};
 $('networkInspect').onclick=()=>{if(selectedRepo){selectTab('hub');scanRepo(selectedRepo)}};
 refreshNetworkLanguages();renderNetwork();
 
-let matchGeneration=0;
-function clearMatchResults(){matchGeneration++;$('matchResults').replaceChildren();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('matchStatus').textContent='Noch keine aktuelle Analyse.'}
+let matchGeneration=0, matchRequest=null, promptPreviewRevision=0, promptCopyAttempt=0;
+function clearMatchResults(keepSaved=false){
+ matchGeneration++;matchRequest?.abort();matchRequest=null;$('findMatches').disabled=false;
+ $('matchResults').setAttribute('aria-busy','false');$('matchResults').replaceChildren();$('matchStatus').textContent='Noch keine aktuelle Analyse.';
+ if(keepSaved&&roadmapExportSnapshot)return;
+ roadmapExportSnapshot=null;renderRoadmapExportFreshness();
+ promptPreviewRevision++;$('exportOrigin').textContent='';$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';
+}
+function cancelCandidateOnLeave(){
+ if(!matchRequest)return;
+ clearMatchResults(true);
+ $('matchStatus').textContent='Kandidatenanalyse beim Tabwechsel abgebrochen. Erneut starten.';
+}
 function refreshMatchProjects(){
  for(const id of ['matchSource','matchTarget']){
   const el=$(id),prev=el.value;
@@ -102,47 +379,337 @@ function refreshMatchProjects(){
  }
 }
 $('matchTab').onclick=()=>selectTab('match');
-for(const id of ['matchSource','matchTarget','matchNeed'])$(id).onchange=clearMatchResults;
+for(const id of ['matchSource','matchTarget','matchNeed'])$(id).onchange=()=>clearMatchResults(true);
+function validCandidateResponse(d,source,target,need){
+ const nonempty=v=>typeof v==='string'&&v.trim().length>0;
+ const sameRepo=(a,b)=>nonempty(a)&&a.toLowerCase()===b.toLowerCase();
+ if(typeof d?.manifest_found!=='boolean'||typeof d.revision!=='string'||!/^[a-f0-9]{40}$/.test(d.revision)
+    ||!Array.isArray(d.candidates)||d.candidates.length>1)return false;
+ return d.candidates.every(item=>d.manifest_found&&sameRepo(item?.source,source)&&sameRepo(item?.target,target)
+    &&item.category===need&&item.revision===d.revision&&item.status==='investigation-required'&&nonempty(item.prompt)
+    &&Array.isArray(item.steps)&&item.steps.length>0&&item.steps.every(nonempty)
+    &&Array.isArray(item.evidence)&&item.evidence.length>0
+    &&item.evidence.every(e=>e?.path==='package.json'&&e.category===need&&nonempty(e.dependency)));
+}
 $('findMatches').onclick=async()=>{
- clearMatchResults();
+ clearMatchResults(true);
  const source=$('matchSource').value,target=$('matchTarget').value,need=$('matchNeed').value;
  if(!source||!target||source===target){$('matchStatus').textContent='Wähle zwei unterschiedliche Projekte.';return}
- const gen=matchGeneration,btn=$('findMatches');btn.disabled=true;$('matchStatus').textContent='Prüfe Manifest und Quellrevision …';
+ const gen=matchGeneration,btn=$('findMatches'),controller=new AbortController();
+ matchRequest=controller;btn.disabled=true;$('matchResults').setAttribute('aria-busy','true');$('matchStatus').textContent='Prüfe Manifest und Quellrevision …';
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
  try{
-  const d=await request('/api/ecosystem/candidates?'+new URLSearchParams({source,target,need}).toString());
+  const d=await request('/api/ecosystem/candidates?'+new URLSearchParams({source,target,need}).toString(),undefined,controller.signal);
   if(gen!==matchGeneration)return;
-  if(!Array.isArray(d.candidates))throw Error('Ungültige Kandidatenantwort');
-  $('matchStatus').textContent=d.candidates.length+' Untersuchungskandidaten · '+(d.manifest_found?'Manifest gefunden':'Manifest nicht verfügbar');
+  if(!validCandidateResponse(d,source,target,need))throw Error('Ungültige Kandidatenantwort');
+  $('matchStatus').textContent=d.candidates.length?'1 Untersuchungskandidat · Manifest gefunden'
+    :d.manifest_found?'Manifest gefunden, aber kein Hinweis für diesen Bedarf.':'Manifest nicht verfügbar.';
   for(const item of d.candidates){
    const card=document.createElement('article');card.className='repo';
    const title=document.createElement('strong');title.textContent=item.source+' → '+item.target;
    const meta=document.createElement('p');meta.textContent=item.category+' · Prüfung erforderlich · '+item.revision;
    const evidence=document.createElement('p');evidence.textContent=item.evidence.map(e=>e.dependency+' ('+e.path+')').join(', ');
    const steps=document.createElement('ol');for(const s of item.steps){const li=document.createElement('li');li.textContent=s;steps.append(li)}
-   const b=document.createElement('button');b.textContent='Prompt übernehmen';b.onclick=()=>{$('exportPrompt').value=item.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Entwicklungsauftrag ausgewählt.'};
-   const save=document.createElement('button');save.textContent='In Roadmap übernehmen';save.onclick=async()=>{const accessGen=accessGeneration;save.disabled=true;try{const task=await request('/api/ecosystem/roadmap',{source:item.source,target:item.target,need:item.category,revision:item.revision});if(accessGen!==accessGeneration)return;if(!task.id)throw Error('Ungültige Aufgabenantwort');$('roadmapStatus').textContent='Auftrag gespeichert: '+task.id.slice(0,12);await loadRoadmap()}catch(e){if(accessGen===accessGeneration)$('roadmapStatus').textContent='Fehler: '+e.message}finally{save.disabled=false}};card.append(title,meta,evidence,steps,b,save);$('matchResults').append(card)
+   const b=document.createElement('button');b.textContent='Prompt übernehmen';b.onclick=()=>{roadmapExportSnapshot=null;renderRoadmapExportFreshness();promptPreviewRevision++;$('exportPrompt').value=item.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportOrigin').textContent='Untersuchungsvorschlag: '+item.source+' → '+item.target+'. Nicht gespeichert.';$('exportStatus').textContent='Noch nicht an den Chat übergeben.';$('exportPrompt').focus()};
+   const save=document.createElement('button');save.textContent='In Roadmap übernehmen';
+   save.onclick=()=>saveRoadmap({source:item.source,target:item.target,need:item.category,revision:item.revision},save);
+   card.append(title,meta,evidence,steps,b,save);$('matchResults').append(card)
   }
- }catch(e){if(gen===matchGeneration)$('matchStatus').textContent='Fehler: '+e.message}
- finally{btn.disabled=false}
+ }catch(e){
+  if(gen!==matchGeneration)return;
+  if(timedOut)$('matchStatus').textContent='Zeitlimit der Kandidatenanalyse erreicht. Erneut versuchen.';
+  else if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===btn||document.activeElement===document.body;
+   clearRoadmapAccess();
+   $('matchStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   $('roadmapStatus').textContent='Zugriff verweigert. Lade die Aufgaben nach erneuter Anmeldung.';
+   if(restoreFocus)$('token').focus();
+  }else if(e.message==='Ungültige Kandidatenantwort')$('matchStatus').textContent=e.message;
+  else $('matchStatus').textContent='Kandidatenanalyse derzeit nicht verfügbar. Erneut versuchen.';
+ }finally{clearTimeout(deadline);if(gen===matchGeneration){btn.disabled=false;matchRequest=null;$('matchResults').setAttribute('aria-busy','false')}}
 };
-$('copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText($('exportPrompt').value);$('exportStatus').textContent='Kopiert.'}catch(e){$('exportPrompt').focus();$('exportPrompt').select();$('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markierten Text manuell kopieren.'}};
+$('copyPrompt').onclick=async()=>{
+ const preview=$('exportPrompt'),button=$('copyPrompt'),value=preview.value;
+ if(button.disabled||!value)return;
+ const revision=promptPreviewRevision, attempt=++promptCopyAttempt;
+ const current=()=>revision===promptPreviewRevision&&attempt===promptCopyAttempt&&!$('matchPanel').hidden;
+ try{
+  await navigator.clipboard.writeText(value);
+  if(current())$('exportStatus').textContent='Kopiert.';
+ }catch(e){
+  if(!current())return;
+  if(document.activeElement===button){preview.focus();preview.select();
+   $('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markierten Text manuell kopieren.';
+  }else $('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markiere den Prompt zum manuellen Kopieren.';
+ }
+};
 $('handoffChat').onclick=()=>{if(!$('exportPrompt').value)return;if($('prompt').value.trim()&&!window.confirm('Vorhandenen Chatentwurf ersetzen?'))return;$('prompt').value=$('exportPrompt').value;selectTab('chat');$('prompt').focus()};
 
-let roadmapGeneration=0, accessGeneration=0;
+let roadmapGeneration=0, accessGeneration=0, roadmapTasks=null, roadmapPage=0;
+const roadmapPageSize=20;
+let roadmapReceiptRequest=null;
+function resetRoadmapReceipt(){
+ const previous=roadmapReceiptRequest;roadmapReceiptRequest=null;
+ if(previous){previous.controller.abort();previous.button.disabled=false;
+  if(previous.status.isConnected)previous.status.textContent='Prüfung abgebrochen. Kein Beleg.'}
+}
+function downloadRoadmapReceipt(task){
+ const b=task.blueprint;
+ const bundle={schema:'nexusforge-roadmap-receipt/v1',id:task.id,status:task.status,created_at:task.created_at,
+  source:b.source,target:b.target,category:b.category,revision:b.revision,evidence:'stored-task-only'};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(bundle,null,2)+'\n'],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='nexusforge-beleg-'+task.id.slice(0,12)+'.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function sameRoadmapContent(expected,stored){
+ const a=expected.blueprint,b=stored.blueprint,steps=a.steps??[],otherSteps=b.steps??[];
+ return a.prompt===b.prompt&&steps.length===otherSteps.length&&steps.every((step,i)=>step===otherSteps[i])&&
+  a.evidence.length===b.evidence.length&&a.evidence.every((e,i)=>{
+   const other=b.evidence[i];
+   return e.path===other.path&&e.dependency===other.dependency&&e.category===other.category;
+  });
+}
+async function verifyRoadmapReceipt(task,button,status,exportButton){
+ if(button.disabled)return;
+ resetRoadmapReceipt();
+ const controller=new AbortController(), accessGen=accessGeneration;
+ const active={controller,button,status};
+ roadmapReceiptRequest=active;button.disabled=true;
+ const current=()=>accessGen===accessGeneration&&roadmapReceiptRequest===active&&status.isConnected;
+ exportButton.hidden=true;exportButton.onclick=null;
+ status.textContent='Prüfe einzelnen Beleg …';
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
+ try{
+  const result=await request('/api/ecosystem/roadmap/'+encodeURIComponent(task.id),undefined,controller.signal);
+  if(!current())return;
+  if(!validRoadmapResponse({tasks:[result]})||result.id!==task.id||
+    result.blueprint.source!==task.blueprint.source||result.blueprint.target!==task.blueprint.target||
+    result.blueprint.category!==task.blueprint.category||result.blueprint.revision!==task.blueprint.revision)
+   throw Error('Ungültiger Beleg');
+  if(result.created_at!==task.created_at||!sameRoadmapContent(task,result)){
+   markRoadmapTaskOutdated(task.id);
+   status.textContent='Der Speicherstand hat sich geändert. Aufgaben erneut laden.';
+   return;
+  }
+  status.textContent='Speicherung bestätigt · '+result.id.slice(0,12)+'. Keine Ausführung oder Live-Abnahme bestätigt.';
+  exportButton.onclick=()=>{if(accessGen===accessGeneration&&exportButton.isConnected)downloadRoadmapReceipt(result)};
+  exportButton.hidden=false;
+ }catch(e){
+  if(!current())return;
+  if(timedOut)status.textContent='Zeitlimit der Speicherprüfung erreicht. Kein Beleg.';
+  else if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===button||document.activeElement===document.body;
+   clearRoadmapAccess();
+   $('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
+  }
+  else if(e.status===404){
+   markRoadmapTaskOutdated(task.id);
+   status.textContent='Auftrag nicht mehr im Speicher gefunden.';
+  }
+  else if(e.status===503)status.textContent='Speicherprüfung derzeit nicht verfügbar. Kein Beleg.';
+  else status.textContent='Beleg konnte nicht verifiziert werden.';
+ }finally{
+  clearTimeout(deadline);
+  if(current()){roadmapReceiptRequest=null;button.disabled=false}
+ }
+}
+
+let roadmapSaveRequest=null, pendingRoadmapSave=null;
+function resetRoadmapSave(){
+ roadmapSaveRequest?.abort();roadmapSaveRequest=null;pendingRoadmapSave=null;
+ $('roadmapRetry').hidden=true;$('roadmapRetry').disabled=false;
+}
+async function saveRoadmap(payload,button){
+ if(roadmapSaveRequest||button.disabled)return;
+ const controller=new AbortController(), accessGen=accessGeneration, feedback=$('roadmapSaveStatus'), retry=$('roadmapRetry');
+ const current=()=>controller===roadmapSaveRequest&&accessGen===accessGeneration;
+ roadmapSaveRequest=controller;pendingRoadmapSave=null;
+ if(button!==retry)retry.hidden=true;
+ button.disabled=true;feedback.textContent='Speichere Auftrag …';
+ try{
+  const task=await request('/api/ecosystem/roadmap',payload,controller.signal);
+  if(!current())return;
+  if(!validRoadmapResponse({tasks:[task]})||task.blueprint.source.toLowerCase()!==payload.source.toLowerCase()
+    ||task.blueprint.target.toLowerCase()!==payload.target.toLowerCase()||task.blueprint.category!==payload.need
+    ||task.blueprint.revision!==payload.revision)throw Error('Ungültige Aufgabenantwort');
+  retry.hidden=true;
+  feedback.textContent='Auftrag gespeichert: '+task.id.slice(0,12)+'.';
+  if(!$('matchPanel').hidden)await loadRoadmap();
+  else $('roadmapStatus').textContent='Auftrag gespeichert. Aufgaben neu laden.';
+ }catch(e){
+  if(!current())return;
+  retry.hidden=true;
+  if(e.status===401||e.status===403){clearRoadmapAccess();feedback.textContent='Speichern abgewiesen. Prüfe den Server-Zugriffstoken.'}
+  else if(e.code==='roadmap_capacity')feedback.textContent='Roadmap voll. Der neue Auftrag wurde nicht angenommen.';
+  else if(e.status===409)feedback.textContent='Kandidat nicht mehr aktuell. Analyse erneut starten.';
+  else if(!e.status||e.status>=500){
+   pendingRoadmapSave=Object.freeze({...payload});retry.hidden=false;
+   feedback.textContent='Speicherung nicht bestätigt: '+payload.source+' → '+payload.target+' · '+payload.need+'.';
+  }else feedback.textContent='Auftrag abgewiesen. Analyse erneut starten.';
+ }finally{
+  if(current()){roadmapSaveRequest=null;button.disabled=false}
+  else if(button!==retry)button.disabled=false;
+ }
+}
+$('roadmapRetry').onclick=()=>{if(pendingRoadmapSave)saveRoadmap(pendingRoadmapSave,$('roadmapRetry'))};
+
+let roadmapExportSnapshot=null, roadmapListStale=false;
+const outdatedRoadmapIDs=new Set();
+function markRoadmapTaskOutdated(id){
+ outdatedRoadmapIDs.add(id);
+ $('roadmapPrompt-'+id)?.setAttribute('aria-disabled','true');
+ invalidateRoadmapPrompt(id);
+}
+function renderRoadmapExportFreshness(){
+ const notice=$('exportFreshness');
+ const stale=roadmapListStale&&roadmapExportSnapshot!==null;
+ notice.hidden=!stale;
+ notice.textContent=stale?'Vorschau aus der zuletzt geladenen Liste. Noch nicht erneut bestätigt.':'';
+}
+function recheckRoadmapPrompt(tasks){
+ const selected=roadmapExportSnapshot;
+ if(!selected)return;
+ const stored=tasks.find(task=>task.id===selected.id);
+ if(stored&&stored.created_at===selected.created_at&&stored.blueprint.source===selected.blueprint.source&&
+   stored.blueprint.target===selected.blueprint.target&&sameRoadmapContent(selected,stored))return;
+ invalidateRoadmapPrompt(selected.id);
+}
+function invalidateRoadmapPrompt(id){
+ if(roadmapExportSnapshot?.id!==id)return;
+ roadmapExportSnapshot=null;
+ promptPreviewRevision++;$('exportOrigin').textContent='';$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;
+ $('exportStatus').textContent='Der gespeicherte Auftrag hat sich geändert oder fehlt. Lade die Aufgaben erneut und wähle einen aktuellen Auftrag.';
+ renderRoadmapExportFreshness();
+}
+function openStoredRoadmapPrompt(task){
+ if(outdatedRoadmapIDs.has(task.id))return;
+ const b=task.blueprint, preview=$('exportPrompt');
+ roadmapExportSnapshot=task;
+ promptPreviewRevision++;preview.value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;
+ $('exportOrigin').textContent='Gespeicherter Auftrag: '+b.source+' → '+b.target+'.';
+ $('exportStatus').textContent='Noch nicht an den Chat übergeben.';
+ renderRoadmapExportFreshness();preview.focus();
+}
+function renderRoadmap(restoreFocus=false){
+ const list=$('roadmapList'), previous=document.activeElement;
+ const previousID=restoreFocus&&list.contains(previous)?previous.id:'';
+ const previousCard=previousID?previous.closest('article')?.getAttribute('aria-labelledby'):'';
+ resetRoadmapReceipt();
+ const query=$('roadmapSearch').value.trim().toLowerCase();
+ const matches=(roadmapTasks||[]).filter(t=>[t.blueprint.source,t.blueprint.target,t.blueprint.category,t.blueprint.revision,t.id]
+   .some(v=>typeof v==='string'&&v.toLowerCase().includes(query)));
+ const last=Math.max(0,Math.ceil(matches.length/roadmapPageSize)-1);
+ roadmapPage=Math.min(roadmapPage,last);
+ const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
+ const next=document.createDocumentFragment();
+ for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;title.id='roadmapTitle-'+task.id;card.setAttribute('aria-labelledby',title.id);const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;revision.id='roadmapRevision-'+task.id;meta.id='roadmapMeta-'+task.id;card.setAttribute('aria-describedby',meta.id+' '+revision.id);const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.id='roadmapPrompt-'+task.id;if(outdatedRoadmapIDs.has(task.id))button.setAttribute('aria-disabled','true');button.setAttribute('aria-describedby',title.id);button.onclick=()=>openStoredRoadmapPrompt(task);const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';verify.id='roadmapVerify-'+task.id;const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',title.id+' '+receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.id='roadmapDownload-'+task.id;download.setAttribute('aria-describedby',title.id);download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
+ list.replaceChildren(next);
+ if(previousID){
+  const replacement=$(previousID);
+  const target=replacement&&!replacement.hidden&&!replacement.disabled?replacement:$(previousCard)||$('roadmapSearch');
+  target.focus({preventScroll:true});
+ }
+ $('roadmapPages').hidden=last===0;
+ $('roadmapPrevious').disabled=roadmapPage===0;$('roadmapNext').disabled=roadmapPage===last;
+ $('roadmapPageStatus').textContent=matches.length?'Aufgaben '+(offset+1)+'–'+(offset+rows.length)+' von '+matches.length
+  :roadmapTasks?.length?'Keine Aufgaben entsprechen der Suche.':'';
+}
+function resetRoadmapList(){
+ outdatedRoadmapIDs.clear();roadmapTasks=null;roadmapPage=0;$('roadmapSearch').value='';renderRoadmap();
+}
+$('roadmapSearch').oninput=()=>{roadmapPage=0;renderRoadmap()};
+function changeRoadmapPage(delta){
+ roadmapPage=Math.max(0,roadmapPage+delta);renderRoadmap();
+ $('roadmapList').querySelector('strong')?.focus();
+}
+$('roadmapPrevious').onclick=()=>changeRoadmapPage(-1);
+$('roadmapNext').onclick=()=>changeRoadmapPage(1);
+function clearRoadmapAccess(){
+ roadmapExportSnapshot=null;roadmapListStale=false;$('exportFreshness').hidden=true;$('exportFreshness').textContent='';cancelRoadmapLoad();resetRoadmapSave();resetRoadmapList();promptPreviewRevision++;$('exportOrigin').textContent='';$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
+}
+function validRoadmapTimestamp(value){
+ if(typeof value!=='string')return false;
+ const match=/^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+ if(!match||!Number.isFinite(Date.parse(value)))return false;
+ const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]);
+ const feb=y%4===0&&(y%100!==0||y%400===0)?29:28;
+ const end=[31,feb,31,30,31,30,31,31,30,31,30,31][m-1];
+ return y>0&&d>=1&&d<=end;
+}
+function validRoadmapResponse(data){
+ if(!Array.isArray(data?.tasks)||data.tasks.length>1000)return false;
+ const seen=new Set(), text=v=>typeof v==='string'&&v.trim().length>0;
+ const repo=v=>text(v)&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(v)&&v.split('/').every(p=>p!=='.'&&p!=='..');
+ for(const t of data.tasks){
+  const b=t?.blueprint;
+  if(typeof t?.id!=='string'||!/^[a-f0-9]{64}$/.test(t.id)||seen.has(t.id)||t.status!=='planned'
+    ||!validRoadmapTimestamp(t.created_at)
+    ||!repo(b?.source)||!repo(b.target)||b.source.toLowerCase()===b.target.toLowerCase()
+    ||!text(b.category)||/[\r\n]/.test(b.category)||typeof b.revision!=='string'||!/^[a-f0-9]{40}$/.test(b.revision)
+    ||b.status!=='investigation-required'||!text(b.prompt)||!Array.isArray(b.evidence)||b.evidence.length===0
+    ||!b.evidence.every(e=>text(e?.path)&&text(e.dependency)&&e.category===b.category)
+    ||(b.steps!=null&&(!Array.isArray(b.steps)||!b.steps.every(text))))return false;
+  seen.add(t.id);
+ }
+ return true;
+}
+let roadmapLoadController=null;
+function cancelRoadmapLoad(announce=false){
+ const active=roadmapLoadController;
+ if(!active)return;
+ roadmapGeneration++;roadmapLoadController=null;active.abort();
+ $('refreshRoadmap').disabled=false;$('roadmapList').removeAttribute('aria-busy');
+ if(announce){roadmapListStale=roadmapTasks!==null;renderRoadmapExportFreshness();$('roadmapStatus').textContent=roadmapTasks!==null
+  ? 'Abruf abgebrochen. Letzter geladener Stand sichtbar.'
+  : 'Abruf abgebrochen. Aufgaben erneut laden.';}
+}
 async function loadRoadmap(){
- const btn=$('refreshRoadmap');if(btn.disabled)return;const gen=++roadmapGeneration;btn.disabled=true;$('roadmapStatus').textContent='Lade Aufgaben …';$('roadmapList').replaceChildren();
- try{const d=await request('/api/ecosystem/roadmap');if(gen!==roadmapGeneration)return;if(!Array.isArray(d.tasks))throw Error('Ungültige Roadmap-Antwort');
- for(const task of d.tasks){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};card.append(title,meta,revision,button);$('roadmapList').append(card)}
- $('roadmapStatus').textContent=d.tasks.length+' gespeicherte Aufgaben';
- }catch(e){if(gen===roadmapGeneration)$('roadmapStatus').textContent='Fehler: '+e.message}finally{if(gen===roadmapGeneration)btn.disabled=false}
+ const btn=$('refreshRoadmap'), list=$('roadmapList'), status=$('roadmapStatus');
+ if(btn.disabled)return;
+ const hadRefreshFocus=document.activeElement===btn;
+ const gen=++roadmapGeneration, controller=new AbortController();roadmapLoadController=controller;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
+ try{
+  const d=await request('/api/ecosystem/roadmap',undefined,controller.signal);
+  if(gen!==roadmapGeneration)return;
+  if(!validRoadmapResponse(d))
+   throw Error('Ungültige Roadmap-Antwort');
+  outdatedRoadmapIDs.clear();roadmapTasks=d.tasks;roadmapListStale=false;recheckRoadmapPrompt(d.tasks);renderRoadmapExportFreshness();renderRoadmap(true);
+  status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';
+ }catch(e){
+  if(gen!==roadmapGeneration)return;
+  if(timedOut){
+   roadmapListStale=roadmapTasks!==null;renderRoadmapExportFreshness();
+   status.textContent=roadmapTasks!==null
+    ? 'Zeitlimit beim Laden erreicht. Letzter geladener Stand sichtbar.'
+    : 'Zeitlimit beim Laden erreicht. Aufgaben erneut laden.';
+  }else if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===btn||(hadRefreshFocus&&document.activeElement===document.body);
+   clearRoadmapAccess();
+   status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
+  }else{
+   roadmapListStale=roadmapTasks!==null;renderRoadmapExportFreshness();
+   status.textContent=roadmapTasks!==null
+     ? 'Aktualisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'
+     : 'Aufgaben konnten nicht geladen werden. Erneut versuchen.';
+  }
+ }finally{clearTimeout(deadline);if(gen===roadmapGeneration){roadmapLoadController=null;btn.disabled=false;list.removeAttribute('aria-busy')}}
+
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
- sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;scanGeneration++;scanning=false;repositories=[];selectedRepo=null;messages.length=0;
- clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
- $('scanPanel').hidden=true;$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
- $('roadmapList').replaceChildren();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
+ $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
+ clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
+ $('repoList').removeAttribute('aria-busy');
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
+ $('status').textContent='Zugriff geändert: Verbindung erneut prüfen.';$('modelEvidence').textContent='';
 });
 
 </script></body></html>`

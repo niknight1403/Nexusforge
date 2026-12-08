@@ -8,6 +8,7 @@ import (
  "errors"
  "fmt"
  "io"
+ "log"
  "net/http"
  "net"
  "net/url"
@@ -51,12 +52,19 @@ func (a *API) Handler() http.Handler {
  mux := http.NewServeMux()
  mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request){ reply(w, 200, map[string]any{"status":"ok"}) })
  mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request){ if r.URL.Path != "/" { http.NotFound(w,r);return }; w.Header().Set("Content-Type","text/html; charset=utf-8"); w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"); io.WriteString(w, indexHTML) })
- mux.HandleFunc("GET /api/providers", a.protected(func(w http.ResponseWriter, r *http.Request){ reply(w, 200, map[string]any{"providers":a.Router.Names()}) }))
+ mux.HandleFunc("GET /api/providers", a.protected(func(w http.ResponseWriter, r *http.Request){
+  reply(w,200,map[string]any{
+   "providers":a.Router.Names(),
+   "evidence":"configuration_only",
+   "configured_route_count":len(a.Router.Providers),
+  })
+ }))
  mux.HandleFunc("POST /api/chat", a.protected(a.chat))
  mux.HandleFunc("GET /api/ecosystem/repositories", a.protected(a.discoverRepositories))
  mux.HandleFunc("GET /api/ecosystem/scan", a.protected(a.scanRepository))
  mux.HandleFunc("GET /api/ecosystem/candidates", a.protected(a.integrationCandidates))
  mux.HandleFunc("GET /api/ecosystem/roadmap", a.protected(a.listRoadmap))
+ mux.HandleFunc("GET /api/ecosystem/roadmap/{id}", a.protected(a.getRoadmapTask))
  mux.HandleFunc("POST /api/ecosystem/roadmap", a.protected(a.acceptRoadmap))
  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request){
   w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -66,6 +74,7 @@ func (a *API) Handler() http.Handler {
 }
 func (a *API) protected(next http.HandlerFunc) http.HandlerFunc {
  return func(w http.ResponseWriter, r *http.Request) {
+  w.Header().Set("Cache-Control","no-store")
   if a.Token != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-NexusForge-Token")), []byte(a.Token)) != 1 { reply(w,401,map[string]string{"error":"invalid access token"});return }
   next(w,r)
  }
@@ -74,7 +83,10 @@ func (a *API) chat(w http.ResponseWriter, r *http.Request) {
  r.Body = http.MaxBytesReader(w,r.Body,64<<10)
  defer r.Body.Close()
  var req ChatRequest
- if err:=json.NewDecoder(r.Body).Decode(&req);err!=nil || len(req.Messages)==0 || len(req.Messages)>30 { reply(w,400,map[string]string{"error":"invalid chat request"});return }
+ decoder:=json.NewDecoder(r.Body)
+ if err:=decoder.Decode(&req);err!=nil || len(req.Messages)==0 || len(req.Messages)>30 { reply(w,400,map[string]string{"error":"invalid chat request"});return }
+ var trailing json.RawMessage
+ if decoder.Decode(&trailing)!=io.EOF { reply(w,400,map[string]string{"error":"invalid chat request"});return }
  for _,m:=range req.Messages { if (m.Role!="user"&&m.Role!="assistant"&&m.Role!="system") || strings.TrimSpace(m.Content)=="" || len(m.Content)>16000 { reply(w,400,map[string]string{"error":"invalid message"});return } }
  ctx,cancel:=context.WithTimeout(r.Context(),55*time.Second);defer cancel()
  result,err:=a.Router.Chat(ctx,req.Messages)
@@ -86,28 +98,72 @@ func (r Router) Names() []map[string]string {
  for _,p:=range r.Providers { result=append(result,map[string]string{"name":p.Name,"model":p.Model}) }
  return result
 }
+const maxProviderResponseBytes = 1 << 20
+
 func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,error) {
  client:=r.Client; if client==nil {client=&http.Client{Timeout:25*time.Second}}
+ // Never move prompts or credentials beyond the configured provider route.
+ // A value copy preserves caller transport/timeouts without mutating its policy.
+ strictClient:=*client
+ strictClient.CheckRedirect=func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
  for _,p:=range r.Providers {
+  if err:=ctx.Err();err!=nil {return ChatResponse{},err}
   reqbody,_:=json.Marshal(map[string]any{"model":p.Model,"messages":messages,"max_tokens":1024})
   req,err:=http.NewRequestWithContext(ctx,http.MethodPost,p.Endpoint,bytes.NewReader(reqbody));if err!=nil {continue}
   if p.Key != "" { req.Header.Set("Authorization","Bearer "+p.Key) }
   req.Header.Set("Content-Type","application/json")
-  resp,err:=client.Do(req);if err!=nil {continue}
-  limited:=io.LimitReader(resp.Body,1<<20); data,readErr:=io.ReadAll(limited);resp.Body.Close()
-  if readErr!=nil || resp.StatusCode!=200 {continue}
+  resp,err:=strictClient.Do(req);if err!=nil {continue}
+  if resp.StatusCode!=http.StatusOK {resp.Body.Close();continue}
+  limited:=io.LimitReader(resp.Body,maxProviderResponseBytes+1)
+  data,readErr:=io.ReadAll(limited);resp.Body.Close()
+  if readErr!=nil || len(data)>maxProviderResponseBytes {continue}
   var parsed struct { Choices []struct { Message struct { Content string `json:"content"` } `json:"message"` } `json:"choices"` }
-  if json.Unmarshal(data,&parsed)!=nil || len(parsed.Choices)==0 || parsed.Choices[0].Message.Content=="" {continue}
+  if json.Unmarshal(data,&parsed)!=nil || len(parsed.Choices)==0 || strings.TrimSpace(parsed.Choices[0].Message.Content)=="" {continue}
+  if err:=ctx.Err();err!=nil {return ChatResponse{},err}
   return ChatResponse{Provider:p.Name,Model:p.Model,Content:parsed.Choices[0].Message.Content},nil
  }
+ if err:=ctx.Err();err!=nil {return ChatResponse{},err}
  return ChatResponse{},fmt.Errorf("%w (%d configured)",errUnavailable,len(r.Providers))
 }
 func reply(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
+const shutdownGrace = 8 * time.Second
+
 func Listen(addr string) error {
+ return ListenContext(context.Background(),addr)
+}
+
+// ListenContext closes the listener and drains active requests on shutdown.
+func ListenContext(ctx context.Context,addr string) error {
  a:=New()
  host, _, err := net.SplitHostPort(addr)
  if err != nil { return fmt.Errorf("invalid bind address: %w",err) }
  if a.Token == "" && !isLoopback(host) { return errors.New("NEXUSFORGE_ACCESS_TOKEN is mandatory for non-loopback binding") }
+ if ctx.Err()!=nil { return nil }
+ listener,err:=net.Listen("tcp",addr)
+ if err!=nil { return err }
+ log.Printf("NexusForge listening at %s",listener.Addr())
  srv:=&http.Server{Addr:addr,Handler:a.Handler(),ReadHeaderTimeout:10*time.Second,IdleTimeout:60*time.Second}
- return srv.ListenAndServe()
+ return serveUntilCanceled(ctx,srv,listener,shutdownGrace)
+}
+
+func serveUntilCanceled(ctx context.Context,srv *http.Server,listener net.Listener,grace time.Duration) error {
+ done:=make(chan error,1)
+ go func(){done<-srv.Serve(listener)}()
+ select {
+ case err:=<-done:
+  if errors.Is(err,http.ErrServerClosed){return nil}
+  return err
+ case <-ctx.Done():
+  // The cancel signal closes the listener, but is not the requests' deadline.
+  drain,cancel:=context.WithTimeout(context.Background(),grace)
+  defer cancel()
+  if err:=srv.Shutdown(drain);err!=nil{
+   _=srv.Close()
+   <-done
+   return fmt.Errorf("graceful shutdown: %w",err)
+  }
+  err:=<-done
+  if errors.Is(err,http.ErrServerClosed){return nil}
+  return err
+ }
 }

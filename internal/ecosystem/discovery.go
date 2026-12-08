@@ -46,7 +46,8 @@ func (c Client) Discover(ctx context.Context) (Inventory, error) {
  client:=http.Client{Timeout:15*time.Second}
  if c.HTTP!=nil {client.Transport=c.HTTP.Transport; client.Timeout=c.HTTP.Timeout}
  client.CheckRedirect=func(*http.Request, []*http.Request) error {return http.ErrUseLastResponse}
- seen:=map[int64]bool{}
+ nameByID:=map[int64]string{}
+ idByName:=map[string]int64{}
  repos:=make([]Repository,0)
  for page:=1;page<=maxPages;page++ {
   q:=url.Values{"per_page":{"100"},"page":{fmt.Sprint(page)},"affiliation":{"owner,collaborator,organization_member"},"sort":{"full_name"},"direction":{"asc"}}
@@ -65,7 +66,17 @@ func (c Client) Discover(ctx context.Context) (Inventory, error) {
   if err!=nil||len(body)>maxBytes||json.Unmarshal(body,&batch)!=nil||batch==nil{return Inventory{},errors.New("invalid or oversized GitHub response")}
   for _,r:=range batch {
    if r.ID<=0||r.FullName=="" {return Inventory{},errors.New("invalid repository identity")}
-   if !seen[r.ID] {seen[r.ID]=true;repos=append(repos,r)}
+   folded:=strings.ToLower(r.FullName)
+   oldName,idSeen:=nameByID[r.ID]
+   oldID,nameSeen:=idByName[folded]
+   if (idSeen&&oldName!=folded)||(nameSeen&&oldID!=r.ID) {
+    return Inventory{},errors.New("ambiguous repository identity in GitHub inventory")
+   }
+   if !idSeen {
+    nameByID[r.ID]=folded
+    idByName[folded]=r.ID
+    repos=append(repos,r)
+   }
   }
   if len(batch)<100 {
    sort.Slice(repos,func(i,j int)bool{return repos[i].FullName<repos[j].FullName})
