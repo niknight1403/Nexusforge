@@ -136,7 +136,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 83 | Chromium sendet einen Chat über den echten Go-Prozess an einen getrennten lokalen Ollama-Protokoll-Testdienst. Geprüft sind Route, Modell, übergebener Text, fehlende fremde Zugangsdaten und sichtbare Antwort. Das ist keine echte Modellinferenz. |
 
-Der **nächste** Sprint prüft, ob ein während des Sendens neu eingegebener Chatentwurf erhalten bleibt. Die restliche Reihenfolge
+| 84 | Eine spät eintreffende Chatantwort löscht keinen inzwischen bearbeiteten Entwurf. Chromium hält eine echte lokale HTTP-Antwort zurück, prüft den unveränderten neuen Entwurf und gleicht den gesendeten Verlauf ab. |
+
+Der **nächste** Sprint prüft die verständliche Rückmeldung direkt im Chat bei einer fehlgeschlagenen Modellantwort. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

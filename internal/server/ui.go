@@ -39,7 +39,7 @@ function chatPayload(value){
  return {messages:selected};
 }
 $('send').onclick=async()=>{
- const value=$('prompt').value.trim(), btn=$('send'), generation=accessGeneration;
+ const prompt=$('prompt'), draft=prompt.value, value=draft.trim(), btn=$('send'), generation=accessGeneration;
  if(!value||btn.disabled)return;
  btn.disabled=true;
  try{
@@ -47,7 +47,7 @@ $('send').onclick=async()=>{
   if(generation!==accessGeneration)return;
   messages.push({role:'user',content:value},{role:'assistant',content:d.content});
   const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;
-  $('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model;
+  $('history').append(box);if(prompt.value===draft)prompt.value='';$('status').textContent='Route: '+d.provider+' / '+d.model;
  }catch(e){if(generation===accessGeneration)$('status').textContent='Fehler: '+e.message}
  finally{if(generation===accessGeneration)btn.disabled=false}
 };
