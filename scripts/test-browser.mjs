@@ -193,7 +193,7 @@ try {
   inventoryStatus=502;
   await clickApi('syncRepos', '/api/ecosystem/repositories', 502);
   await statusText('inventoryStatus','Letzter geladener Stand sichtbar');
-  assert.equal(await el('repoList').locator('article').count(),201);
+  assert.equal(await el('repoList').locator('article').count(),50);
   assert.equal(await el('syncRepos').isEnabled(),true);
   inventoryStatus=200;
   const r0=healthyInventory.repositories[0];
@@ -203,13 +203,29 @@ try {
     inventoryBody=invalid;
     await clickApi('syncRepos','/api/ecosystem/repositories',200);
     await statusText('inventoryStatus','Ungültige Projektliste. Letzter geladener Stand sichtbar');
-    assert.equal(await el('repoList').locator('article').count(),201);
+    assert.equal(await el('repoList').locator('article').count(),50);
   }
   inventoryBody=healthyInventory;
   await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
   await statusText('inventoryStatus','201 Repositories');
-  assert.equal(await el('repoList').locator('article').count(),201);
+  assert.equal(await el('repoList').locator('article').count(),50);
   console.log('PASS Chromium localhost: inventory keeps previous rows on transient or invalid refresh and recovers (HTTP fixture)');
+  await statusText('repoPageStatus','Projekte 1–50 von 201');
+  for(let i=0;i<4;i++)await el('repoNext').click();
+  await statusText('repoPageStatus','Projekte 201–201 von 201');
+  const lastHubTitle=el('repoList').locator('strong');
+  assert.equal(await lastHubTitle.textContent(),'fixture/repo-201');
+  assert.equal(await lastHubTitle.evaluate(e=>document.activeElement===e),true);
+  assert.equal(await el('repoNext').isDisabled(),true);
+  await el('repoPrevious').click();
+  await statusText('repoPageStatus','Projekte 151–200 von 201');
+  await el('repoSearch').fill('release-rare');
+  await statusText('repoPageStatus','Projekte 1–1 von 1');
+  assert.equal(await lastHubTitle.textContent(),'fixture/repo-201');
+  await el('repoSearch').fill('');
+  await statusText('repoPageStatus','Projekte 1–50 von 201');
+  console.log('PASS Chromium localhost: Hub only renders 50 cards per page; search sees beyond the first page');
+
   await el('networkTab').click();
   const graphSource=el('networkCanvas').getByRole('button',{name:blueprint.source});
   const graphTarget=el('networkCanvas').getByRole('button',{name:blueprint.target});

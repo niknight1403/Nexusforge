@@ -16,7 +16,7 @@ const $ = id => { if (!elements.has(id)) elements.set(id, make()); return elemen
 const inflight = [];
 const context = vm.createContext({
   $, accessGeneration: 0, roadmapGeneration: 0, scanGeneration: 0, scanning: false,
-  repositories: [], selectedRepo: null, messages: [],
+  repositories: [], selectedRepo: null, repoPage: 0, messages: [],
   sessionStorage: { setItem() {}, removeItem() {} },
   cancelScan() {}, clearMatchResults() {}, refreshMatchProjects() {}, refreshNetworkLanguages() {},
   renderNetwork() {}, renderRepos() {},

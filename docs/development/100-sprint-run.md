@@ -37,8 +37,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 29 | Erneutes Laden des Projektinventars lässt bei einem vorübergehenden HTTP 502 den letzten Stand sichtbar. HTTP 401 leert die abhängigen Ansichten; 502, Wiederholung und 401 in Chromium geprüft. |
 | 30 | Browser übernimmt nur ein Projektinventar mit gültiger Abrufzeit und eindeutigen IDs und Namen. Drei fehlerhafte HTTP-200-Antworten lassen den alten Stand sichtbar; Chromium bestätigt, dass keine Teilansicht entsteht. |
 | 31 | Wechsel oder Ablehnung des Zugriffstokens entfernt alte Suchbegriffe aus Hub und Graph. Chromium lädt ein Inventar einer neuen Testsitzung ohne Filter der alten Sitzung. |
+| 32 | Projekt-Hub rendert höchstens 50 Karten, sucht aber im vollständigen Inventar. Chromium prüft Seitennavigation zu Projekt 201, Fokus und Suche nach einem Branch außerhalb der ersten Seite. |
 
-Der **nächste** Sprint begrenzt die Zahl gleichzeitig gerenderter Projektkarten im Hub. Die restliche Reihenfolge
+Der **nächste** Sprint prüft die Ordnung und Wiederaufrufbarkeit gespeicherter Roadmap-Aufgaben. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
