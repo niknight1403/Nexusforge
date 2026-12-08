@@ -88,7 +88,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 59 | Ein gültiger Listenabruf erhält bei unveränderter Karte den Fokus auf derselben Aktion. Fehlt die Aktion, bleibt Fokus auf Karte oder Suche; fremder Fokus wird nicht verschoben. Chromium prüft echten HTTP-Abruf und beide Fokusfälle. |
 
-Der **nächste** Sprint führt bei Auswahl eines gespeicherten Auftrags direkt zur Prompt-Vorschau. Die restliche Reihenfolge
+| 60 | Ein per Tastatur geöffneter Auftrag führt zur fokussierten Prompt-Vorschau mit benanntem Quell- und Zielprojekt. Chromium prüft den Fokus, die zugängliche Beschreibung und dass der Chat ohne ausdrückliche Übergabe leer bleibt. |
+
+Der **nächste** Sprint verhindert die Übergabe eines nach dem Listenabgleich nachweislich veralteten gespeicherten Auftrags. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

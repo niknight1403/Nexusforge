@@ -334,8 +334,14 @@ try {
   }finally{await page.unroute(receiptPath,invalidReceiptHeader)}
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
 
-  await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
+  const openStoredPrompt=el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' });
+  await openStoredPrompt.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'exportPrompt');
+  assert.equal(await el('exportPrompt').getAttribute('aria-describedby'),'exportStatus');
+  await statusText('exportStatus','Gespeicherter Auftrag: fixture/source → fixture/target.');
   assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
+  assert.equal(await el('prompt').inputValue(),'');
   await el('handoffChat').click();
   assert.equal(await el('chatTab').getAttribute('aria-pressed'), 'true');
   assert.equal(await el('prompt').inputValue(), blueprint.prompt);
