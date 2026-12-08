@@ -70,6 +70,14 @@ func (a *API) candidateRequest(w http.ResponseWriter,r *http.Request,accept bool
   expectedRevision=req.Revision
  }
  if source==""||target==""||strings.EqualFold(source,target)||len(source)>200||len(target)>200||len(need)>100||need=="" {reply(w,400,map[string]string{"error":"distinct source, target and explicit need required"});return}
+ if accept {
+  stored,err:=(ecosystem.Roadmap{Dir:os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR")}).Resume(source,target,need,expectedRevision)
+  switch {
+  case err==nil: reply(w,200,stored);return
+  case errors.Is(err,ecosystem.ErrInvalidRoadmapKey): reply(w,400,map[string]string{"error":"invalid roadmap request"});return
+  case !os.IsNotExist(err): replyRoadmapAcceptError(w,err);return
+  }
+ }
  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
  defer cancel()
  client:=ecosystem.Client{Token:token,HTTP:a.githubHTTP}

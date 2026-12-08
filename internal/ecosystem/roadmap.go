@@ -28,6 +28,9 @@ const maxRoadmapTasks = 1000
 // ErrRoadmapCapacity reports that no further unique tasks can be accepted.
 var ErrRoadmapCapacity = errors.New("roadmap limit reached")
 
+// ErrInvalidRoadmapKey reports an invalid exact-key retry.
+var ErrInvalidRoadmapKey = errors.New("invalid roadmap key")
+
 var taskIDPattern = regexp.MustCompile("^[a-f0-9]{64}$")
 
 // Accept records an investigation only; it never dispatches an agent.
@@ -91,6 +94,39 @@ func (r Roadmap) Accept(b Blueprint) (RoadmapTask, error) {
 		return RoadmapTask{}, err
 	}
 	return task, nil
+}
+
+// Resume returns an already accepted exact revision without creating or changing tasks.
+// ErrNotExist is the only result that allows callers to start a new acceptance.
+func (r Roadmap) Resume(source, target, category, revision string) (RoadmapTask, error) {
+	validName := func(name string) bool {
+		parts := strings.Split(name, "/")
+		if len(parts) != 2 {
+			return false
+		}
+		for _, part := range parts {
+			if !repoPart.MatchString(part) || part == "." || part == ".." {
+				return false
+			}
+		}
+		return true
+	}
+	if r.Dir == "" || !validName(source) || !validName(target) || strings.EqualFold(source, target) ||
+		!revisionPattern.MatchString(revision) || category == "" || strings.ContainsAny(category, "\r\n") {
+		return RoadmapTask{}, ErrInvalidRoadmapKey
+	}
+	id := roadmapID(Blueprint{Source: source, Target: target, Category: category, Revision: revision})
+	dir := filepath.Join(r.Dir, "roadmap")
+	path := filepath.Join(dir, id+".json")
+	if _, err := os.Lstat(path); err != nil {
+		return RoadmapTask{}, err
+	}
+	lock, err := acquireRoadmapLock(dir)
+	if err != nil {
+		return RoadmapTask{}, err
+	}
+	defer lock.Close()
+	return r.retryTask(dir, path, id)
 }
 
 func (r Roadmap) retryTask(dir, path, id string) (RoadmapTask, error) {
