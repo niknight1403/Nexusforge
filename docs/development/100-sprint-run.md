@@ -32,8 +32,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 24 | Aus einem Manifest-Hinweis lassen sich Quelle und Bedarf als Entwurf in die Integration Factory übernehmen. Chromium prüft Zielwahl, Fokus und dass noch keine Analyse angefordert wird. |
 | 25 | Kandidatenabfragen werden bei geändertem Auftrag abgebrochen, der nächste Auftrag ist sofort anwählbar. Chromium prüft den Wechsel bei verzögerter Antwort und dass nur der neue Kandidat sichtbar bleibt. |
 | 26 | Kandidatenansicht prüft Quelle, Ziel, Kategorie, unveränderliche Revision und Nachweise vor Anzeige oder Übernahme. Chromium weist fünf abweichende Antworten ab und unterscheidet leere von ungültigen Ergebnissen. |
+| 27 | GitHub-Inventar weist bei widersprüchlicher Zuordnung von Repo-ID und Name alle Teilergebnisse ab. Zweite Seite mit beiden Konflikttypen und zulässige Wiederholung mit anderer Großschreibung lokal geprüft. |
 
-Der **nächste** Sprint stärkt die Verlässlichkeit des GitHub-Projektinventars vor der Manifest-Auswahl. Die restliche Reihenfolge
+Der **nächste** Sprint überprüft die Integrität zwischengespeicherter Manifest-Auswertungen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
