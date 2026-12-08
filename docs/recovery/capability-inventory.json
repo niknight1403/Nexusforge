@@ -1,0 +1,10 @@
+{
+  "scope": "NexusForge baseline b00a16c5f6e9fa2c8a663494f9cdb8f187b1da08",
+  "capabilities": [
+    {"name":"GitHub discovery", "evidence_level":"source and tests", "live_verified":false},
+    {"name":"Manifest scanning and integration candidates", "evidence_level":"source and tests", "live_verified":false},
+    {"name":"Roadmap persistence and duplicate protection", "evidence_level":"source and baseline CI", "live_verified":false},
+    {"name":"Mobile web interface", "evidence_level":"source and partial browser observation", "live_verified":false},
+    {"name":"Remote LLM cost guard", "evidence_level":"working-tree source and local test", "live_verified":false}
+  ]
+}

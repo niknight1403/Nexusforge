@@ -1,0 +1,8 @@
+{
+  "tasks": [
+    {"id":"M1-LIVE","depends_on":["authorized GitHub credential", "NexusForge access token", "two accessible repositories", "persistent test environment"],"status":"blocked"},
+    {"id":"M1-MOBILE","depends_on":["M1-LIVE"],"status":"blocked"},
+    {"id":"AGENT-INTEGRATION","depends_on":["verified provider API contracts", "authorized credentials"],"status":"not_started"},
+    {"id":"PRODUCTION-RELEASE","depends_on":["all required quality gates", "authorized production signing key", "deployment authorization"],"status":"not_started"}
+  ]
+}

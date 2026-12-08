@@ -8,6 +8,16 @@ import (
  "testing"
 )
 
+func TestRemoteProvidersRequireExplicitOptIn(t *testing.T) {
+ t.Setenv("GROQ_API_KEY","configured")
+ t.Setenv("OPENROUTER_API_KEY","configured")
+ t.Setenv("GEMINI_API_KEY","configured")
+ t.Setenv("OLLAMA_BASE_URL","https://example.org")
+ t.Setenv("NEXUSFORGE_ALLOW_REMOTE_LLM","")
+ if got:=configured();len(got)!=0 {t.Fatalf("remote routes enabled without opt-in: %+v",got)}
+ t.Setenv("NEXUSFORGE_ALLOW_REMOTE_LLM","true")
+ if got:=configured();len(got)!=4 {t.Fatalf("expected four opted-in routes, got %d",len(got))}
+}
 func TestOllamaLocalConfiguration(t *testing.T) {
  t.Setenv("GROQ_API_KEY","")
  t.Setenv("OPENROUTER_API_KEY","")

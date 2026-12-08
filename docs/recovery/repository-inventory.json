@@ -1,0 +1,11 @@
+{
+  "scope": "connected repository only; this is not a complete portfolio inventory",
+  "repository": "niknight1403/Nexusforge",
+  "default_branch": "main",
+  "main_observed": "49ddb02448df5ef35e4516200e5cfdebe2ca6ad1",
+  "development_branches": [
+    {"name":"feat/ecosystem-discovery","observed_commit":"b00a16c5f6e9fa2c8a663494f9cdb8f187b1da08","pull_request":1},
+    {"name":"feature/nexus-portfolio-orchestrator","observed_commit":"cd746f6c9b5f0bb2b18ceca2144f3889c0846aef","pull_request":2}
+  ],
+  "portfolio_inventory": "not verified with an application credential"
+}

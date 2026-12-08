@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -105,6 +106,7 @@ public class MainActivity extends Activity {
         options.setAllowUniversalAccessFromFileURLs(false);
         options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        final PageLoadState pageLoad = new PageLoadState();
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -115,18 +117,29 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (view != web || !isTrusted(Uri.parse(url))) return;
+                pageLoad.started(url);
                 status.setText("Lade " + Uri.parse(server).getHost() + " …");
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (isTrusted(Uri.parse(url))) status.setText("Verbunden: " + Uri.parse(server).getHost());
+                if (view == web && isTrusted(Uri.parse(url)) && pageLoad.finished(url)) {
+                    status.setText("Seite geladen: " + Uri.parse(server).getHost());
+                }
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) {
+                if (view == web && pageLoad.failure(request.getUrl().toString(), request.isForMainFrame())) {
                     status.setText("Server nicht erreichbar. HTTPS-Adresse prüfen oder neu laden.");
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse error) {
+                if (view == web && pageLoad.failure(request.getUrl().toString(), request.isForMainFrame())) {
+                    status.setText("Server meldet HTTP " + error.getStatusCode() + ". Bitte neu laden.");
                 }
             }
         });

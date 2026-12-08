@@ -1,0 +1,570 @@
+// Local Chromium smoke test. Requires Playwright and a built cmd/nexusforge.
+// PLAYWRIGHT_MODULE can override the default Node module name/path.
+// CHROMIUM_EXECUTABLE can override Playwright's installed Chromium binary.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const executable = process.argv[2];
+if (!executable) throw new Error('Usage: node scripts/test-browser.mjs /path/to/nexusforge');
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const token = randomBytes(32).toString('hex');
+const storage = await mkdtemp(join(tmpdir(), 'nexusforge-browser-'));
+
+let app, browser;
+async function stopApp(signal='SIGKILL') {
+  if (!app || app.exitCode !== null || app.signalCode !== null || !app.pid) return;
+  const exited = once(app, 'exit');
+  app.kill(signal);
+  const forced = signal==='SIGTERM' ? setTimeout(()=>app.kill('SIGKILL'),10000) : null;
+  try {
+    const [code,terminatingSignal]=await exited;
+    if(signal==='SIGTERM')assert.deepEqual([code,terminatingSignal],[0,null],'Go must handle SIGTERM and exit cleanly');
+  } finally {clearTimeout(forced);}
+}
+
+try {
+  const reservation = createServer().listen(0, '127.0.0.1');
+  await once(reservation, 'listening');
+  const port = reservation.address().port;
+  await new Promise((ok, reject) => reservation.close(error => error ? reject(error) : ok()));
+  const origin = 'http://127.0.0.1:' + port;
+
+  // A deterministic on-disk fixture checks the actual Go API and rendered
+  // persisted state, not GitHub or the remote POST/save workflow.
+  const blueprint = {
+    source: 'fixture/source', target: 'fixture/target', category: 'event-stream-queue',
+    revision: 'a'.repeat(40), status: 'investigation-required',
+    evidence: [{ path: 'package.json', dependency: 'bullmq', category: 'event-stream-queue' }],
+    prompt: 'Investigate the fixture queue integration.', steps: ['Inspect the pinned manifest.'],
+  };
+  const id = createHash('sha256').update([blueprint.source, blueprint.target, blueprint.revision, blueprint.category].join('\n')).digest('hex');
+  await mkdir(join(storage, 'roadmap'), { mode: 0o700 });
+  const taskPath = join(storage, 'roadmap', id + '.json');
+  const taskJson = JSON.stringify({id, blueprint, created_at: '2026-01-01T00:00:00Z', status: 'planned'});
+  await writeFile(taskPath, taskJson, { mode: 0o600 });
+
+  async function startApp(accessToken = token) {
+    // Drop inherited credentials and proxy variables. The Ollama entry is
+    // deliberately config-only; the test does not send chat or provider probes.
+    app = spawn(resolve(executable), [], {
+      env: {
+        NEXUSFORGE_ADDR: '127.0.0.1:' + port, NEXUSFORGE_ACCESS_TOKEN: accessToken,
+        NEXUSFORGE_ECOSYSTEM_DIR: storage, OLLAMA_BASE_URL: 'http://127.0.0.1:1',
+        OLLAMA_MODEL: 'local-browser-smoke',
+      },
+      stdio: 'ignore',
+    });
+    let launchError;
+    app.once('error', error => { launchError = error; });
+    for (let i = 0; i < 80; i++) {
+      if (launchError) throw launchError;
+      if (app.exitCode !== null || app.signalCode !== null) throw new Error('Local NexusForge terminated before health check');
+      try {
+        const response = await fetch(origin + '/healthz', { signal: AbortSignal.timeout(250) });
+        if (response.ok && (await response.json()).status === 'ok') return;
+      } catch {
+        // Retry only until the isolated child has bound its port.
+      }
+      await delay(50);
+    }
+    throw new Error('Local NexusForge health check timed out');
+  }
+
+  await startApp();
+  browser = await chromium.launch({
+    ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}),
+    args: ['--disable-background-networking'],
+  });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const outside = [];
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.continue();
+    outside.push(url.origin);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(5000);
+  assert.equal((await page.goto(origin)).status(), 200);
+  const el = id => page.locator('#' + id);
+  const statusText = (id, value) => page.waitForFunction(([selector, text]) =>
+    document.getElementById(selector).textContent.includes(text), [id, value]);
+
+  async function clickApi(id, endpoint, expected) {
+    const [response] = await Promise.all([
+      page.waitForResponse(r => r.url() === origin + endpoint),
+      el(id).click(),
+    ]);
+    assert.equal(response.status(), expected);
+    return response.json();
+  }
+
+  await clickApi('connect', '/api/providers', 401);
+  await statusText('status', 'invalid access token');
+  await el('token').fill('incorrect-test-value');
+  await clickApi('connect', '/api/providers', 401);
+  await statusText('status', 'invalid access token');
+  await el('token').fill(token);
+  const providers = await clickApi('connect', '/api/providers', 200);
+  assert.equal(providers.evidence, 'configuration_only');
+  assert.equal(providers.configured_route_count, 1);
+  assert.deepEqual(providers.providers.map(({ name, model }) => ({ name, model })), [
+    { name: 'Ollama', model: 'local-browser-smoke' },
+  ]);
+  assert.doesNotMatch(JSON.stringify(providers), /127\.0\.0\.1|"endpoint"|"key"/);
+  await statusText('status', 'Konfiguriert, noch nicht live geprüft');
+
+  for (const [tab, panel] of [
+    ['matchTab', 'matchPanel'], ['networkTab', 'networkPanel'], ['chatTab', 'chatPanel'], ['hubTab', 'projectHub'],
+  ]) {
+    await el(tab).click();
+    assert.equal(await el(tab).getAttribute('aria-pressed'), 'true');
+    assert.equal(await el(panel).isVisible(), true);
+    const geometry = await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]);
+    assert.deepEqual(geometry, [390, 390], tab + ' must not produce horizontal overflow');
+  }
+
+  await el('matchTab').click();
+  assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
+  await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
+  await statusText('roadmapList', blueprint.revision);
+  await writeFile(taskPath, '{}');
+  await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 503);
+  await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');
+  await statusText('roadmapList', blueprint.revision);
+  await writeFile(taskPath, taskJson);
+  await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200);
+  await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
+  assert.equal(await el('roadmapList').locator('article').count(), 1);
+
+  await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
+  assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
+  await el('handoffChat').click();
+  assert.equal(await el('chatTab').getAttribute('aria-pressed'), 'true');
+  assert.equal(await el('prompt').inputValue(), blueprint.prompt);
+  assert.equal(await el('history').textContent(), '');
+
+  await stopApp();
+  await startApp();
+  await page.reload();
+  await el('matchTab').click();
+  assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
+  await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
+  const extraPaths=[];
+  for(let i=0;i<24;i++){
+    const change={...blueprint,target:'fixture/roadmap-'+i,prompt:'Pinned fixture road item '+i};
+    const taskId=createHash('sha256').update([change.source,change.target,change.revision,change.category].join('\n')).digest('hex');
+    const path=join(storage,'roadmap',taskId+'.json');
+    extraPaths.push(path);
+    await writeFile(path,JSON.stringify({id:taskId,blueprint:change,status:'planned',
+      created_at:new Date(Date.UTC(2026,0,i+2)).toISOString()}),{mode:0o600});
+  }
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await statusText('roadmapPageStatus','Aufgaben 1–20 von 25');
+  assert.equal(await el('roadmapList').locator('article').count(),20);
+  await el('roadmapNext').click();
+  await statusText('roadmapPageStatus','Aufgaben 21–25 von 25');
+  assert.equal(await el('roadmapList').locator('strong').first().evaluate(e=>e===document.activeElement),true);
+  await el('roadmapSearch').fill('  FIXTURE/TARGET  ');
+  await statusText('roadmapPageStatus','Aufgaben 1–1 von 1');
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  await el('roadmapSearch').fill('not-in-roadmap');
+  await statusText('roadmapPageStatus','Keine Aufgaben entsprechen der Suche');
+  assert.equal(await el('roadmapList').locator('article').count(),0);
+  await el('roadmapSearch').fill('');
+  await Promise.all(extraPaths.map(path=>rm(path)));
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  console.log('PASS Chromium localhost: real roadmap is searchable across pages, with at most 20 cards');
+  const savedTask=JSON.parse(taskJson), poison={...savedTask,id:'b'.repeat(64),created_at:'invalid date',
+    blueprint:{...blueprint,target:'fixture/not-a-real-record'}};
+  const invalidList=url=>url.origin===origin&&url.pathname==='/api/ecosystem/roadmap';
+  let taskFixture=[savedTask,poison];
+  await page.route(invalidList,route=>route.fulfill({json:{tasks:taskFixture}}));
+  for(const tasks of [taskFixture,[savedTask,savedTask],[savedTask,{...poison,created_at:savedTask.created_at,
+      blueprint:{...poison.blueprint,revision:'unpinned'}}]]){
+    taskFixture=tasks;
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await statusText('roadmapStatus','Letzter geladener Stand sichtbar');
+    assert.equal(await el('roadmapList').locator('article').count(),1);
+    assert.doesNotMatch(await el('roadmapList').textContent(),/not-a-real-record/);
+  }
+  await page.unroute(invalidList);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  console.log('PASS Chromium localhost: malformed HTTP 200 roadmap lists never replace good cached state');
+
+
+  // Explicit local HTTP fixtures for GitHub candidate and POST responses;
+  // the failed refresh below still comes from the real Go storage handler.
+  const repositoriesPath = origin + '/api/ecosystem/repositories';
+  const candidatesPath = url => url.origin === origin && url.pathname === '/api/ecosystem/candidates';
+  const roadmapPath = origin + '/api/ecosystem/roadmap';
+  let inventoryStatus=200;
+  const healthyInventory={
+    repositories: [{id: 1, full_name: blueprint.source, language:'Go'}, {id: 2, full_name: blueprint.target, language:'Go'},
+      ...Array.from({length:199},(_,i)=>({id:i+3,full_name:'fixture/repo-'+(i+3),language:'Go',default_branch:i===198?'release-rare':'main'}))],
+    retrieved_at: '2026-01-01T00:00:00Z',
+  };
+  let inventoryBody=healthyInventory;
+  await page.route(repositoriesPath,route=>route.fulfill({status:inventoryStatus,
+    json:inventoryStatus===200?inventoryBody:{error:'inventory fixture unavailable'}}));
+  let candidateRequests=0;
+  const acceptedCandidates={candidates:[blueprint],manifest_found:true,revision:blueprint.revision};
+  let candidatesBody=acceptedCandidates;
+  await page.route(candidatesPath, route=>{
+    candidateRequests++;
+    return route.fulfill({json:candidatesBody});
+  });
+  let postStatus = 200, postBody = JSON.parse(taskJson), posts = 0;
+  await page.route(roadmapPath, async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    posts++;
+    assert.deepEqual(route.request().postDataJSON(), {
+      source: blueprint.source, target: blueprint.target, need: blueprint.category, revision: blueprint.revision,
+    });
+    await route.fulfill({status: postStatus, json: postBody});
+  });
+  await el('hubTab').click();
+  await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
+  await statusText('inventoryStatus', '201 Repositories');
+  inventoryStatus=502;
+  await clickApi('syncRepos', '/api/ecosystem/repositories', 502);
+  await statusText('inventoryStatus','Letzter geladener Stand sichtbar');
+  assert.equal(await el('repoList').locator('article').count(),50);
+  assert.equal(await el('syncRepos').isEnabled(),true);
+  inventoryStatus=200;
+  const r0=healthyInventory.repositories[0];
+  for(const invalid of [{...healthyInventory,retrieved_at:'unparseable'},
+      {...healthyInventory,repositories:[r0,{...r0,full_name:'fixture/different'}]},
+      {...healthyInventory,repositories:[r0,{...r0,id:999,full_name:r0.full_name.toUpperCase()}]}]){
+    inventoryBody=invalid;
+    await clickApi('syncRepos','/api/ecosystem/repositories',200);
+    await statusText('inventoryStatus','Ungültige Projektliste. Letzter geladener Stand sichtbar');
+    assert.equal(await el('repoList').locator('article').count(),50);
+  }
+  inventoryBody=healthyInventory;
+  await clickApi('syncRepos', '/api/ecosystem/repositories', 200);
+  await statusText('inventoryStatus','201 Repositories');
+  assert.equal(await el('repoList').locator('article').count(),50);
+  console.log('PASS Chromium localhost: inventory keeps previous rows on transient or invalid refresh and recovers (HTTP fixture)');
+  await statusText('repoPageStatus','Projekte 1–50 von 201');
+  for(let i=0;i<4;i++)await el('repoNext').click();
+  await statusText('repoPageStatus','Projekte 201–201 von 201');
+  const lastHubTitle=el('repoList').locator('strong');
+  assert.equal(await lastHubTitle.textContent(),'fixture/repo-201');
+  assert.equal(await lastHubTitle.evaluate(e=>document.activeElement===e),true);
+  assert.equal(await el('repoNext').isDisabled(),true);
+  await el('repoPrevious').click();
+  await statusText('repoPageStatus','Projekte 151–200 von 201');
+  await el('repoSearch').fill('release-rare');
+  await statusText('repoPageStatus','Projekte 1–1 von 1');
+  assert.equal(await lastHubTitle.textContent(),'fixture/repo-201');
+  await el('repoSearch').fill('');
+  await statusText('repoPageStatus','Projekte 1–50 von 201');
+  console.log('PASS Chromium localhost: Hub only renders 50 cards per page; search sees beyond the first page');
+
+  await el('networkTab').click();
+  const graphSource=el('networkCanvas').getByRole('button',{name:blueprint.source});
+  const graphTarget=el('networkCanvas').getByRole('button',{name:blueprint.target});
+  await graphSource.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await graphSource.getAttribute('aria-pressed'),'true');
+  assert.equal(await graphSource.evaluate(e=>document.activeElement===e),true);
+  await page.keyboard.press('Tab');
+  assert.equal(await graphTarget.evaluate(e=>document.activeElement===e),true);
+  await page.keyboard.press('Space');
+  await statusText('networkName',blueprint.target);
+  assert.equal(await graphTarget.getAttribute('aria-pressed'),'true');
+  assert.equal(await graphTarget.evaluate(e=>document.activeElement===e),true);
+  await el('networkListToggle').click();
+  const listSource=el('networkList').getByRole('button',{name:blueprint.source});
+  await listSource.focus();
+  await page.keyboard.press('Enter');
+  await statusText('networkName',blueprint.source);
+  assert.equal(await listSource.evaluate(e=>document.activeElement===e),true);
+  console.log('PASS Chromium localhost: project graph and list retain keyboard focus and expose selection');
+  await statusText('networkStatus','Projekte 1–50 von 201');
+  assert.equal(await el('networkCanvas').locator('g[role=button]').count(),200);
+  assert.equal(await el('networkList').getByRole('button').count(),50);
+  for(let i=0;i<4;i++)await el('networkNext').click();
+  await statusText('networkStatus','Projekte 201–201 von 201');
+  const lastRepo=el('networkList').getByRole('button',{name:'fixture/repo-201'});
+  assert.equal(await lastRepo.evaluate(e=>document.activeElement===e),true);
+  assert.equal(await el('networkNext').isDisabled(),true);
+  await lastRepo.click();
+  await statusText('networkName','fixture/repo-201');
+  await el('networkPrevious').click();
+  await statusText('networkStatus','Projekte 151–200 von 201');
+  await el('networkLanguage').selectOption('Go');
+  await statusText('networkStatus','Projekte 1–50 von 201');
+  console.log('PASS Chromium localhost: list reaches project 201 and resets on language change while diagram stays capped');
+  await el('networkSearch').fill('   RELEASE-RARE   ');
+  await statusText('networkStatus','Projekte 1–1 von 1');
+  assert.equal(await lastRepo.isVisible(),true);
+  await el('networkListToggle').click();
+  await statusText('networkStatus','1 von 1 Projekten im Diagramm');
+  const searchedNode=el('networkCanvas').getByRole('button',{name:'fixture/repo-201'});
+  assert.equal(await searchedNode.count(),1);
+  await searchedNode.focus();
+  await page.keyboard.press('Enter');
+  await statusText('networkName','fixture/repo-201');
+  await el('networkSearch').fill('not-in-fixture');
+  await statusText('networkStatus','Keine Projekte entsprechen');
+  assert.equal(await el('networkCanvas').locator('g[role=button]').count(),0);
+  assert.equal(await el('networkDetail').isVisible(),false);
+  await el('resetNetwork').click();
+  assert.equal(await el('networkSearch').inputValue(),'');
+  await statusText('networkStatus','200 von 201 Projekten im Diagramm');
+  console.log('PASS Chromium localhost: local project search runs before graph cap, combines with language and resets cleanly');
+  const scanPath = url => url.origin===origin && url.pathname==='/api/ecosystem/scan';
+  const inspectRepo='fixture/repo-201';
+  await page.route(scanPath, route => {
+    assert.equal(new URL(route.request().url()).searchParams.get('repository'),inspectRepo);
+    return route.fulfill({ json: { repository:inspectRepo, revision:blueprint.revision,
+      manifest_found:true, analysis:{stack:['JavaScript'],evidence:blueprint.evidence} } });
+  });
+  await el('networkSearch').fill(inspectRepo);
+  await searchedNode.focus();
+  await page.keyboard.press('Enter');
+  await el('networkInspect').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await el('hubTab').getAttribute('aria-pressed'),'true');
+  await statusText('scanStatus',inspectRepo+' · '+blueprint.revision);
+  assert.equal(await el('scanHeading').evaluate(e=>{
+    const rect=e.getBoundingClientRect();
+    return document.activeElement===e && rect.top>=0 && rect.bottom<=window.innerHeight;
+  }),true);
+  await statusText('scanResult','package.json');
+  await page.unroute(scanPath);
+  console.log('PASS Chromium localhost: graph opens selected manifest at the focused, visible heading (HTTP fixture)');
+  let releaseOldScan, oldHandlerDone;
+  const oldScanHold = new Promise(resolve=>{releaseOldScan=resolve});
+  const oldHandler = new Promise(resolve=>{oldHandlerDone=resolve});
+  await page.route(scanPath, async route=>{
+    const repo=new URL(route.request().url()).searchParams.get('repository');
+    if(repo===blueprint.source){
+      await oldScanHold;
+      try{await route.fulfill({json:{repository:repo,revision:blueprint.revision,manifest_found:false}})}
+      catch{/* Chromium already cancelled the superseded request. */}
+      finally{oldHandlerDone()}
+      return;
+    }
+    assert.equal(repo,blueprint.target);
+    return route.fulfill({json:{repository:repo,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:blueprint.evidence}}});
+  });
+  const scansFor = (request,name) => new URL(request.url()).searchParams.get('repository')===name;
+  const firstScan = page.waitForRequest(request=>scansFor(request,blueprint.source));
+  const firstScanCanceled = page.waitForEvent('requestfailed',{predicate:request=>scansFor(request,blueprint.source)});
+  try{
+    await el('repoSearch').fill(blueprint.source);
+    await el('repoList').getByRole('button',{name:'Manifest analysieren'}).click();
+    await firstScan;
+    await statusText('scanStatus','Analysiere '+blueprint.source);
+    await el('networkTab').click();
+    await el('networkSearch').fill(blueprint.target);
+    await el('networkCanvas').getByRole('button',{name:blueprint.target}).focus();
+    await page.keyboard.press('Enter');
+    await el('networkInspect').click();
+    await firstScanCanceled;
+    await statusText('scanStatus',blueprint.target+' · '+blueprint.revision);
+  }finally{releaseOldScan()}
+  await oldHandler;
+  assert.match(await el('scanStatus').textContent(),new RegExp(blueprint.target));
+  await page.unroute(scanPath);
+  console.log('PASS Chromium localhost: selection B cancels delayed scan A and keeps B evidence (HTTP fixture)');
+  await statusText('scanResult','Erkannter Stack: JavaScript');
+  assert.match(await el('scanResult').getByRole('listitem').textContent(),/bullmq.*package.json/);
+  await el('matchTab').click();
+  await el('matchTarget').selectOption(blueprint.target); // must be cleared when this becomes the source
+  await el('hubTab').click();
+  await el('scanResult').getByRole('button',{name:'Queues und Streams untersuchen'}).click();
+  assert.equal(await el('matchTab').getAttribute('aria-pressed'),'true');
+  assert.equal(await el('matchSource').inputValue(),blueprint.target);
+  assert.equal(await el('matchNeed').inputValue(),blueprint.category);
+  assert.equal(await el('matchTarget').inputValue(),'');
+  assert.equal(await el('matchTarget').evaluate(e=>e===document.activeElement),true);
+  assert.equal(candidateRequests,0);
+  await el('hubTab').click();
+  console.log('PASS Chromium localhost: manifest prepares an editable candidate draft without issuing a request');
+  let snapshot={repository:blueprint.target,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:[]}};
+  await page.route(scanPath,route=>route.fulfill({json:snapshot}));
+  await el('repoSearch').fill(blueprint.target);
+  const analyze=el('repoList').getByRole('button',{name:'Manifest analysieren'});
+  await analyze.click();
+  await statusText('scanResult','keine Abhängigkeiten für bekannte Fähigkeiten');
+  snapshot={repository:blueprint.target,revision:blueprint.revision,manifest_found:false};
+  await analyze.click();
+  await statusText('scanResult','Datei fehlt oder der Zugriff ist nicht möglich');
+  snapshot={repository:blueprint.source,revision:blueprint.revision,manifest_found:true,analysis:{stack:['JavaScript'],evidence:blueprint.evidence}};
+  await analyze.click();
+  await statusText('scanStatus','Ungültige Manifest-Antwort');
+  assert.equal(await el('scanResult').textContent(),'');
+  await page.unroute(scanPath);
+  console.log('PASS Chromium localhost: manifest evidence, unmapped, missing and mismatched responses remain distinct (HTTP fixtures)');
+
+
+
+
+  await el('matchTab').click();
+  await el('matchSource').selectOption(blueprint.source);
+  await el('matchTarget').selectOption(blueprint.target);
+  let releaseCandidate, oldCandidateDone;
+  const candidateHold=new Promise(resolve=>{releaseCandidate=resolve});
+  const oldCandidate=new Promise(resolve=>{oldCandidateDone=resolve});
+  const candidateNeed='tool-integration';
+  const needOf=request=>new URL(request.url()).searchParams.get('need');
+  const delayedCandidate=async route=>{
+    if(needOf(route.request())!==candidateNeed)return route.fallback();
+    await candidateHold;
+    try{await route.fulfill({json:{candidates:[],manifest_found:false}})}
+    catch{/* Request aborted by the browser. */}
+    finally{oldCandidateDone()}
+  };
+  await page.route(candidatesPath,delayedCandidate);
+  await el('matchNeed').selectOption(candidateNeed);
+  const oldSent=page.waitForRequest(request=>needOf(request)===candidateNeed);
+  const oldCanceled=page.waitForEvent('requestfailed',{predicate:request=>needOf(request)===candidateNeed});
+  try{
+    await el('findMatches').click();
+    await oldSent;
+    assert.equal(await el('findMatches').isDisabled(),true);
+    await el('matchNeed').selectOption(blueprint.category);
+    await oldCanceled;
+    assert.equal(await el('findMatches').isEnabled(),true);
+    await el('findMatches').click();
+    await statusText('matchStatus','1 Untersuchungskandidat');
+  }finally{releaseCandidate()}
+  await oldCandidate;
+  await page.unroute(candidatesPath,delayedCandidate);
+  await statusText('matchStatus','1 Untersuchungskandidat');
+  console.log('PASS Chromium localhost: changing the integration need cancels the stale candidate request');
+  for(const changed of [{source:'fixture/other'},{target:blueprint.source},{category:'tool-integration'},
+      {revision:'c'.repeat(40)},{evidence:[{...blueprint.evidence[0],category:'tool-integration'}]}]){
+    candidatesBody={...acceptedCandidates,candidates:[{...blueprint,...changed}]};
+    await el('findMatches').click();
+    await statusText('matchStatus','Ungültige Kandidatenantwort');
+    assert.equal(await el('matchResults').locator('article').count(),0);
+    assert.equal(await el('exportPrompt').inputValue(),'');
+  }
+  candidatesBody={...acceptedCandidates,candidates:[]};
+  await el('findMatches').click();
+  await statusText('matchStatus','kein Hinweis für diesen Bedarf');
+  candidatesBody=acceptedCandidates;
+  await el('findMatches').click();
+  await statusText('matchStatus','1 Untersuchungskandidat');
+  console.log('PASS Chromium localhost: candidates must match requested repositories, category and pinned revision (HTTP fixtures)');
+  const save = page.getByRole('button', {name:'In Roadmap übernehmen'});
+  await writeFile(taskPath, '{}');
+  await save.click();
+  await statusText('roadmapSaveStatus', 'Auftrag gespeichert: ' + id.slice(0,12));
+  await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');
+  postStatus = 409; postBody = {error:'roadmap capacity reached', code:'roadmap_capacity'};
+  await save.click();
+  await statusText('roadmapSaveStatus', 'Roadmap voll');
+  assert.equal(await el('roadmapRetry').isHidden(), true);
+  postBody = {error:'candidate changed or unavailable'};
+  await save.click();
+  await statusText('roadmapSaveStatus', 'Kandidat nicht mehr aktuell');
+  assert.equal(await el('roadmapRetry').isHidden(), true);
+  postStatus = 503; postBody = {error:'roadmap persistence unavailable'};
+  await save.click();
+  await statusText('roadmapSaveStatus', 'Speicherung nicht bestätigt');
+  assert.equal(posts, 4);
+  assert.equal(await el('roadmapRetry').isVisible(), true);
+  await el('matchNeed').selectOption(candidateNeed);
+  assert.equal(await save.count(), 0);
+  assert.equal(posts, 4);
+  await writeFile(taskPath, taskJson);
+  postStatus=200;postBody=JSON.parse(taskJson);
+  await el('roadmapRetry').click();
+  await statusText('roadmapSaveStatus','Auftrag gespeichert: '+id.slice(0,12));
+  assert.equal(await el('roadmapRetry').isHidden(),true);
+  assert.equal(posts,5);
+  await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  await el('matchNeed').selectOption(blueprint.category);
+  await el('findMatches').click();
+  await statusText('matchStatus','1 Untersuchungskandidat');
+  postBody={...JSON.parse(taskJson),blueprint:{...blueprint,revision:'c'.repeat(40)}};
+  await save.click();
+  await statusText('roadmapSaveStatus','Speicherung nicht bestätigt');
+  assert.equal(await el('roadmapRetry').isVisible(),true);
+  assert.equal(posts,6);
+  assert.equal(await el('roadmapList').locator('article').count(),1);
+  postBody=JSON.parse(taskJson);
+  await el('roadmapRetry').click();
+  await statusText('roadmapSaveStatus','Auftrag gespeichert: '+id.slice(0,12));
+  assert.equal(posts,7);
+  assert.equal(await el('roadmapRetry').isHidden(),true);
+  await el('hubTab').click();
+  inventoryStatus=401;
+  await clickApi('syncRepos', '/api/ecosystem/repositories', 401);
+  await statusText('inventoryStatus','Zugriff verweigert');
+  assert.equal(await el('repoList').locator('article').count(),0);
+  assert.equal(await el('matchSource').locator('option').count(),1);
+  await el('matchTab').click();
+  await page.unroute(repositoriesPath);
+  await page.unroute(candidatesPath);
+  await page.unroute(roadmapPath);
+  console.log('PASS Chromium localhost: POST acknowledgment and capacity message (HTTP fixtures); actual Go refresh 503 kept separate');
+  await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
+  assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
+  await stopApp();
+  await startApp(randomBytes(32).toString('hex'));
+  await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 401);
+  await statusText('roadmapStatus', 'Zugriff verweigert');
+  assert.equal(await el('roadmapList').textContent(), '');
+  assert.equal(await el('exportPrompt').inputValue(), '');
+  assert.equal(await el('roadmapSaveStatus').textContent(), '');
+  await el('hubTab').click();
+  await el('repoSearch').fill('old-session-project');
+  await el('networkTab').click();
+  await el('networkSearch').fill('old-session-project');
+  await el('token').fill(randomBytes(32).toString('hex'));
+  await statusText('roadmapStatus', 'Zugriff geändert');
+  assert.equal(await el('repoSearch').inputValue(),'');
+  assert.equal(await el('networkSearch').inputValue(),'');
+  await page.route(repositoriesPath,route=>route.fulfill({json:{
+    repositories:[{id:9901,full_name:'new-session/project',default_branch:'main'}],
+    retrieved_at:'2026-01-01T00:00:00Z',
+  }}));
+  await el('hubTab').click();
+  await clickApi('syncRepos','/api/ecosystem/repositories',200);
+  await statusText('repoList','new-session/project');
+  assert.doesNotMatch(await el('repoList').textContent(),/old-session-project|fixture\//);
+  await page.unroute(repositoriesPath);
+  console.log('PASS Chromium localhost: changing the access token clears both project searches (HTTP fixture)');
+  await el('token').fill('');
+  await stopApp('SIGTERM');
+  await startApp(token);
+  const response=await fetch(origin+'/api/ecosystem/roadmap',{
+    headers:{'X-NexusForge-Token':token},signal:AbortSignal.timeout(1000),
+  });
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).tasks,[JSON.parse(taskJson)]);
+  console.log('PASS real process: SIGTERM exits cleanly and replacement serves an unchanged stored task');
+  assert.deepEqual(errors, []);
+  assert.deepEqual(outside, []);
+  console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    try {
+      await stopApp();
+    } finally {
+      await rm(storage, { recursive: true, force: true });
+    }
+  }
+}

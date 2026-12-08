@@ -2,11 +2,661 @@ package server
 
 const indexHTML = `<!doctype html>
 <html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>NexusForge</title>
-<style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}</style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status">Bereit</p></section><section class="panel"><div id="history" aria-live="polite"></div><label>Nachricht<textarea id="prompt" placeholder="Was soll NexusForge entwickeln?"></textarea></label><button id="send">Senden</button></section>
-<script>
+<style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}body{background:#06080d;color:#f8fafc;padding-bottom:90px} .panel{background:#101624;border-color:#263448} button{background:#00f0ff;color:#06080d;font-weight:650} button:focus-visible,input:focus-visible,#scanHeading:focus{outline:2px solid #8b5cf6;outline-offset:3px} .repo{padding:14px;border:1px solid #273449;border-radius:12px;margin:9px 0;background:#0b0f19;overflow-wrap:anywhere} .repo strong{color:#67e8f9} .repo p{font-size:13px;margin:7px 0} .tabs{position:sticky;bottom:0;background:#101624;display:flex;gap:8px;padding:12px;border:1px solid #263448;border-radius:12px;z-index:2} .tabs button{flex:1;margin:0} [hidden]{display:none!important} #inventoryStatus,#scanStatus{overflow-wrap:anywhere} pre{white-space:pre-wrap;overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#networkCanvas{width:100%;height:auto;min-height:260px;background:#04050a;border:1px solid #263448;border-radius:12px;touch-action:pan-y}#networkCanvas text{fill:#e2e8f0;font-size:10px;pointer-events:none}#networkCanvas g[role=button]{cursor:pointer}#networkCanvas g[role=button]:focus{outline:none}#networkCanvas g[role=button]:focus circle{stroke:#fff;stroke-width:3}.networkControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.networkControls button{margin:0}.networkControls select{font:inherit;background:#101624;color:#f8fafc;padding:10px;max-width:100%}.tabs button[aria-pressed=true]{box-shadow:inset 0 -3px #8b5cf6}.networkLegend{font-size:12px;color:#94a3b8} #matchForm label{display:block;margin:10px 0}#matchForm select{display:block;width:100%;padding:12px;background:#0b0f19;color:#f8fafc;border:1px solid #475569;border-radius:8px;font:inherit}.tabs{flex-wrap:wrap}.tabs button{min-width:65px}
+#dotPanel{background:#090b12;border-color:#26394b}#dotPanel button,#openDot{min-height:44px}
+#dotPanel .dotAlt{background:#f9a8d4}#dotPanel .dotOps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#dotPanel h2:focus,#dotPanel summary:focus-visible,#openDot:focus-visible{outline:2px solid #f9a8d4;outline-offset:3px}
+#dotPanel details{margin:10px 0}#dotPanel summary{min-height:44px;display:list-item;padding-top:8px;box-sizing:border-box;cursor:pointer}
+#dotPanel code,#dotPanel .dotList{overflow-wrap:anywhere}#dotPanel textarea{min-height:110px}
+#dotSelection li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;overflow-wrap:anywhere}
+#dotSelection li button{margin:0 0 4px}#dotPanel .dotMeta{color:#f9a8d4}
+</style></head><body><h1>⚡ NexusForge</h1><p>Mobile Orchestrierungsoberfläche mit automatischem LLM-Fallback.</p><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status">Bereit</p><p class="small" id="catalog" role="status">Hunter-Katalog: nicht geprüft</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="openDot" type="button">Portfolio &amp; DOT öffnen</button><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult"></div></section><p id="repoPageStatus" role="status"></p><div class="networkControls" id="repoPages" aria-label="Projektseiten" hidden><button type="button" id="repoPrevious">Zurück</button><button type="button" id="repoNext">Weiter</button></div><div id="repoList"></div></section><section class="panel" id="matchPanel" hidden><h2>Integration Factory</h2><p>Manifestbasierte Untersuchungsvorschläge, keine bestätigten Integrationen.</p><div id="matchForm"><label>Quellprojekt<select id="matchSource"></select></label><label>Zielprojekt<select id="matchTarget"></select></label><label>Benötigte Fähigkeit<select id="matchNeed"><option value="event-stream-queue">Queues und Streams</option><option value="tool-integration">MCP Tools</option><option value="telemetry-health-check">Monitoring</option><option value="api-interface">API-Schnittstelle</option><option value="payment-integration">Payment-Integration</option><option value="audio-media">Audio und Medien</option><option value="hardware-audio-media">MIDI und Hardware</option></select></label><button id="findMatches">Kandidaten analysieren</button></div><p id="matchStatus" role="status">Synchronisiere zuerst den Hub.</p><div id="matchResults"></div><h3>Roadmap</h3><button id="refreshRoadmap">Gespeicherte Aufgaben laden</button><p id="roadmapStatus" role="status">Noch nicht geladen</p><p id="roadmapSaveStatus" role="status"></p><button type="button" id="roadmapRetry" aria-describedby="roadmapSaveStatus" hidden>Denselben Auftrag erneut versuchen</button><label>Gespeicherte Aufgaben suchen<input id="roadmapSearch" type="search" placeholder="Projekt, Kategorie oder Revision"></label><p id="roadmapPageStatus" role="status"></p><div class="networkControls" id="roadmapPages" aria-label="Roadmap-Seiten" hidden><button type="button" id="roadmapPrevious">Zurück</button><button type="button" id="roadmapNext">Weiter</button></div><div id="roadmapList"></div><h3>Prompt-Export</h3><textarea id="exportPrompt" readonly aria-label="Exportierter Entwicklungsauftrag"></textarea><button id="copyPrompt" disabled>Prompt kopieren</button><button id="handoffChat" disabled>In KI-Chat übernehmen</button><p id="exportStatus" role="status"></p></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><label>Projekt in der Konstellation suchen<input id="networkSearch" type="search" placeholder="Organisation, Name oder Branch"></label><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="networkControls" id="networkPages" hidden aria-label="Projektlistenseiten"><button id="networkPrevious" type="button">Zurück</button><button id="networkNext" type="button">Weiter</button></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" aria-live="polite"></div><label>Nachricht<textarea id="prompt" placeholder="Was soll NexusForge entwickeln?"></textarea></label><button id="send">Senden</button></section>
+<section class="panel" id="dotPanel" hidden aria-labelledby="dotHeading">
+<h2 id="dotHeading" tabindex="-1">Portfolio &amp; DOT</h2>
+<p>GitHub-Analyse, Aufräumvorschau und lesende Projekt-Snapshots. Kein Terminal und keine GitHub-Änderungen.</p>
+<div class="dotOps"><button id="closeDot" type="button" class="dotAlt">Zurück zum Hub</button><button id="dotLoad" type="button">Portfolio laden</button></div>
+<p id="dotPortfolioStatus" role="status">Portfolio noch nicht geladen.</p><div id="dotPortfolio"></div>
+<div class="dotOps" id="dotPages" hidden aria-label="Portfolio-Seiten"><button id="dotPrevious" type="button">Zurück</button><button id="dotNext" type="button">Weiter</button></div>
+<h3>Projekt-Auswahl</h3><p id="dotSelectionStatus" role="status">0 von 3 ausgewählt.</p><ul id="dotSelection"></ul>
+<div class="dotOps"><button id="dotPlan" type="button" disabled>Aufräumvorschau erstellen</button><button id="dotWorkspace" type="button" disabled>DOT-Snapshots laden</button></div>
+<p id="dotActionStatus" role="status"></p><div id="dotResult"></div>
+</section>
+<nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Hub</button><button id="matchTab" aria-pressed="false">Match</button><button id="networkTab" aria-pressed="false">Netzwerk</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav><script>
 const $=id=>document.getElementById(id), messages=[];
+let hunterCatalogRequest=null;
+function resetHunterCatalog(){
+ hunterCatalogRequest?.abort();hunterCatalogRequest=null;
+ $('catalog').textContent='Hunter-Katalog: nicht geprüft';
+}
+async function refreshHunterCatalog(){
+ if(hunterCatalogRequest||!$('token').value||document.hidden)return;
+ const ctrl=new AbortController(), gen=accessGeneration;hunterCatalogRequest=ctrl;
+ const current=()=>hunterCatalogRequest===ctrl&&gen===accessGeneration;
+ try{
+  const data=await request('/api/hunter/capabilities',undefined,ctrl.signal);
+  if(!current())return;
+  $('catalog').textContent=data?.status==='ready'&&data.liveVerified===false&&
+    typeof data.revision==='string'&&/^[a-f0-9]{64}$/.test(data.revision)&&Number.isInteger(data.routeCount)&&data.routeCount>=0&&data.routeCount<=2000
+    ? 'Hunter-Katalog: '+data.routeCount+' Routen · '+data.revision.slice(0,12)+' (nur Metadaten)'
+    : data?.status==='not_configured'?'Hunter-Katalog: nicht konfiguriert':'Hunter-Katalog: nicht verfügbar';
+ }catch{if(current())$('catalog').textContent='Hunter-Katalog: nicht verfügbar'}
+ finally{if(current())hunterCatalogRequest=null}
+}
+
 $('token').value=sessionStorage.getItem('nf-token')||'';
-async function request(path,body){let token=$('token').value;sessionStorage.setItem('nf-token',token);const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});const json=await res.json();if(!res.ok)throw Error(json.error||'HTTP '+res.status);return json}
-$('connect').onclick=async()=>{try{const d=await request('/api/providers');$('status').textContent=d.providers.length?d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine API-Schlüssel eingerichtet';}catch(e){$('status').textContent=e.message}};
-$('send').onclick=async()=>{const value=$('prompt').value.trim();if(!value)return;const btn=$('send');btn.disabled=true;const proposed=[...messages,{role:'user',content:value}];try{const d=await request('/api/chat',{messages:proposed});messages.push({role:'user',content:value},{role:'assistant',content:d.content});const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;$('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model}catch(e){$('status').textContent='Fehler: '+e.message}finally{btn.disabled=false}};
+async function request(path,body,signal){
+ const token=$('token').value, generation=accessGeneration;
+ sessionStorage.setItem('nf-token',token);
+ const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined,signal});
+ const json=await res.json().catch(e=>{if(res.ok)throw e;return null});
+ if(generation!==accessGeneration||token!==$('token').value)throw Error('Zugriffstoken wurde geändert');
+ if(!res.ok)throw Object.assign(Error(json?.error||'HTTP '+res.status),{status:res.status,code:json?.code});
+ return json;
+}
+$('connect').onclick=async()=>{
+ const generation=accessGeneration;
+ try{
+  const d=await request('/api/providers');
+  if(generation!==accessGeneration)return;
+  $('status').textContent=d.providers.length?'Konfiguriert, noch nicht live geprüft: '+d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine Modellroute konfiguriert';
+ }catch(e){if(generation===accessGeneration)$('status').textContent=e.message}
+};
+// Keep the full on-screen conversation, but send only a contiguous suffix
+// of complete exchanges that fits both server limits.
+function chatPayload(value){
+ const encoder=new TextEncoder(), size=text=>encoder.encode(text).byteLength;
+ if(size(value)>16000)throw Error('Diese Nachricht ist zu lang.');
+ let selected=[{role:'user',content:value}];
+ for(let i=messages.length-2;i>=0&&selected.length+2<=30;i-=2){
+  const pair=messages.slice(i,i+2);
+  if(pair[0].role!=='user'||pair[1].role!=='assistant'||pair.some(item=>size(item.content)>16000))break;
+  const next=[...pair,...selected];
+  if(size(JSON.stringify({messages:next}))>65536)break;
+  selected=next;
+ }
+ return {messages:selected};
+}
+$('send').onclick=async()=>{
+ const value=$('prompt').value.trim(), btn=$('send'), generation=accessGeneration;
+ if(!value||btn.disabled)return;
+ btn.disabled=true;
+ try{
+  const d=await request('/api/chat',chatPayload(value));
+  if(generation!==accessGeneration)return;
+  messages.push({role:'user',content:value},{role:'assistant',content:d.content});
+  const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;
+  $('history').append(box);$('prompt').value='';$('status').textContent='Route: '+d.provider+' / '+d.model;
+ }catch(e){if(generation===accessGeneration)$('status').textContent='Fehler: '+e.message}
+ finally{if(generation===accessGeneration)btn.disabled=false}
+};
+
+let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
+const repoPageSize=50;
+function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;}
+function selectTab(tab){$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+$('hubTab').onclick=()=>selectTab('hub');
+$('chatTab').onclick=()=>selectTab('chat');
+$('networkTab').onclick=()=>selectTab('network');
+function renderRepos(){
+ const list=$('repoList');list.replaceChildren();
+ const q=$('repoSearch').value.toLowerCase().trim();
+ const filtered=repositories.filter(r=>[r.full_name,r.language,r.default_branch].some(v=>String(v||'').toLowerCase().includes(q)));
+ const last=Math.max(0,Math.ceil(filtered.length/repoPageSize)-1);
+ repoPage=Math.min(last,repoPage);
+ const offset=repoPage*repoPageSize, rows=filtered.slice(offset,offset+repoPageSize);
+ $('repoPages').hidden=last===0;
+ $('repoPrevious').disabled=repoPage===0;$('repoNext').disabled=repoPage===last;
+ $('repoPageStatus').textContent=filtered.length?'Projekte '+(offset+1)+'–'+(offset+rows.length)+' von '+filtered.length:'';
+ for(const r of rows){
+  const card=document.createElement('article');card.className='repo';
+  const title=document.createElement('strong');title.tabIndex=-1;title.textContent=r.full_name;
+  const meta=document.createElement('p');meta.textContent=[r.language||'Sprache unbekannt',r.default_branch||'Branch unbekannt',r.private?'Privat':'Öffentlich',r.archived?'Archiviert':null,r.fork?'Fork':null].filter(Boolean).join(' · ');
+  const btn=document.createElement('button');btn.textContent='Manifest analysieren';btn.onclick=()=>scanRepo(r);
+  card.append(title,meta,btn);list.append(card);
+ }
+ if(!filtered.length){const p=document.createElement('p');p.textContent='Keine passenden Projekte';list.append(p)}
+}
+$('repoSearch').oninput=()=>{repoPage=0;renderRepos()};
+function changeRepoPage(delta){
+ repoPage=Math.max(0,repoPage+delta);renderRepos();
+ $('repoList').querySelector('strong')?.focus();
+}
+$('repoPrevious').onclick=()=>changeRepoPage(-1);
+$('repoNext').onclick=()=>changeRepoPage(1);
+function validInventory(d){
+ if(!Array.isArray(d?.repositories)||d.repositories.length>10000||typeof d.retrieved_at!=='string'
+    ||!Number.isFinite(Date.parse(d.retrieved_at)))return false;
+ const ids=new Set(),names=new Set();
+ for(const r of d.repositories){
+  if(!Number.isSafeInteger(r?.id)||r.id<1||typeof r.full_name!=='string'
+     ||!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.full_name)
+     ||r.full_name.split('/').some(part=>part==='.'||part==='..')
+     ||['language','default_branch'].some(k=>r[k]!==undefined&&typeof r[k]!=='string'))return false;
+  const name=r.full_name.toLowerCase();
+  if(ids.has(r.id)||names.has(name))return false;
+  ids.add(r.id);names.add(name);
+ }
+ return true;
+}
+function replaceInventory(next){
+ cancelScan();repositories=next;selectedRepo=null;networkPage=0;repoPage=0;
+ clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
+ $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';
+}
+$('syncRepos').onclick=async()=>{
+ const b=$('syncRepos'), status=$('inventoryStatus'), generation=accessGeneration;
+ if(b.disabled)return;
+ b.disabled=true;$('repoList').setAttribute('aria-busy','true');status.textContent='Synchronisiere GitHub …';
+ try{
+  const d=await request('/api/ecosystem/repositories');
+  if(generation!==accessGeneration)return;
+  if(!validInventory(d))throw Error('Ungültige Inventarantwort');
+  replaceInventory(d.repositories);
+  status.textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');
+ }catch(e){
+  if(generation!==accessGeneration)return;
+  if(e.status===401||e.status===403){
+   $('repoSearch').value='';$('networkSearch').value='';replaceInventory([]);
+   status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+  }
+  else{
+   const detail=e.message==='Ungültige Inventarantwort'?'Ungültige Projektliste.':'Projekte konnten nicht geladen werden.';
+   status.textContent=detail+(repositories.length?' Letzter geladener Stand sichtbar; erneut versuchen.':' Erneut versuchen.');
+  }
+ }finally{if(generation===accessGeneration){b.disabled=false;$('repoList').removeAttribute('aria-busy')}}
+};
+async function scanRepo(r){
+ const name=r.full_name;
+ if(activeScan?.name===name){$('scanHeading').focus();return}
+ cancelScan();
+ const generation=scanGeneration, controller=new AbortController();
+ activeScan={name,controller};
+ $('scanPanel').hidden=false;$('scanStatus').textContent='Analysiere '+name+' …';$('scanResult').textContent='';$('scanHeading').focus();
+ try{
+  const d=await request('/api/ecosystem/scan?repository='+encodeURIComponent(name),undefined,controller.signal);
+  if(generation!==scanGeneration)return;
+  renderManifest(name,d);
+ }catch(e){if(generation===scanGeneration)$('scanStatus').textContent=e.status===401||e.status===403?'Zugriff verweigert. Prüfe den Server-Zugriffstoken.':e.message==='Ungültige Manifest-Antwort'?e.message:'Manifest-Analyse fehlgeschlagen. Erneut versuchen.'}
+ finally{if(generation===scanGeneration)activeScan=null}
+}
+
+function renderManifest(name,snapshot){
+ const validText=v=>typeof v==='string'&&v.length>0;
+ if(!validText(snapshot?.repository)||snapshot.repository.toLowerCase()!==name.toLowerCase()
+    ||!validText(snapshot.revision)||!/^[a-f0-9]{40}$/.test(snapshot.revision)
+    ||typeof snapshot.manifest_found!=='boolean')throw Error('Ungültige Manifest-Antwort');
+ const result=$('scanResult'), content=document.createDocumentFragment();
+ const paragraph=text=>{const p=document.createElement('p');p.textContent=text;content.append(p);};
+ if(!snapshot.manifest_found){
+  paragraph('package.json nicht verfügbar: Datei fehlt oder der Zugriff ist nicht möglich.');
+ }else{
+  const {stack,evidence}=snapshot.analysis||{};
+  if(!Array.isArray(stack)||!stack.every(validText)||!Array.isArray(evidence)
+     ||!evidence.every(e=>validText(e?.path)&&validText(e.dependency)&&validText(e.category)))
+   throw Error('Ungültige Manifest-Antwort');
+  paragraph(stack.length?'Erkannter Stack: '+stack.join(', '):'Kein Stack erkannt.');
+  if(evidence.length){
+   paragraph('Gefundene Abhängigkeiten sind Hinweise, keine geprüften Integrationen.');
+   const list=document.createElement('ul');
+   const categories=new Set();
+   for(const e of evidence){
+    const li=document.createElement('li');li.textContent=e.dependency+' · '+e.category+' ('+e.path+')';list.append(li);categories.add(e.category);
+   }
+   content.append(list);
+   for(const option of $('matchNeed').options){
+    if(!categories.has(option.value))continue;
+    const action=document.createElement('button');action.type='button';
+    action.textContent=option.textContent+' untersuchen';
+    action.onclick=()=>openCandidateDraft(snapshot.repository,option.value);
+    content.append(action);
+   }
+  }else{
+   paragraph('Manifest vorhanden, aber keine Abhängigkeiten für bekannte Fähigkeiten gefunden.');
+  }
+ }
+ result.replaceChildren(content);
+ $('scanStatus').textContent=snapshot.repository+' · '+snapshot.revision;
+}
+function openCandidateDraft(repository,category){
+ const source=repositories.find(r=>r.full_name.toLowerCase()===repository.toLowerCase());
+ if(!source)return;
+ selectTab('match');clearMatchResults();
+ $('matchSource').value=source.full_name;
+ if($('matchTarget').value===source.full_name)$('matchTarget').value='';
+ $('matchNeed').value=category;
+ $('matchStatus').textContent='Quelle und Bedarf übernommen. Ziel wählen und Analyse starten.';
+ $('matchTarget').focus();
+}
+let selectedRepo=null, networkZoom=1, networkListMode=false, networkPage=0;
+const networkPageSize=50;
+const palette=['#38bdf8','#a855f7','#2dd4bf','#fbbf24','#ec4899','#818cf8','#34d399','#94a3b8'];
+const language=r=>r.language||'Unbekannt';
+function refreshNetworkLanguages(){
+ const select=$('networkLanguage'),previous=select.value;
+ select.replaceChildren(new Option('Alle',''));
+ for(const name of [...new Set(repositories.map(language))].sort())select.add(new Option(name,name));
+ if([...select.options].some(o=>o.value===previous))select.value=previous;
+}
+function svgEl(tag,attrs){const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el}
+function focusRepo(r,control){selectedRepo=r;renderNetwork(document.activeElement===control?control:null)}
+function renderNetwork(previousControl=null){
+ const svg=$('networkCanvas'),list=$('networkList'),filter=$('networkLanguage').value;
+ svg.replaceChildren();list.replaceChildren();svg.hidden=networkListMode;list.hidden=!networkListMode;
+ const query=$('networkSearch').value.trim().toLowerCase();
+ const all=repositories.filter(r=>(!filter||language(r)===filter)
+  &&(!query||[r.full_name,r.default_branch].some(v=>String(v||'').toLowerCase().includes(query))));
+ const visible=all.slice(0,200);
+ const lastPage=Math.max(0,Math.ceil(all.length/networkPageSize)-1);
+ networkPage=Math.min(networkPage,lastPage);
+ const offset=networkPage*networkPageSize;
+ const pageItems=all.slice(offset,offset+networkPageSize);
+ $('networkPages').hidden=!networkListMode||lastPage===0;
+ $('networkPrevious').disabled=networkPage===0;
+ $('networkNext').disabled=networkPage===lastPage;
+ if(selectedRepo&&!all.some(r=>r.id===selectedRepo.id))selectedRepo=null;
+ $('networkStatus').textContent=!all.length?(repositories.length?'Keine Projekte entsprechen der Suche oder dem Sprachfilter.':'Noch keine Projekte geladen.')
+  :networkListMode?'Projekte '+(offset+1)+'–'+(offset+pageItems.length)+' von '+all.length
+  :visible.length+' von '+all.length+' Projekten im Diagramm'+(visible.length<all.length?' · Alle Treffer in der Liste':'');
+ $('networkDetail').hidden=!selectedRepo;
+ if(selectedRepo){$('networkName').textContent=selectedRepo.full_name;$('networkMeta').textContent=language(selectedRepo)+' · '+selectedRepo.default_branch}
+ const groups=[...new Set(visible.map(language))].sort();
+ const scene=svgEl('g',{});
+ const n=groups.length,columns=Math.max(1,Math.ceil(Math.sqrt(n))),rows=Math.max(1,Math.ceil(n/columns)),cellW=640/columns,cellH=480/rows;
+ let focusX=320,focusY=240,replacement=null;
+ const restoreSelectionFocus=previousControl!==null;
+ groups.forEach((lang,i)=>{
+  const cx=(i%columns+.5)*cellW,cy=(Math.floor(i/columns)+.5)*cellH,color=palette[i%palette.length],members=visible.filter(r=>language(r)===lang);
+  const orbit=Math.max(12,Math.min(cellW,cellH)*.34);
+  scene.append(svgEl('ellipse',{cx,cy,rx:orbit,ry:orbit*.7,fill:color,'fill-opacity':'.05',stroke:color,'stroke-opacity':'.3'}));
+  const label=svgEl('text',{x:cx,y:cy,'text-anchor':'middle'});label.textContent=lang+' · '+members.length;scene.append(label);
+  members.forEach((r,j)=>{
+   const a=2*Math.PI*j/members.length,radial=members.length>12?orbit*(.5+.5*(j%3)/2):orbit,x=cx+Math.cos(a)*radial,y=cy+Math.sin(a)*radial*.7;
+   const active=selectedRepo&&selectedRepo.id===r.id;
+   if(active){focusX=x;focusY=y}
+   const node=svgEl('g',{role:'button',tabindex:'0','aria-label':r.full_name,'aria-pressed':String(Boolean(active)),opacity:selectedRepo&&!active?'.4':'1'});
+   const title=svgEl('title',{});title.textContent=r.full_name;node.append(title,svgEl('circle',{cx:x,cy:y,r:active?9:5,fill:color,stroke:active?'#fff':color,'stroke-width':active?2:1}));
+   node.addEventListener('click',()=>focusRepo(r,node));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusRepo(r,node)}});scene.append(node);
+   if(active&&restoreSelectionFocus&&!networkListMode)replacement=node;
+  });
+ });
+ svg.setAttribute('viewBox',[Math.max(0,Math.min(640-640/networkZoom,focusX-320/networkZoom)),Math.max(0,Math.min(480-480/networkZoom,focusY-240/networkZoom)),640/networkZoom,480/networkZoom].join(' '));svg.append(scene);
+ if(networkListMode)for(const r of pageItems){
+  const active=selectedRepo&&selectedRepo.id===r.id;
+  const button=document.createElement('button');button.textContent=r.full_name;button.setAttribute('aria-pressed',String(Boolean(active)));button.onclick=()=>focusRepo(r,button);list.append(button);
+  if(active&&restoreSelectionFocus)replacement=button;
+ }
+ replacement?.focus({preventScroll:true});
+}
+function changeNetworkPage(delta){
+ networkPage=Math.max(0,networkPage+delta);renderNetwork();
+ $('networkList').querySelector('button')?.focus();
+}
+$('networkPrevious').onclick=()=>changeNetworkPage(-1);
+$('networkNext').onclick=()=>changeNetworkPage(1);
+$('networkLanguage').onchange=()=>{networkPage=0;selectedRepo=null;renderNetwork()};
+$('networkSearch').oninput=()=>{networkPage=0;renderNetwork()};
+$('zoomIn').onclick=()=>{networkZoom=Math.min(4,networkZoom*1.25);renderNetwork()};
+$('zoomOut').onclick=()=>{networkZoom=Math.max(1,networkZoom/1.25);renderNetwork()};
+$('resetNetwork').onclick=()=>{networkZoom=1;networkPage=0;selectedRepo=null;$('networkLanguage').value='';$('networkSearch').value='';renderNetwork()};
+$('networkListToggle').onclick=()=>{networkListMode=!networkListMode;$('networkListToggle').setAttribute('aria-pressed',String(networkListMode));renderNetwork()};
+$('networkInspect').onclick=()=>{if(selectedRepo){selectTab('hub');scanRepo(selectedRepo)}};
+refreshNetworkLanguages();renderNetwork();
+
+let matchGeneration=0, matchRequest=null;
+function clearMatchResults(){
+ matchGeneration++;matchRequest?.abort();matchRequest=null;$('findMatches').disabled=false;
+ $('matchResults').replaceChildren();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('matchStatus').textContent='Noch keine aktuelle Analyse.'}
+function refreshMatchProjects(){
+ for(const id of ['matchSource','matchTarget']){
+  const el=$(id),prev=el.value;
+  el.replaceChildren(new Option('Projekt auswählen',''));
+  for(const r of repositories)el.add(new Option(r.full_name,r.full_name));
+  if([...el.options].some(o=>o.value===prev))el.value=prev;
+ }
+}
+$('matchTab').onclick=()=>selectTab('match');
+for(const id of ['matchSource','matchTarget','matchNeed'])$(id).onchange=clearMatchResults;
+function validCandidateResponse(d,source,target,need){
+ const nonempty=v=>typeof v==='string'&&v.trim().length>0;
+ const sameRepo=(a,b)=>nonempty(a)&&a.toLowerCase()===b.toLowerCase();
+ if(typeof d?.manifest_found!=='boolean'||typeof d.revision!=='string'||!/^[a-f0-9]{40}$/.test(d.revision)
+    ||!Array.isArray(d.candidates)||d.candidates.length>1)return false;
+ return d.candidates.every(item=>d.manifest_found&&sameRepo(item?.source,source)&&sameRepo(item?.target,target)
+    &&item.category===need&&item.revision===d.revision&&item.status==='investigation-required'&&nonempty(item.prompt)
+    &&Array.isArray(item.steps)&&item.steps.length>0&&item.steps.every(nonempty)
+    &&Array.isArray(item.evidence)&&item.evidence.length>0
+    &&item.evidence.every(e=>e?.path==='package.json'&&e.category===need&&nonempty(e.dependency)));
+}
+$('findMatches').onclick=async()=>{
+ clearMatchResults();
+ const source=$('matchSource').value,target=$('matchTarget').value,need=$('matchNeed').value;
+ if(!source||!target||source===target){$('matchStatus').textContent='Wähle zwei unterschiedliche Projekte.';return}
+ const gen=matchGeneration,btn=$('findMatches'),controller=new AbortController();
+ matchRequest=controller;btn.disabled=true;$('matchStatus').textContent='Prüfe Manifest und Quellrevision …';
+ try{
+  const d=await request('/api/ecosystem/candidates?'+new URLSearchParams({source,target,need}).toString(),undefined,controller.signal);
+  if(gen!==matchGeneration)return;
+  if(!validCandidateResponse(d,source,target,need))throw Error('Ungültige Kandidatenantwort');
+  $('matchStatus').textContent=d.candidates.length?'1 Untersuchungskandidat · Manifest gefunden'
+    :d.manifest_found?'Manifest gefunden, aber kein Hinweis für diesen Bedarf.':'Manifest nicht verfügbar.';
+  for(const item of d.candidates){
+   const card=document.createElement('article');card.className='repo';
+   const title=document.createElement('strong');title.textContent=item.source+' → '+item.target;
+   const meta=document.createElement('p');meta.textContent=item.category+' · Prüfung erforderlich · '+item.revision;
+   const evidence=document.createElement('p');evidence.textContent=item.evidence.map(e=>e.dependency+' ('+e.path+')').join(', ');
+   const steps=document.createElement('ol');for(const s of item.steps){const li=document.createElement('li');li.textContent=s;steps.append(li)}
+   const b=document.createElement('button');b.textContent='Prompt übernehmen';b.onclick=()=>{$('exportPrompt').value=item.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Entwicklungsauftrag ausgewählt.'};
+   const save=document.createElement('button');save.textContent='In Roadmap übernehmen';
+   save.onclick=()=>saveRoadmap({source:item.source,target:item.target,need:item.category,revision:item.revision},save);
+   card.append(title,meta,evidence,steps,b,save);$('matchResults').append(card)
+  }
+ }catch(e){if(gen===matchGeneration)$('matchStatus').textContent='Fehler: '+e.message}
+ finally{if(gen===matchGeneration){btn.disabled=false;matchRequest=null}}
+};
+$('copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText($('exportPrompt').value);$('exportStatus').textContent='Kopiert.'}catch(e){$('exportPrompt').focus();$('exportPrompt').select();$('exportStatus').textContent='Automatisches Kopieren nicht verfügbar. Markierten Text manuell kopieren.'}};
+$('handoffChat').onclick=()=>{if(!$('exportPrompt').value)return;if($('prompt').value.trim()&&!window.confirm('Vorhandenen Chatentwurf ersetzen?'))return;$('prompt').value=$('exportPrompt').value;selectTab('chat');$('prompt').focus()};
+
+let roadmapGeneration=0, accessGeneration=0, roadmapTasks=null, roadmapPage=0;
+const roadmapPageSize=20;
+let roadmapSaveRequest=null, pendingRoadmapSave=null;
+function resetRoadmapSave(){
+ roadmapSaveRequest?.abort();roadmapSaveRequest=null;pendingRoadmapSave=null;
+ $('roadmapRetry').hidden=true;$('roadmapRetry').disabled=false;
+}
+async function saveRoadmap(payload,button){
+ if(roadmapSaveRequest||button.disabled)return;
+ const controller=new AbortController(), accessGen=accessGeneration, feedback=$('roadmapSaveStatus'), retry=$('roadmapRetry');
+ const current=()=>controller===roadmapSaveRequest&&accessGen===accessGeneration;
+ roadmapSaveRequest=controller;pendingRoadmapSave=null;
+ if(button!==retry)retry.hidden=true;
+ button.disabled=true;feedback.textContent='Speichere Auftrag …';
+ try{
+  const task=await request('/api/ecosystem/roadmap',payload,controller.signal);
+  if(!current())return;
+  if(!validRoadmapResponse({tasks:[task]})||task.blueprint.source.toLowerCase()!==payload.source.toLowerCase()
+    ||task.blueprint.target.toLowerCase()!==payload.target.toLowerCase()||task.blueprint.category!==payload.need
+    ||task.blueprint.revision!==payload.revision)throw Error('Ungültige Aufgabenantwort');
+  retry.hidden=true;
+  feedback.textContent='Auftrag gespeichert: '+task.id.slice(0,12)+'.';
+  await loadRoadmap();
+ }catch(e){
+  if(!current())return;
+  retry.hidden=true;
+  if(e.status===401||e.status===403){clearRoadmapAccess();feedback.textContent='Speichern abgewiesen. Prüfe den Server-Zugriffstoken.'}
+  else if(e.code==='roadmap_capacity')feedback.textContent='Roadmap voll. Der neue Auftrag wurde nicht angenommen.';
+  else if(e.status===409)feedback.textContent='Kandidat nicht mehr aktuell. Analyse erneut starten.';
+  else if(!e.status||e.status>=500){
+   pendingRoadmapSave=Object.freeze({...payload});retry.hidden=false;
+   feedback.textContent='Speicherung nicht bestätigt: '+payload.source+' → '+payload.target+' · '+payload.need+'.';
+  }else feedback.textContent='Auftrag abgewiesen. Analyse erneut starten.';
+ }finally{
+  if(current()){roadmapSaveRequest=null;button.disabled=false}
+  else if(button!==retry)button.disabled=false;
+ }
+}
+$('roadmapRetry').onclick=()=>{if(pendingRoadmapSave)saveRoadmap(pendingRoadmapSave,$('roadmapRetry'))};
+
+function renderRoadmap(){
+ const list=$('roadmapList'),query=$('roadmapSearch').value.trim().toLowerCase();
+ const matches=(roadmapTasks||[]).filter(t=>[t.blueprint.source,t.blueprint.target,t.blueprint.category,t.blueprint.revision,t.id]
+   .some(v=>typeof v==='string'&&v.toLowerCase().includes(query)));
+ const last=Math.max(0,Math.ceil(matches.length/roadmapPageSize)-1);
+ roadmapPage=Math.min(roadmapPage,last);
+ const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
+ const next=document.createDocumentFragment();
+ for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};card.append(title,meta,revision,button);next.append(card)}
+ list.replaceChildren(next);
+ $('roadmapPages').hidden=last===0;
+ $('roadmapPrevious').disabled=roadmapPage===0;$('roadmapNext').disabled=roadmapPage===last;
+ $('roadmapPageStatus').textContent=matches.length?'Aufgaben '+(offset+1)+'–'+(offset+rows.length)+' von '+matches.length
+  :roadmapTasks?.length?'Keine Aufgaben entsprechen der Suche.':'';
+}
+function resetRoadmapList(){
+ roadmapTasks=null;roadmapPage=0;$('roadmapSearch').value='';renderRoadmap();
+}
+$('roadmapSearch').oninput=()=>{roadmapPage=0;renderRoadmap()};
+function changeRoadmapPage(delta){
+ roadmapPage=Math.max(0,roadmapPage+delta);renderRoadmap();
+ $('roadmapList').querySelector('strong')?.focus();
+}
+$('roadmapPrevious').onclick=()=>changeRoadmapPage(-1);
+$('roadmapNext').onclick=()=>changeRoadmapPage(1);
+function clearRoadmapAccess(){
+ resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
+}
+function validRoadmapResponse(data){
+ if(!Array.isArray(data?.tasks)||data.tasks.length>1000)return false;
+ const seen=new Set(), text=v=>typeof v==='string'&&v.trim().length>0;
+ const repo=v=>text(v)&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(v)&&v.split('/').every(p=>p!=='.'&&p!=='..');
+ for(const t of data.tasks){
+  const b=t?.blueprint;
+  if(typeof t?.id!=='string'||!/^[a-f0-9]{64}$/.test(t.id)||seen.has(t.id)||t.status!=='planned'
+    ||typeof t.created_at!=='string'||!Number.isFinite(Date.parse(t.created_at))
+    ||!repo(b?.source)||!repo(b.target)||b.source.toLowerCase()===b.target.toLowerCase()
+    ||!text(b.category)||/[\r\n]/.test(b.category)||typeof b.revision!=='string'||!/^[a-f0-9]{40}$/.test(b.revision)
+    ||b.status!=='investigation-required'||!text(b.prompt)||!Array.isArray(b.evidence)||b.evidence.length===0
+    ||!b.evidence.every(e=>text(e?.path)&&text(e.dependency)&&e.category===b.category)
+    ||(b.steps!=null&&(!Array.isArray(b.steps)||!b.steps.every(text))))return false;
+  seen.add(t.id);
+ }
+ return true;
+}
+async function loadRoadmap(){
+ const btn=$('refreshRoadmap'), list=$('roadmapList'), status=$('roadmapStatus');
+ if(btn.disabled)return;
+ const gen=++roadmapGeneration;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
+ try{
+  const d=await request('/api/ecosystem/roadmap');
+  if(gen!==roadmapGeneration)return;
+  if(!validRoadmapResponse(d))
+   throw Error('Ungültige Roadmap-Antwort');
+  roadmapTasks=d.tasks;renderRoadmap();
+  status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';
+ }catch(e){
+  if(gen!==roadmapGeneration)return;
+  if(e.status===401||e.status===403){
+   clearRoadmapAccess();
+   status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+  }else{
+   status.textContent=roadmapTasks!==null
+     ? 'Aktualisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'
+     : 'Aufgaben konnten nicht geladen werden. Erneut versuchen.';
+  }
+ }finally{if(gen===roadmapGeneration){btn.disabled=false;list.removeAttribute('aria-busy')}}
+
+}
+$('refreshRoadmap').onclick=loadRoadmap;
+const dotState={selected:new Map(),portfolio:null,action:null};
+const dotNode=(tag,value,css)=>{
+ const node=document.createElement(tag);node.textContent=String(value??'');if(css)node.className=css;return node;
+};
+const dotRepoID=value=>typeof value==='string'&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)&&value.split('/').every(part=>part!=='.'&&part!=='..');
+const dotText=value=>typeof value==='string'&&Boolean(value.trim());
+const dotStrings=value=>Array.isArray(value)?value.filter(dotText):[];
+const dotNumber=value=>Number.isSafeInteger(value)&&value>=0?String(value):'unbekannt';
+const dotWarnings=(container,warnings)=>{for(const value of dotStrings(warnings))container.append(dotNode('p',value,'small'))};
+function dotInvalidateAction(){
+ dotState.action?.abort();dotState.action=null;
+ $('dotResult').replaceChildren();$('dotResult').removeAttribute('aria-busy');$('dotActionStatus').textContent='';
+}
+function dotRefreshSelection(){
+ const list=$('dotSelection');list.replaceChildren();
+ for(const [key,name] of dotState.selected){
+  const row=dotNode('li',name),remove=dotNode('button','Entfernen','dotAlt');
+  remove.type='button';remove.setAttribute('aria-label',name+' aus Auswahl entfernen');
+  remove.onclick=()=>dotSelectRepository(name,false);row.append(remove);list.append(row);
+ }
+ const n=dotState.selected.size,busy=dotState.action!==null;
+ $('dotSelectionStatus').textContent=n+' von 3 ausgewählt.';
+ $('dotPlan').disabled=!n||busy;$('dotWorkspace').disabled=!n||busy;
+ for(const button of $('dotPortfolio').querySelectorAll('[data-dot-repo]')){
+  const selected=dotState.selected.has(button.dataset.dotRepo.toLowerCase());
+  button.disabled=!selected&&n>=3;
+  button.setAttribute('aria-pressed',String(selected));
+  button.textContent=selected?'Auswahl aufheben':'Für DOT auswählen';
+  button.setAttribute('aria-label',button.textContent+': '+button.dataset.dotRepo);
+ }
+}
+function dotSelectRepository(name,wanted){
+ if(!dotRepoID(name))return;
+ const key=name.toLowerCase();
+ if(wanted&&dotState.selected.size<3)dotState.selected.set(key,name);
+ else if(!wanted)dotState.selected.delete(key);
+ dotInvalidateAction();dotRefreshSelection();
+}
+function resetDot(){
+ dotState.portfolio?.abort();dotState.portfolio=null;
+ dotState.selected.clear();dotInvalidateAction();dotRefreshSelection();
+ $('dotPortfolio').replaceChildren();$('dotPortfolio').removeAttribute('aria-busy');$('dotPages').hidden=true;$('dotLoad').disabled=false;
+ $('dotPrevious').onclick=null;$('dotNext').onclick=null;
+ $('dotPortfolioStatus').textContent='Zugriff geändert: Portfolio erneut laden.';
+}
+$('token').addEventListener("input",resetDot);
+$('openDot').onclick=()=>{selectTab('dot');$('dotHeading').focus()};
+$('closeDot').onclick=()=>{selectTab('hub');$('openDot').focus()};
+const dotFail=(e,kind)=>{
+ if(e.status===401||e.status===403){resetDot();return 'Zugriff verweigert. Prüfe Server- und GitHub-Berechtigungen.'}
+ if(e.status===429)return 'GitHub-Kontingent erreicht. Bitte später erneut versuchen.';
+ if(e.status===503)return 'DOT oder GitHub-Zugang ist derzeit nicht verfügbar.';
+ return kind+' fehlgeschlagen. Prüfe die Konfiguration und versuche es erneut.';
+};
+function dotDetailValues(card,label,value){
+ const values=dotStrings(value);
+ if(values.length)card.append(dotNode('p',label+': '+values.slice(0,20).join(', ')+(values.length>20?' · weitere nicht angezeigt':''),'small'));
+}
+function dotPortfolioCard(record){
+ const card=dotNode('article','','repo'),title=dotNode('strong',record.name);card.append(title);
+ card.append(dotNode('p',[record.category,record.visibility,record.default_branch].filter(dotText).join(' · '),'dotMeta'));
+ const detail=dotNode('details','');
+ detail.append(dotNode('summary','Analyse und Nachweise'));
+ const facts=[
+  'PRs: '+dotNumber(record.open_prs),'Issues: '+dotNumber(record.open_issues),
+  'Größe (KB): '+dotNumber(record.size_kb),'Lizenz: '+(record.license||'unbekannt'),
+  'CI: '+(record.ci||'unbekannt'),'Stand: '+(record.detail_status||'unbekannt'),
+  'Revision: '+(record.revision||'unbekannt'),'Aktualisiert: '+(record.updated_at||'unbekannt')
+ ];
+ for(const item of facts)detail.append(dotNode('p',item,'small'));
+ for(const [label,values] of [['Branches',record.branches],['Technik',record.stack],['Abhängigkeiten',record.dependencies],['Überschneidungen',record.overlaps],['Hinweise',record.signals]])dotDetailValues(detail,label,values);
+ const btn=dotNode('button','Für DOT auswählen');btn.type='button';btn.dataset.dotRepo=record.name;
+ btn.onclick=()=>dotSelectRepository(record.name,!dotState.selected.has(record.name.toLowerCase()));
+ card.append(detail,btn);return card;
+}
+async function dotLoadPortfolio(offset=0){
+ if(dotState.portfolio!==null)return;
+ const ctrl=new AbortController(),generation=accessGeneration,status=$('dotPortfolioStatus');
+ dotState.portfolio=ctrl;$('dotLoad').disabled=true;$('dotPages').hidden=true;
+ $('dotPortfolio').setAttribute('aria-busy','true');status.textContent='Lese GitHub-Metadaten …';
+ try{
+  const results=await request('/api/dot/portfolio?offset='+offset+'&limit=10',null,ctrl.signal);
+  if(ctrl!==dotState.portfolio||generation!==accessGeneration)return;
+  if(!Array.isArray(results?.repositories)||results.repositories.length>10||!results.repositories.every(r=>dotRepoID(r?.name))
+    ||new Set(results.repositories.map(r=>r.name.toLowerCase())).size!==results.repositories.length)
+   throw Error('Ungültige Portfolio-Antwort');
+  $('dotPortfolio').replaceChildren();
+  status.textContent=dotNumber(results.total)+' sichtbare Repositories · '+(results.scope||'Lesende Analyse');
+  if(!results.repositories.length)$('dotPortfolio').append(dotNode('p','Keine Repositories auf dieser Seite.'));
+  for(const record of results.repositories)$('dotPortfolio').append(dotPortfolioCard(record));
+  dotWarnings($('dotPortfolio'),results.warnings);
+  const next=Number.isSafeInteger(results.next_offset)&&results.next_offset>offset?results.next_offset:null;
+  $('dotPrevious').disabled=offset===0;$('dotNext').disabled=next===null;
+  $('dotPages').hidden=offset===0&&next===null;
+  $('dotPrevious').onclick=()=>dotLoadPortfolio(Math.max(0,offset-10));
+  $('dotNext').onclick=()=>{if(next!==null)dotLoadPortfolio(next)};
+  dotRefreshSelection();
+ }catch(e){if(ctrl===dotState.portfolio&&generation===accessGeneration){
+  $('dotPortfolio').replaceChildren();status.textContent=dotFail(e,'Portfolio-Analyse');
+ }}finally{if(ctrl===dotState.portfolio&&generation===accessGeneration){
+  dotState.portfolio=null;$('dotLoad').disabled=false;$('dotPortfolio').removeAttribute('aria-busy');
+ }}
+}
+$('dotLoad').onclick=()=>dotLoadPortfolio();
+function dotCleanupView(result,data){
+ if(data?.mode!=='dry-run'||!Array.isArray(data.actions)||data.audit_status!=='stored'
+   ||typeof data.audit_id!=='string'||!/^[a-f0-9]{64}$/.test(data.audit_id))throw Error('Vorschau ohne gültigen Audit-Beleg');
+ result.append(dotNode('h3','Dry-Run: keine Änderungen'),dotNode('p','Plan-ID: '+(data.id||'nicht angegeben'),'small'),
+   dotNode('p','Audit-Beleg: '+data.audit_id,'small'));
+ if(!data.actions.length)result.append(dotNode('p','Keine Aufräumhinweise für diese Auswahl.'));
+ for(const action of data.actions){
+  const card=dotNode('article','','repo');
+  card.append(dotNode('strong',[action.risk,action.kind,action.repository].filter(dotText).join(' · ')));
+  for(const [label,v] of [['Begründung',action.reason],['Revision',action.revision],['Vorher',action.before],['Vorschlag',action.after],['Rückweg',action.rollback]]){
+   if(dotText(v))card.append(dotNode('p',label+': '+v,'small'));
+  }
+  result.append(card);
+ }
+ dotWarnings(result,data.warnings);
+}
+function dotCopyBlock(out,label,text){
+ if(!dotText(text))return;
+ const field=document.createElement('textarea');field.readOnly=true;field.value=text;field.setAttribute('aria-label',label);
+ const copy=dotNode('button',label+' kopieren','dotAlt'),state=dotNode('p','','small');
+ state.setAttribute('role','status');copy.type='button';
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(text);state.textContent='Kopiert.'}
+  catch{field.focus();field.select();state.textContent='Automatisches Kopieren nicht verfügbar. Text ist zur manuellen Kopie markiert.'}};
+ out.append(field,copy,state);
+}
+function dotWorkspaceView(result,data,selection){
+ if(data?.mode!=='read-only-snapshot'||!Array.isArray(data.repositories)||data.repositories.length!==selection.length||
+  !data.repositories.every(r=>dotRepoID(r?.repository)&&selection.some(v=>v.toLowerCase()===r.repository.toLowerCase())
+      &&typeof r.revision==='string'&&/^[0-9a-f]{40}$/.test(r.revision)&&Array.isArray(r.files)&&Array.isArray(r.suggestions))
+  ||new Set(data.repositories.map(r=>r.repository.toLowerCase())).size!==selection.length)
+  throw Error('Ungültiger DOT-Snapshot');
+ result.append(dotNode('h3','Lesende DOT-Snapshots'),dotNode('p','Dateipfade und Ideen, ohne Dateiinhalte, Codeausführung oder Repository-Erstellung.'));
+ for(const record of data.repositories){
+  const card=dotNode('article','','repo');card.append(dotNode('strong',record.repository));
+  card.append(dotNode('p',record.default_branch+' · '+record.revision,'small'));
+  const detail=dotNode('details','');
+  detail.append(dotNode('summary','Dateibaum ('+record.files.length+' Dateipfade)'));
+  if(record.tree_truncated||record.files.length>250)
+   detail.append(dotNode('p','Die Anzeige ist begrenzt; weitere Dateien dürfen nicht als geprüft gelten.','small'));
+  const list=dotNode('ul','','dotList');
+  for(const f of record.files.slice(0,250)){if(dotText(f?.path))list.append(dotNode('li',f.path+' · '+dotNumber(f.size)+' Bytes','small'))}
+  detail.append(list);card.append(detail);
+  for(const suggestion of record.suggestions){
+   const item=dotNode('details','');item.append(dotNode('summary',[suggestion.kind,suggestion.title].filter(dotText).join(' · ')));
+   dotDetailValues(item,'Nachweise',suggestion.evidence);
+   dotCopyBlock(item,'Spec-Kit-Spezifikation',suggestion.spec_md);
+   dotCopyBlock(item,'Spec-Kit-Aufgaben',suggestion.tasks_md);
+   card.append(item);
+  }
+  result.append(card);
+ }
+ dotWarnings(result,data.warnings);
+}
+async function dotAction(kind){
+ if(dotState.action||!dotState.selected.size)return;
+ const ctrl=new AbortController(),generation=accessGeneration,status=$('dotActionStatus'),result=$('dotResult');
+ const selection=[...dotState.selected.values()];dotState.action=ctrl;dotRefreshSelection();
+ result.replaceChildren();result.setAttribute('aria-busy','true');
+ status.textContent=kind==='plan'?'Erstelle lesende Vorschau …':'Lade revisionsgebundene Dateiübersicht …';
+ try{
+  const path=kind==='plan'?'/api/dot/cleanup/plan':'/api/dot/workspace';
+  const data=await request(path,{repositories:selection},ctrl.signal);
+  if(ctrl!==dotState.action||generation!==accessGeneration)return;
+  const output=document.createDocumentFragment();
+  if(kind==='plan')dotCleanupView(output,data);else dotWorkspaceView(output,data,selection);
+  result.replaceChildren(output);
+  status.textContent=kind==='plan'?'Vorschau bereit. Keine GitHub-Änderungen ausgeführt.':'Lesende DOT-Snapshots bereit.';
+ }catch(e){if(ctrl===dotState.action&&generation===accessGeneration)status.textContent=dotFail(e,'DOT-Anfrage')}
+ finally{if(ctrl===dotState.action&&generation===accessGeneration){
+  dotState.action=null;result.removeAttribute('aria-busy');dotRefreshSelection();
+ }}
+}
+$('dotPlan').onclick=()=>dotAction('plan');
+$('dotWorkspace').onclick=()=>dotAction('workspace');
+
+$('connect').addEventListener('click',refreshHunterCatalog);
+if($('token').value)refreshHunterCatalog();
+setInterval(refreshHunterCatalog,300000);
+$('token').addEventListener('input',()=>{
+ resetHunterCatalog();
+ sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
+ $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
+ resetRoadmapSave();resetRoadmapList();$('roadmapList').removeAttribute('aria-busy');$('roadmapSaveStatus').textContent='';$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
+ $('repoList').removeAttribute('aria-busy');
+ $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
+ $('status').textContent='Zugriff geändert: Verbindung erneut prüfen.';
+});
+
 </script></body></html>`

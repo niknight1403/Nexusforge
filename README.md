@@ -4,14 +4,14 @@ Go chat backend, mobile web UI, Android HTTPS WebView client, and selectable fre
 
 ## Run locally
 
-Requires Go 1.23+. Set one or more of `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY` or `OLLAMA_BASE_URL` and run:
+Requires Go 1.23+. For local inference set `OLLAMA_BASE_URL` and run:
 
 ```sh
 export NEXUSFORGE_ACCESS_TOKEN="choose-a-long-unique-random-secret"
 go run ./cmd/nexusforge
 ```
 
-Open http://127.0.0.1:8080 from the same machine. Providers are tried in the following order: Groq, OpenRouter, Gemini, Ollama. Model overrides: `GROQ_MODEL`, `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OLLAMA_MODEL`. For local Ollama set `OLLAMA_BASE_URL=http://127.0.0.1:11434`, start Ollama and pull a model such as `ollama pull llama3.2`. External Ollama endpoints must use HTTPS; a remote HTTP URL is deliberately rejected. Remote models have quotas, rate limits, and changing availability. No unlimited free cloud inference is guaranteed.
+Open http://127.0.0.1:8080 from the same machine. For local Ollama set `OLLAMA_BASE_URL=http://127.0.0.1:11434`, start Ollama and pull a model such as `ollama pull llama3.2`. Remote LLM routes are disabled by default, even when API keys are present, because free-tier availability does not guarantee zero cost. Only after approving potential charges, set `NEXUSFORGE_ALLOW_REMOTE_LLM=true` and configure the relevant `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY` or HTTPS `OLLAMA_BASE_URL`. Enabled providers are tried in order: Groq, OpenRouter, Gemini, Ollama. Model overrides: `GROQ_MODEL`, `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OLLAMA_MODEL`. Remote HTTP Ollama URLs are rejected. Monitor provider billing and quotas separately; this switch does not enforce a spending limit.
 
 ## Docker deployment
 
@@ -32,6 +32,8 @@ The Android app connects to an existing HTTPS server and contains neither the ba
 
 ## Quality checks
 
+See [Betrieb & Abnahme](docs/development/operations.md) for the offline browser gate, storage requirements and the separate live acceptance.
+
 ```sh
 go test -race ./...
 go vet ./...
@@ -40,3 +42,158 @@ docker build -t nexusforge:local .
 ```
 
 CI runs Go tests, vet, compilation, image build, Compose config validation and a separate Android debug APK build. The software is a single-user chat foundation, not yet an autonomous multi-agent product.
+
+## Spec-Driven Development Workflow
+
+The active coding-agent integration is Codex (nine project skills in
+`.agents/skills/`). Install the pinned upstream CLI in user space:
+
+```sh
+uv tool install 'specify-cli @ git+https://github.com/github/spec-kit.git@4ffb98d96e958f51492544e31a6edeee2f029cfd'
+specify version
+specify check
+```
+
+Project bootstrap, scripts and templates are already tracked. Do not run
+`specify init --force` over this checkout. Before starting a feature, read
+[the constitution](.specify/memory/constitution.md) and the existing system
+[spec](.specify/specs/000-current-system-baseline/spec.md),
+[plan](.specify/specs/000-current-system-baseline/plan.md) and
+[tasks](.specify/specs/000-current-system-baseline/tasks.md). Open Codex in the
+repository and enter these **in the agent chat**, one at a time:
+
+```text
+$speckit-specify
+$speckit-plan
+$speckit-tasks
+$speckit-implement
+$speckit-converge
+```
+
+Supply the requested behavior and acceptance cases with `$speckit-specify`.
+New feature folders default to `specs/`; the existing-system baseline above is
+a separately maintained reference.
+Review the generated spec, plan and tasks before implementation. Check the
+constitution and update the baseline when behavior changes. Do not commit the
+active local feature pointer `.specify/feature.json`, generated agent state
+or credentials. Spec Kit does not change runtime dependencies or deploy the app.
+
+## Optional: internes LiteLLM-Gateway
+
+Compose-Overlay `compose.litellm.yaml` setzt den Text-Chat auf den internen
+OpenAI-kompatiblen Proxy (`http://litellm:4000/v1`). Kein Host-Port für
+LiteLLM oder Ollama. Ohne Overlay oder `LITELLM_BASE_URL` bleibt der bisherige
+direkte Router verfügbar. Wenn das Gateway konfiguriert ist, gibt es bei
+Fehlern **keinen** direkten Provider-Bypass. Das LiteLLM-Image (1.112.3)
+ist per Digest fixiert. Der Startgenerator liest `config/litellm/config.yaml`
+und schreibt nur aktive Routen und Secret-Referenzen in eine private temporäre
+Konfiguration.
+
+| Alias | Reihenfolge mit freigegebenen und konfigurierten Cloud-Routen |
+|---|---|
+| `fast-free` (Standard) | OpenRouter → Groq → Gemini → lokales Ollama |
+| `coder-default` | Groq → OpenRouter → Gemini → lokales Ollama |
+| `reasoning-default` | Gemini → OpenRouter → Groq → lokales Ollama |
+| `local-fallback` | Nur Ollama |
+
+Ohne `NEXUSFORGE_ALLOW_REMOTE_LLM=true` verwenden alle Aliase ausschließlich
+Ollama. Cloud-Provider ohne eigenen Key werden auch im freigegebenen Modus
+übersprungen. **Auch `fast-free` ist bei Cloud-Freigabe keine Kostengarantie.**
+LiteLLM darf bei 429/Fehlern bis zu drei andere Routen versuchen. Konfiguriert
+sind 60 Sekunden Cooldown, sechs Sekunden je Cloud-Aufruf, 22 Sekunden für
+Ollama und null Wiederholungen derselben Route pro Anfrage. Ein lokaler
+Modellname oder ein Alias ist kein Nachweis für JSON-/Tool-Fähigkeiten.
+
+1. `.env.example` nach `.env` kopieren, wenn die Datei noch nicht existiert.
+   `LITELLM_MASTER_KEY` getrennt vom `NEXUSFORGE_ACCESS_TOKEN` setzen
+   (z. B. einen frischen Wert aus `openssl rand -hex 32`). Beide Werte im
+   Secret Store oder in der ungetrackten `.env` halten.
+2. Für den kostenlosen lokalen Betrieb `OLLAMA_BASE_URL=http://ollama:11434`
+   und `OLLAMA_MODEL=llama3.2` setzen. Das optionale Modellprofil benötigt
+   lokalen Arbeitsspeicher, Plattenplatz und einmaligen Modelldownload.
+3. Bestehende Keys `GROQ_API_KEY`, `OPENROUTER_API_KEY` und `GEMINI_API_KEY`
+   nur im ausdrücklich freigegebenen Cloud-Modus setzen. Modelle optional per
+   `GROQ_MODEL`, `OPENROUTER_MODEL`, `GEMINI_MODEL` überschreiben. Den
+   Standardalias mit `LITELLM_MODEL_ALIAS` wählen. Wenn der Proxy separat läuft,
+   muss `LITELLM_BASE_URL` auf dessen `/v1` zeigen.
+
+```sh
+docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model config --quiet
+docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model up -d --build
+docker compose -f compose.yaml -f compose.litellm.yaml --profile local-model exec ollama ollama pull llama3.2
+docker compose -f compose.yaml -f compose.litellm.yaml ps
+curl -fsS http://127.0.0.1:8080/healthz
+```
+
+Der Container-Healthcheck prüft intern `/health/liveliness`, nicht die
+Modellverfügbarkeit. Danach im bestehenden NexusForge-Chat eine kurze echte
+Testnachricht senden. Konfigurationen nach einer Änderung mit demselben
+`up -d`-Befehl und zusätzlich `--force-recreate` für `litellm nexusforge`
+neu einlesen. Nur die CLI-Liveness und ein synthetischer Upstream-Test gelten
+nicht als Produktiv- oder Modellnachweis.
+
+Für SDKs: Base-URL `http://127.0.0.1:8080/api/llm`, API-Schlüssel
+`NEXUSFORGE_ACCESS_TOKEN` (nie der LiteLLM-Master-Key). Der geschützte
+`POST /api/llm/chat/completions` reicht Text, `response_format`,
+Function-Tool-Schemas und SSE an LiteLLM durch, soweit das jeweilige Modell
+sie unterstützt. Er führt keine Tools aus und akzeptiert keine
+Routing-Overrides oder Multimedia-URLs. `/api/chat` bleibt textkompatibel.
+Vom SDK angebotene Modellverwaltung wird über diese App-Route nicht exponiert.
+
+Reproduzierbarer Proxy-Vertragstest mit echtem LiteLLM und lokalen HTTP-Fixtures
+(keine realen Anbieteraufrufe und kein Modellguthaben):
+
+```sh
+uv run --no-project --with 'litellm[proxy]==1.112.3' python scripts/test-litellm.py --live litellm
+scripts/sprint-gate.sh --browser
+```
+
+## Portfolio und DOT-Entwicklungsbereich
+
+Öffne **Portfolio & DOT** im Projekt-Hub. Der Server benötigt einen eigenen
+`NEXUSFORGE_ACCESS_TOKEN` und einen lesenden `NEXUSFORGE_GITHUB_TOKEN`
+(alternativ `GITHUB_TOKEN`). Das Portfolio ist auf die mit diesem Token
+sichtbaren Repositories begrenzt. Kategorien, Überschneidungen und mögliche
+Pflegearbeiten sind Hinweise mit getrenntem Status für fehlende Evidenz.
+Die detailreiche Analyse ist paginiert; nicht sichtbare Repositories werden
+nicht als leer oder inaktiv behandelt.
+
+**Cleanup** erstellt nur eine Vorschau. Die App ändert weder Topics noch
+Branches, archiviert oder löscht nichts und ändert keine Sichtbarkeit. Jeder
+erfolgreiche Dry-Run erhält einen privaten, mit SHA-256 adressierten Beleg
+unter `DOT_AUDIT_DIR/dot-cleanup-audit` (Standard: unter
+`NEXUSFORGE_ECOSYSTEM_DIR`). Die Datei enthält den Entwurf und vorhandene
+Vorher-/Rückrollinformationen, aber keine GitHub-Aktionsfreigabe. Der Digest
+erkennt eine nachträgliche Änderung einer vorliegenden Datei, ersetzt jedoch
+kein externes, manipulationssicheres Backup. Nutze ein dauerhaftes, privates
+Volume und sichere die Belege bei Bedarf getrennt.
+
+**DOT** liest die Dateibäume von bis zu drei ausgewählten Repositories an
+konkreten Commits und schlägt überprüfbare Verbesserungen, Integrationen
+oder Projektideen vor. Die kopierbaren Spec-Kit-Entwürfe sind keine
+implementierten Features. Es gibt keinen Browser-Terminalzugriff, keine
+automatische GitHub-Repo-Erstellung und keine Ausführung fremder Projektdateien.
+
+**Lokaler Computer, getrennt vom Server:** Mit lokalem Docker und einem Kernel
+mit rekursiv schreibgeschützten Bind-Mounts (Linux 5.12+) lassen sich bis zu drei
+bereits vorhandene eigene Checkouts inspizieren. Kein Docker-Socket im Server,
+kein Netzwerk während der Inspektion, keine Credentials, kein Schreibzugriff auf
+die Checkouts. Das Terminal zeigt nur feste Status-, Dateibaum- oder
+Diff-Statistik-Ausgaben; es führt kein Projekt und keine beliebigen Befehle aus.
+
+```sh
+docker build -f config/dot/Dockerfile -t nexusforge-dot-inspector:local .
+scripts/dot-computer.sh status /pfad/zum/checkout
+scripts/dot-computer.sh files /pfad/zum/checkout
+scripts/dot-computer.sh diff /pfad/zum/checkout
+```
+
+### Optional: exklusiver Free Route Hunter
+
+Bei gesetztem `FREE_ROUTE_HUNTER_BASE_URL` oder `FREE_ROUTE_HUNTER_API_KEY`
+ist der Hunter die einzige mögliche Chatroute. Beide Werte sind erforderlich.
+Unvollständige oder ausgefallene Hunter-Konfigurationen nutzen weder LiteLLM
+noch direkte Provider als Ersatz; die strukturierte LiteLLM-Route bleibt dann
+deaktiviert. Das Dashboard ruft nur den Katalogstatus ab und kennzeichnet ihn
+als Metadaten, nicht als Live-Modellnachweis. Ein Hunter-Chat muss eine
+Free-Only-Antwort mit bestätigter kostenloser Route liefern.

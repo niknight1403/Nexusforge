@@ -1,0 +1,65 @@
+name: Live roadmap acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Accessible source repository (owner/name)
+        required: true
+      target:
+        description: Accessible target repository (owner/name)
+        required: true
+      need:
+        description: Manifest capability category
+        required: true
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXUSFORGE_GITHUB_TOKEN: ${{ secrets.NEXUSFORGE_GITHUB_TOKEN }}
+      NEXUSFORGE_TEST_SOURCE: ${{ inputs.source }}
+      NEXUSFORGE_TEST_TARGET: ${{ inputs.target }}
+      NEXUSFORGE_TEST_NEED: ${{ inputs.need }}
+      NEXUSFORGE_TEST_URL: http://127.0.0.1:18080
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run real acceptance and verify persistence after container replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$NEXUSFORGE_GITHUB_TOKEN" || { echo "Required read-only GitHub credential is not configured"; exit 1; }
+          export NEXUSFORGE_ACCESS_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$NEXUSFORGE_ACCESS_TOKEN"
+          image=nexusforge-live:test
+          instance="nf-live-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          volume="$instance-data"
+          receipt_dir="$(mktemp -d)"
+          cleanup() {
+            docker rm -f "$instance" >/dev/null 2>&1 || true
+            docker volume rm "$volume" >/dev/null 2>&1 || true
+            rm -f -- "$receipt_dir/roadmap.json"
+            rmdir -- "$receipt_dir"
+          }
+          trap cleanup EXIT
+          docker build -t "$image" .
+          docker volume create "$volume" >/dev/null
+          start() {
+            docker run -d --name "$instance" --read-only --cap-drop ALL \
+              --security-opt no-new-privileges -p 127.0.0.1:18080:8080 \
+              -e NEXUSFORGE_ACCESS_TOKEN -e NEXUSFORGE_GITHUB_TOKEN \
+              -e NEXUSFORGE_ECOSYSTEM_DIR=/var/lib/nexusforge \
+              -v "$volume:/var/lib/nexusforge" "$image" >/dev/null
+            for i in $(seq 1 30); do
+              if curl --silent --fail --max-time 2 "$NEXUSFORGE_TEST_URL/healthz" >/dev/null; then return 0; fi
+              sleep 1
+            done
+            echo "Server failed health check"
+            return 1
+          }
+          start
+          python3 scripts/live-roadmap-check.py --write-receipt "$receipt_dir/roadmap.json"
+          docker rm -f "$instance" >/dev/null
+          start
+          python3 scripts/live-roadmap-check.py --verify-receipt "$receipt_dir/roadmap.json"
