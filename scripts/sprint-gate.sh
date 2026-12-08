@@ -33,9 +33,10 @@ go build -o "$scratch/nexusforge" ./cmd/nexusforge
 test -x "$scratch/nexusforge"
 node scripts/test-chat-window.mjs
 node scripts/test-access-generation.mjs
+python3 scripts/test-roadmap-receipt.py
 if [[ "$browser" == requested ]]; then
   node scripts/test-browser.mjs "$scratch/nexusforge"
   browser=pass
 fi
 require_clean
-printf 'PASS local_checkpoint=%s scope=go-race-vet-build-browser-logic browser=%s\n' "$start" "$browser"
+printf 'PASS local_checkpoint=%s scope=go-race-vet-build-browser-logic-receipt browser=%s\n' "$start" "$browser"

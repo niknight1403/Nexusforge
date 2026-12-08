@@ -11,7 +11,7 @@ Bei Docker Compose wird der Dienst im Container auf `0.0.0.0` gebunden, der ver√
 
 | Nachweis | Was damit belegt ist |
 |---|---|
-| `scripts/sprint-gate.sh` | Go-Race-Tests, Vet, Build und JS-Regressionen auf einem sauberen Commit. |
+| `scripts/sprint-gate.sh` | Go-Race-Tests, Vet, Build, JS-Regressionen und HTTP-Receipt-Tests auf einem sauberen Commit. Die JS- und Receipt-Tests laufen ebenfalls im Go-CI-Workflow, ohne Live-Geheimnisse oder externe Zugriffe. |
 | Isolierter Chromium-Test | Bedienung eines lokalen, echten NexusForge-Prozesses im Browser. Kein Android-Ger√§t und keine echte Modellantwort. |
 | `GET /healthz` | Der Prozess antwortet. Das beweist weder GitHub-Zugriff noch funktionierende Modelle oder dauerhaften Speicher. |
 | `GET /api/providers` | Die Optionen sind konfiguriert (`configuration_only`), nicht live verifiziert. Remote-Modelle bleiben ohne Kostenfreigabe deaktiviert. |
@@ -27,7 +27,7 @@ Bei Docker Compose wird der Dienst im Container auf `0.0.0.0` gebunden, der ver√
 
 ## Lokalen Browser-Nachweis wiederholen
 
-Mit lokal installiertem Go 1.23+, Node (mit `fetch`), Playwright und Chromium:
+Mit lokal installiertem Go 1.23+, Node (mit `fetch`), Python 3, Playwright und Chromium:
 
 ```sh
 export PLAYWRIGHT_MODULE=/absoluter/pfad/zu/playwright

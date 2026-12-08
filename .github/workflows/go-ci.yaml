@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['cmd/**', 'internal/**', 'go.mod', 'Dockerfile', 'compose.yaml', '.dockerignore', '.github/workflows/go-ci.yaml']
+    paths: ['cmd/**', 'internal/**', 'go.mod', 'Dockerfile', 'compose.yaml', 'scripts/**', '.dockerignore', '.github/workflows/go-ci.yaml']
   pull_request:
 permissions:
   contents: read
@@ -17,6 +17,13 @@ jobs:
           go-version-file: go.mod
       - run: go test -race ./...
       - run: go vet ./...
+      - name: Run offline browser logic and roadmap receipt regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/test-chat-window.mjs
+          node scripts/test-access-generation.mjs
+          python3 scripts/test-roadmap-receipt.py
       - run: go build -o nexusforge ./cmd/nexusforge
       - run: docker build --tag nexusforge:ci .
       - run: cp .env.example .env && docker compose config --quiet

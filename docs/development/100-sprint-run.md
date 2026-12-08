@@ -26,7 +26,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 14 | Live-Workflow bindet den Nachweis an die ID und den Hash des ganzen Auftrags vor der Container-Ersetzung. Vier lokale HTTP-Fixture-Tests, inklusive Prüfung ohne GitHub-Neuabfrage und unveränderter ID mit abweichenden Inhalten. |
 
-Der **nächste** Sprint macht diese lokalen Regressionen zu einem obligatorischen CI-Gate. Die restliche Reihenfolge
+| 15 | Receipt- und JS-Regressionen werden als obligatorischer Teil der Go-CI ausgeführt. Skriptänderungen auf Main lösen den Workflow ebenfalls aus. Lokale Kommandos und Workflow-Syntax geprüft. |
+
+Der **nächste** Sprint behandelt aussagekräftige Fehlerzustände für die Roadmap in der mobilen Web-Ansicht. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
