@@ -1,6 +1,8 @@
 package ecosystem
 
 import (
+ "bytes"
+ "io"
  "context"
  "encoding/base64"
  "encoding/json"
@@ -66,18 +68,31 @@ type graphSource struct { empty bool; revision string; entries []graphEntry; uni
 const graphManifestLimit=256
 const graphBlobLimit=256<<10
 
+// Reuse the bounded local Git pattern from feat/wp-01-nexus-graph.
+type graphOutputBuffer struct { bytes.Buffer; limit int }
+func (b *graphOutputBuffer) Write(p []byte)(int,error){
+ if len(p)>b.limit-b.Len(){return 0,errors.New("local Git output exceeds limit")}
+ return b.Buffer.Write(p)
+}
 func gitOutput(ctx context.Context,dir string,args ...string)([]byte,error) {
  // Read-only fixed subcommands; no checkout, hooks, scripts or package execution.
- cmd:=exec.CommandContext(ctx,"git",append([]string{"-C",dir},args...)...)
- data,err:=cmd.Output()
- if err!=nil{return nil,errors.New("local Git read failed")}
- if len(data)>32<<20{return nil,errors.New("local Git response exceeds limit")}
- return data,nil
+ cmd:=exec.CommandContext(ctx,"git",append([]string{"--no-pager","--no-replace-objects","-c","core.fsmonitor=false","-c","core.hooksPath=/dev/null","-C",dir},args...)...)
+ for _,value:=range os.Environ(){if !strings.HasPrefix(value,"GIT_"){cmd.Env=append(cmd.Env,value)}}
+ cmd.Env=append(cmd.Env,"GIT_CONFIG_NOSYSTEM=1","GIT_CONFIG_GLOBAL=/dev/null","GIT_OPTIONAL_LOCKS=0","GIT_NO_LAZY_FETCH=1","GIT_TERMINAL_PROMPT=0","GIT_ALLOW_PROTOCOL=")
+ limit:=32<<20
+ if len(args)>0&&args[0]=="cat-file"{limit=graphBlobLimit}
+ out:=&graphOutputBuffer{limit:limit};cmd.Stdout=out;cmd.Stderr=io.Discard
+ if err:=cmd.Run();err!=nil{return nil,errors.New("local Git snapshot unavailable or exceeds limit")}
+ return out.Bytes(),nil
 }
 func localGraphSource(ctx context.Context,location string)(graphSource,error){
  dir,err:=filepath.Abs(location);if err!=nil{return graphSource{},err}
- root,err:=gitOutput(ctx,dir,"rev-parse","--show-toplevel");if err!=nil{return graphSource{},err}
- dir=strings.TrimSuffix(string(root),"\n");if dir==""{return graphSource{},errors.New("missing Git root")}
+ bare,err:=gitOutput(ctx,dir,"rev-parse","--is-bare-repository");if err!=nil{return graphSource{},err}
+ isBare:=strings.TrimSpace(string(bare))=="true"
+ if !isBare{
+  root,err:=gitOutput(ctx,dir,"rev-parse","--show-toplevel");if err!=nil{return graphSource{},err}
+  dir=strings.TrimSuffix(string(root),"\n");if dir==""{return graphSource{},errors.New("missing Git root")}
+ }
  rev,err:=gitOutput(ctx,dir,"rev-parse","--verify","HEAD");if err!=nil{return graphSource{},err}
  revision:=strings.TrimSpace(string(rev));if !revisionPattern.MatchString(revision){return graphSource{},errors.New("invalid local revision")}
  data,err:=gitOutput(ctx,dir,"ls-tree","-r","-l","-z",revision);if err!=nil{return graphSource{},err}
@@ -90,8 +105,10 @@ func localGraphSource(ctx context.Context,location string)(graphSource,error){
   if _,err:=fmt.Sscan(fields[3],&size);err!=nil{return graphSource{},errors.New("invalid local blob size")}
   src.entries=append(src.entries,graphEntry{path,fields[2],fields[0],size})
  }
- others,err:=gitOutput(ctx,dir,"ls-files","--cached","--others","--exclude-standard","-z");if err!=nil{return graphSource{},err}
- for _,path:=range strings.Split(string(others),"\x00"){if graphEnvPath(path){src.unignored=append(src.unignored,path)}}
+ if !isBare{
+  others,err:=gitOutput(ctx,dir,"ls-files","--cached","--others","--exclude-standard","-z");if err!=nil{return graphSource{},err}
+  for _,path:=range strings.Split(string(others),"\x00"){if graphEnvPath(path){src.unignored=append(src.unignored,path)}}
+ }
  src.read=func(ctx context.Context,e graphEntry)([]byte,error){
   if e.Size>graphBlobLimit||!revisionPattern.MatchString(e.SHA){return nil,errors.New("invalid or oversized local manifest")}
   return gitOutput(ctx,dir,"cat-file","blob",e.SHA)
@@ -155,7 +172,7 @@ var graphQuotedRequirement=regexp.MustCompile("[\"']([A-Za-z0-9_.-]+(?:\\[[^]]+\
 var graphGradleDep=regexp.MustCompile("(?:implementation|api|runtimeOnly|testImplementation)\\s*\\(?\\s*[\"']([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):([^\"']+)[\"']")
 var graphWorkflowUse=regexp.MustCompile("(?m)^\\s*(?:-\\s*)?uses:\\s*['\"]?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@")
 var graphDependencySignals=map[string]string{
- "expo":"mobile-expo","react-native":"mobile-react-native","openai":"llm-routing","litellm":"llm-routing","ollama":"llm-routing","openrouter":"llm-routing","@openrouter/ai-sdk-provider":"llm-routing","@modelcontextprotocol/sdk":"mcp-tools","mcp":"mcp-tools","pg":"postgres-db","psycopg":"postgres-db","psycopg2":"postgres-db","asyncpg":"postgres-db","postgres":"postgres-db","@trpc/server":"api-interface","fastapi":"api-interface","express":"api-interface","bullmq":"event-stream-queue","stripe":"payment-integration","expo-audio":"audio-dsp","expo-av":"audio-media","react-native-midi":"hardware-audio-media","librosa":"audio-dsp","pyaudio":"audio-dsp",
+ "expo":"mobile-expo","react-native":"mobile-react-native","openai":"llm-routing","litellm":"llm-routing","ollama":"llm-routing","openrouter":"llm-routing","@openrouter/ai-sdk-provider":"llm-routing","@modelcontextprotocol/sdk":"mcp-tools","@modelcontextprotocol/client":"mcp-tools","@neondatabase/serverless":"postgres-db","drizzle-orm":"database-orm","ai":"llm-client","mcp":"mcp-tools","pg":"postgres-db","psycopg":"postgres-db","psycopg2":"postgres-db","asyncpg":"postgres-db","postgres":"postgres-db","@trpc/server":"api-interface","fastapi":"api-interface","express":"api-interface","bullmq":"event-stream-queue","stripe":"payment-integration","expo-audio":"audio-dsp","expo-av":"audio-media","react-native-midi":"hardware-audio-media","librosa":"audio-dsp","pyaudio":"audio-dsp",
 }
 func graphOrdered(values map[string]bool)[]string{out:=make([]string,0,len(values));for v:=range values{out=append(out,v)};sort.Strings(out);return out}
 
