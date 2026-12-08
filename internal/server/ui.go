@@ -22,10 +22,10 @@ const indexHTML = `<!doctype html>
 <h3 id="capabilityHeading" tabindex="-1">Capability-Befunde</h3>
 <p>GitHub-Dateisignale am jeweiligen Commit. Keine geprüften Integrationen. Bis zu 100 Befunde in dieser Sitzung.</p>
 <div class="capabilityFilters">
-<label>Befunde suchen<input id="capabilitySearch" type="search" maxlength="160" placeholder="Projekt oder Signal"></label>
+<label>Befunde suchen<input id="capabilitySearch" type="search" maxlength="160" placeholder="Projekt/Signal"></label>
 <label>Stack<select id="capabilityStack"><option value="">Alle Stacks</option></select></label>
-<label>Evidenzstatus<select id="capabilityState"><option value="">Alle Evidenzstände</option><option value="valid">Dateibaum geprüft</option><option value="partial">Teilweise gelesen</option><option value="stale">Vorheriger Stand</option><option value="unavailable">Nicht verfügbar</option></select></label>
-<label>Hygiene<select id="capabilityHygiene"><option value="">Alle Hygienestufen</option><option value="green">Grün</option><option value="warn">Hinweis</option><option value="fail">Prüfen</option></select></label>
+<label>Evidenzstatus<select id="capabilityState"><option value="">Alle Status</option><option value="valid">Dateibaum geprüft</option><option value="partial">Teilweise gelesen</option><option value="stale">Vorheriger Stand</option><option value="unavailable">Nicht verfügbar</option></select></label>
+<label>Hygiene<select id="capabilityHygiene"><option value="">Alle Stufen</option><option value="green">Grün</option><option value="warn">Hinweis</option><option value="fail">Prüfen</option></select></label>
 </div>
 <button id="capabilityCancel" type="button" hidden>Abfrage abbrechen</button>
 <p id="capabilityStatus" role="status"></p><p id="capabilityCount" role="status"></p>
