@@ -146,3 +146,25 @@ func TestChatRequiresOneFullDocumentBeforeProviderCall(t *testing.T) {
 		})
 	}
 }
+
+func TestProtectedResponsesAreNotCacheable(t *testing.T) {
+	api := &API{Token: "fixture-header"}
+	for _, tc := range []struct {
+		path, method, token string
+		status              int
+	}{
+		{"/api/providers", http.MethodGet, "fixture-header", http.StatusOK},
+		{"/api/providers", http.MethodGet, "", http.StatusUnauthorized},
+		{"/api/chat", http.MethodPost, "fixture-header", http.StatusBadRequest},
+		{"/api/chat", http.MethodPost, "", http.StatusUnauthorized},
+		{"/api/ecosystem/roadmap", http.MethodGet, "", http.StatusUnauthorized},
+	} {
+		r := httptest.NewRequest(tc.method, tc.path, nil)
+		r.Header.Set("X-NexusForge-Token", tc.token)
+		w := httptest.NewRecorder()
+		api.Handler().ServeHTTP(w, r)
+		if w.Code != tc.status || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s %s: got status %d, cache policy %q", tc.method, tc.path, w.Code, w.Header().Get("Cache-Control"))
+		}
+	}
+}

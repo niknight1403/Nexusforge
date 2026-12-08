@@ -74,6 +74,7 @@ func (a *API) Handler() http.Handler {
 }
 func (a *API) protected(next http.HandlerFunc) http.HandlerFunc {
  return func(w http.ResponseWriter, r *http.Request) {
+  w.Header().Set("Cache-Control","no-store")
   if a.Token != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-NexusForge-Token")), []byte(a.Token)) != 1 { reply(w,401,map[string]string{"error":"invalid access token"});return }
   next(w,r)
  }

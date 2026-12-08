@@ -164,7 +164,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 97 | Eine neue Verbindungsprüfung oder ein Tokenwechsel bricht die alte Provider-Abfrage ab. Der JavaScript-Test erzwingt verspätete Antworten in derselben und nach einer anderen Sitzung. Zusätzlich ist der Abruf auf zehn Sekunden begrenzt. |
 
-Der **nächste** Sprint prüft Cache-Schutz für authentifizierte Antworten, auch bei verweigertem Zugriff. Die restliche Reihenfolge
+| 98 | Der gemeinsame Schutz für authentifizierte API-Routen setzt `Cache-Control: no-store` vor der Zugriffskontrolle. Go-Tests prüfen die Header für erfolgreiche und abgewiesene Modelllisten sowie für fehlerhafte Chat- und Roadmap-Antworten. |
+
+Der **nächste** Sprint prüft Äußerungen über Modellrouten bei unvollständiger Verbindungsauskunft. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
