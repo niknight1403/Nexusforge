@@ -29,6 +29,7 @@ function chatPayload(value){
  const encoder=new TextEncoder(), size=text=>encoder.encode(text).byteLength;
  if(size(value)>16000)throw Error('Diese Nachricht ist zu lang.');
  let selected=[{role:'user',content:value}];
+ if(size(JSON.stringify({messages:selected}))>65536)throw Error('Diese Nachricht ist zu lang.');
  for(let i=messages.length-2;i>=0&&selected.length+2<=30;i-=2){
   const pair=messages.slice(i,i+2);
   if(pair[0].role!=='user'||pair[1].role!=='assistant'||pair.some(item=>size(item.content)>16000))break;

@@ -1223,6 +1223,18 @@ try {
   await clickApi('send','/api/chat',200);
   await el('history').filter({hasText:'Du: Manueller Abbruchtest'}).waitFor();
   assert.equal(await el('history').locator('.msg').count(),3);
+  const oversizedDraft="\u0001".repeat(11_000);
+  let excessRequests=0;
+  const countExcess=req=>{if(req.url()===origin+'/api/chat')excessRequests++};
+  page.on('request',countExcess);
+  try{
+    await el('prompt').fill(oversizedDraft);
+    await el('send').click();
+    await el('chatStatus').filter({hasText:'Diese Nachricht ist zu lang.'}).waitFor();
+    assert.equal(await el('prompt').inputValue(),oversizedDraft);
+    assert.equal(excessRequests,0);
+    assert.equal(await el('history').locator('.msg').count(),3);
+  }finally{page.off('request',countExcess)}
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');

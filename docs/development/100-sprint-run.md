@@ -150,7 +150,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 90 | Die Chat-API akzeptiert genau ein vollständiges JSON-Dokument im Größenlimit. Ein Go-Test prüft gültigen Leerraum, ein zweites Dokument, ungültige Restdaten und ein zu großes Ende. Ungültige Eingaben erreichen keinen Provider. |
 
-Der **nächste** Sprint prüft die Byte-Grenze im Chat-Editor für Nachrichten mit starkem JSON-Escaping. Die restliche Reihenfolge
+| 91 | Der Chat prüft das JSON-Bytebudget auch für eine einzelne Nachricht. Ein JavaScript-Test deckt die exakte Grenze und ein Byte mehr ab; Chromium prüft lokal, dass ein übergroßer Entwurf erhalten bleibt, ohne einen HTTP-Aufruf auszulösen. |
+
+Der **nächste** Sprint prüft, ob der Browser eine unvollständige Chat-Antwort fälschlich als Erfolg anzeigt. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
