@@ -291,3 +291,14 @@ beiden Commit-IDs, Prüfversion und Abdeckung sowie die nach Gruppen sortierten
 bekannten Hinweise. Unbekannte Hinweise werden gezählt, aber nicht exportiert.
 Die Datei kann private Projektnamen enthalten; es findet kein Upload statt.
 Ein Export ist kein Kompatibilitäts- oder Integrationsnachweis.
+
+### WP-07: Grenzen der Prüfung erkennen
+
+Der Vergleich trennt ausgelassene Konfigurationen nach Scan-Limit, Dateigröße
+und nicht unterstützter Zeichenkodierung. Konfigurationen ohne UTF-8 zählen
+zum Abfragebudget, auch wenn sie keine Signale liefern. Bei einem teilweise
+geprüften Gegenprojekt markiert die Übersicht einseitige Befunde als dort
+nicht sicher auszuschließen. Alte Berichte ohne Aufschlüsselung zeigen
+„Gründe nicht verfügbar“. JSON 1.1.0 ergänzt je Projekt `configOmissions`
+mit Zählern oder `null` für Altberichte. Die API liefert die Zähler additiv.
+Dieser Scan prüft weder die gesamte Codebasis noch laufende Systeme.

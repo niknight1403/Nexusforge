@@ -375,9 +375,13 @@ function validCapabilityGraph(g, name){
  const str=(v,max=200)=>typeof v==='string'&&v.length>0&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v);
  const list=(a,length=150)=>Array.isArray(a)&&a.length<=length&&a.every(v=>str(v));
  const count=(n,max=12000)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
- const r=g?.repo,h=r?.hygiene;
+ const r=g?.repo,h=r?.hygiene,o=g?.configOmissions;
+ const knownOmissions=o===undefined||(o!==null&&typeof o==='object'&&!Array.isArray(o)
+  &&['scanLimit','size','encoding'].every(k=>Object.hasOwn(o,k)&&count(o[k]))
+  &&o.scanLimit+o.size+o.encoding===g.configsSkipped);
+
  return g?.schemaVersion==='1.0.0'&&str(g.parserVersion,20)&&['valid','partial'].includes(g.status)
-  &&typeof g.cacheHit==='boolean'&&count(g.configsRead,12)&&count(g.configsSkipped)&&(g.status==='partial')===(g.configsSkipped>0)
+  &&knownOmissions&&typeof g.cacheHit==='boolean'&&count(g.configsRead,12)&&count(g.configsSkipped)&&(g.status==='partial')===(g.configsSkipped>0)
   &&list(g.configSignals,64)&&str(r?.id)&&r.id.toLowerCase()===name.toLowerCase()
   &&typeof r.revision==='string'&&/^[a-f0-9]{40}$/.test(r.revision)
   &&list(r.stack)&&list(r.capabilities)&&list(r.entrypoints)&&Array.isArray(r.dependencyEvidence)&&r.dependencyEvidence.length<=150
@@ -439,9 +443,18 @@ function capabilityEvidenceKeys(graph){
  for(const e of r.dependencyEvidence)add('Abhängigkeit',[e.dependency,e.category],e.dependency+' ('+capabilityText(e.category)+')');
  return pairs;
 }
-function capabilityComparisonGroup(title, entries){
+function capabilityOmissionText(g){
+ if(!g.configsSkipped)return 'Keine für den Scan ausgewählte Konfiguration ausgelassen.';
+ const o=g.configOmissions;
+ if(!o)return 'Gründe für ausgelassene Konfigurationen nicht verfügbar.';
+ return 'Ausgelassen: '+[[o.scanLimit,'Scan-Limit'],[o.size,'Dateigröße'],[o.encoding,'kein UTF-8']]
+  .filter(([count])=>count>0).map(([count,label])=>count+' × '+label).join(' · ')+'.';
+}
+function capabilityComparisonGroup(title, entries, counterpart){
  const group=capabilityNode('section','','repo capabilityCompareGroup');
  group.append(capabilityNode('h5',title+' ('+entries.length+')'));
+ if(entries.length&&counterpart?.state==='partial')
+  group.append(capabilityNode('p','Bei '+counterpart.name+' wegen unvollständiger Prüfung nicht sicher auszuschließen.'));
  if(!entries.length){
   group.append(capabilityNode('p','Keine Hinweise in dieser Gruppe.'));
   return group;
@@ -487,12 +500,12 @@ function renderCapabilityComparison(){
   info.append(capabilityNode('strong',record.name),document.createTextNode(' · Commit '),
    capabilityNode('code',g.repo.revision,'capabilityCommit'),
    document.createTextNode(' · '+g.configsRead+' gelesen, '+g.configsSkipped+' ausgelassen'));
-  results.append(info);
+  results.append(info,capabilityNode('p',capabilityOmissionText(g),'small'));
  }
  const labels=entries=>entries.map(([,label])=>label);
  results.append(capabilityComparisonGroup('Beidseitig beobachtet',labels(shared)),
-  capabilityComparisonGroup('Nur bei '+left.name+' beobachtet',labels(leftOnly)),
-  capabilityComparisonGroup('Nur bei '+right.name+' beobachtet',labels(rightOnly)));
+  capabilityComparisonGroup('Nur bei '+left.name+' beobachtet',labels(leftOnly),right),
+  capabilityComparisonGroup('Nur bei '+right.name+' beobachtet',labels(rightOnly),left));
  status.textContent=(left.state==='partial'||right.state==='partial'?'Mindestens ein Befund ist unvollständig. ':'')
   +'Nicht beobachtet heißt nicht, dass die Fähigkeit fehlt. Der Vergleich prüft keine Kompatibilität.';
  const exportable=/^[0-9A-Za-z-]{1,39}\/[0-9A-Za-z_.-]{1,100}$/;
@@ -524,8 +537,9 @@ function exportCapabilityComparison(){
  if(!pair)return;
  const {left,right,shared,leftOnly,rightOnly}=pair;
  const project=({name,state,graph:g})=>({repository:name,revision:g.repo.revision,coverage:state,
-  configsRead:g.configsRead,configsSkipped:g.configsSkipped});
- const report={schemaVersion:'1.0.0',kind:'nexusforge-capability-comparison',parserVersion:left.graph.parserVersion,
+  configsRead:g.configsRead,configsSkipped:g.configsSkipped,
+  configOmissions:g.configOmissions?{scanLimit:g.configOmissions.scanLimit,size:g.configOmissions.size,encoding:g.configOmissions.encoding}:null});
+ const report={schemaVersion:'1.1.0',kind:'nexusforge-capability-comparison',parserVersion:left.graph.parserVersion,
   left:project(left),right:project(right),shared:capabilityExportGroup(shared),
   leftOnly:capabilityExportGroup(leftOnly),rightOnly:capabilityExportGroup(rightOnly),
   limitation:'Nicht beobachtet heißt nicht, dass die Fähigkeit fehlt. Die Befunde prüfen keine Kompatibilität.'};

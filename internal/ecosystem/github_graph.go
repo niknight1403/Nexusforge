@@ -22,7 +22,7 @@ import (
 	"unicode/utf8"
 )
 
-const graphParserVersion = "1"
+const graphParserVersion = "2"
 const graphSchemaVersion = "1.0.0"
 const graphConfigLimit = 12
 
@@ -37,15 +37,28 @@ type GitHubReadError struct {
 
 func (e *GitHubReadError) Error() string { return fmt.Sprintf("GitHub returned HTTP %d", e.Status) }
 
+type ConfigOmissionCounts struct {
+	ScanLimit int `json:"scanLimit"`
+	Size      int `json:"size"`
+	Encoding  int `json:"encoding"`
+}
+
+func (c ConfigOmissionCounts) valid(total int) bool {
+	return total >= 0 && total <= 12000 && c.ScanLimit >= 0 && c.ScanLimit <= total &&
+		c.Size >= 0 && c.Size <= total && c.Encoding >= 0 && c.Encoding <= total &&
+		c.ScanLimit+c.Size+c.Encoding == total
+}
+
 type GitHubGraph struct {
-	SchemaVersion  string    `json:"schemaVersion"`
-	ParserVersion  string    `json:"parserVersion"`
-	Status         string    `json:"status"`
-	Repo           GraphRepo `json:"repo"`
-	ConfigSignals  []string  `json:"configSignals"`
-	ConfigsRead    int       `json:"configsRead"`
-	ConfigsSkipped int       `json:"configsSkipped"`
-	CacheHit       bool      `json:"cacheHit"`
+	SchemaVersion   string               `json:"schemaVersion"`
+	ParserVersion   string               `json:"parserVersion"`
+	Status          string               `json:"status"`
+	Repo            GraphRepo            `json:"repo"`
+	ConfigSignals   []string             `json:"configSignals"`
+	ConfigsRead     int                  `json:"configsRead"`
+	ConfigsSkipped  int                  `json:"configsSkipped"`
+	ConfigOmissions ConfigOmissionCounts `json:"configOmissions"`
+	CacheHit        bool                 `json:"cacheHit"`
 }
 
 // ReadGitHubGraph is called only after the server authorizes a repository via
@@ -119,8 +132,15 @@ func (c Client) ReadGitHubGraph(ctx context.Context, repo Repository, cacheDir s
 			if !e.regular() || !graphConfigPath(e.Path) || isGraphWorkflow(e.Path) != workflow {
 				continue
 			}
-			if e.Size < 0 || e.Size > 256<<10 || g.ConfigsRead >= graphConfigLimit {
+			if e.Size < 0 || e.Size > 256<<10 {
 				g.ConfigsSkipped++
+				g.ConfigOmissions.Size++
+				continue
+			}
+			// Invalid encodings also consume a real GitHub request.
+			if g.ConfigsRead+g.ConfigOmissions.Encoding >= graphConfigLimit {
+				g.ConfigsSkipped++
+				g.ConfigOmissions.ScanLimit++
 				continue
 			}
 			data, err := read(e)
@@ -129,6 +149,7 @@ func (c Client) ReadGitHubGraph(ctx context.Context, repo Repository, cacheDir s
 			}
 			if !utf8.Valid(data) {
 				g.ConfigsSkipped++
+				g.ConfigOmissions.Encoding++
 				continue
 			}
 			g.ConfigsRead++
@@ -256,7 +277,8 @@ func readGraphCache(key, repo, rev string) (GitHubGraph, bool) {
 		return GitHubGraph{}, false
 	}
 	return g, g.SchemaVersion == graphSchemaVersion && g.ParserVersion == graphParserVersion && g.Repo.ID == repo && g.Repo.Revision == rev &&
-		(g.Status == "valid" || g.Status == "partial") && g.ConfigSignals != nil
+		(g.Status == "valid" && g.ConfigsSkipped == 0 || g.Status == "partial" && g.ConfigsSkipped > 0) &&
+		g.ConfigOmissions.valid(g.ConfigsSkipped) && g.ConfigSignals != nil
 }
 
 func saveGraphCache(key string, g GitHubGraph) error {

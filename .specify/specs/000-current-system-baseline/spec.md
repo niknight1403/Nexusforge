@@ -29,3 +29,6 @@
 
 The capability comparison can be downloaded on explicit request as a local,
 versioned, allowlisted JSON report. It is not uploaded or persisted by the API.
+
+Capability comparisons also disclose omitted-config counts by reason, without
+exporting paths or inferring feature absence.

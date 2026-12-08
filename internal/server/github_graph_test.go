@@ -148,8 +148,18 @@ func TestGraphAPIImmutableEvidenceAndCache(t *testing.T) {
 	}
 	files[0] = makeBlob("package.json", "{}")
 	files = append(files, map[string]any{"path": "build.gradle", "mode": "100644", "type": "blob", "sha": strings.Repeat("e", 40), "size": 300 << 10})
+	files = append(files, makeBlob("build.gradle.kts", "\xff"))
+	for i := 0; i < 14; i++ {
+		files = append(files, makeBlob(fmt.Sprintf(".github/workflows/test-%02d.yml", i), "name: example\n"))
+	}
+	want := ecosystem.ConfigOmissionCounts{ScanLimit: 6, Size: 1, Encoding: 1}
 	partial := g(get("test-token", 200))
-	if partial.Status != "partial" || partial.ConfigsSkipped != 1 {
-		t.Fatal("bounded scan did not signal partial config analysis")
+	if partial.Status != "partial" || partial.ConfigsRead != 11 || partial.ConfigsSkipped != 8 || partial.ConfigOmissions != want {
+		t.Fatalf("unexpected omission counts: %+v", partial)
+	}
+	priorBlobs := blobCalls
+	cached := g(get("test-token", 200))
+	if !cached.CacheHit || cached.ConfigOmissions != want || blobCalls != priorBlobs {
+		t.Fatal("cache did not preserve the omission breakdown")
 	}
 }
