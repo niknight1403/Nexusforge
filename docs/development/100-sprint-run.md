@@ -15,8 +15,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 6 | Bestätigte Roadmap-Einträge synchronisieren Datei und Verzeichnis; eine ungewisse Speicherung kann ohne Duplikate erneut versucht werden. Roadmap-Tests lokal grün. |
 | 7 | Android zeigt HTTP- und Netzwerkfehler bei Hauptnavigation an; ein nachlaufendes Ende überschreibt den Fehler nicht. Zustandsregression auf Java und Quellkompilation gegen lokale Android-API-Stubs bestanden. |
 | 8 | Modellkatalog kennzeichnet Konfiguration statt Live-Bereitschaft; ein Test belegt, dass die Abfrage weder Inferenz aufruft noch Endpunkte oder Schlüssel ausgibt. |
+| 9 | Maximal 1.000 eindeutige Roadmap-Aufgaben auf einem privaten Volume mit gemeinsamem Dateischloss. Tests mit zwei separaten Linux-Prozessen, Wiederholung am Limit und HTTP 409 für eine neue Aufgabe. |
 
-Der **nächste** Sprint klärt das Datenlimit und die Schreibkoordination der Roadmap.
+Der **nächste** Sprint verhindert veraltete Antworten nach einem Wechsel des Zugriffstokens.
 Danach folgen der isolierte Browser-Abnahmepfad und Betriebsdokumentation. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.

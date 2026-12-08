@@ -56,3 +56,12 @@ func TestRoadmapFailsClosedWithoutCredentials(t *testing.T){
   if w.Code!=tc.want{t.Errorf("%s %s: got %d want %d",tc.method,tc.path,w.Code,tc.want)}
  }
 }
+
+func TestRoadmapCapacityHasStableConflictResponse(t *testing.T) {
+ w:=httptest.NewRecorder()
+ replyRoadmapAcceptError(w,ecosystem.ErrRoadmapCapacity)
+ var body map[string]string
+ if w.Code!=409||json.Unmarshal(w.Body.Bytes(),&body)!=nil||body["code"]!="roadmap_capacity" {
+  t.Fatalf("unexpected capacity response: %d %s",w.Code,w.Body.String())
+ }
+}
