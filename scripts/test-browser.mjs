@@ -148,7 +148,7 @@ try {
   await el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'}).click();
   assert.equal((await lookup).status(),200);
   await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
-  assert.match(await el('roadmapReceipt-'+id).textContent(),/Keine Ausführung/);
+  assert.match(await el('roadmapReceipt-'+id).textContent(),/Keine Ausführung oder Live-Abnahme bestätigt/);
   const downloadWait=page.waitForEvent('download');
   await exportReceipt.click();
   const checkedDownload=await downloadWait;
@@ -185,6 +185,15 @@ try {
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 503);
   await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');
   await statusText('roadmapList', blueprint.revision);
+  const checkReceipt=el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'});
+  await checkReceipt.click();
+  await statusText('roadmapReceipt-'+id,'Speicherprüfung derzeit nicht verfügbar. Kein Beleg.');
+  assert.equal(await exportReceipt.isVisible(),false);
+  assert.equal(await checkReceipt.isEnabled(),true);
+  await rm(taskPath);
+  await checkReceipt.click();
+  await statusText('roadmapReceipt-'+id,'Auftrag nicht mehr im Speicher gefunden.');
+  assert.equal(await exportReceipt.isVisible(),false);
   await writeFile(taskPath, taskJson);
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');

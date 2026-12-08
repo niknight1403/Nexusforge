@@ -347,13 +347,15 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
     result.blueprint.source!==task.blueprint.source||result.blueprint.target!==task.blueprint.target||
     result.blueprint.category!==task.blueprint.category||result.blueprint.revision!==task.blueprint.revision)
    throw Error('Ungültiger Beleg');
-  status.textContent='Speicherung bestätigt · '+result.id.slice(0,12)+'. Keine Ausführung.';
+  status.textContent='Speicherung bestätigt · '+result.id.slice(0,12)+'. Keine Ausführung oder Live-Abnahme bestätigt.';
   exportButton.onclick=()=>{if(accessGen===accessGeneration&&exportButton.isConnected)downloadRoadmapReceipt(result)};
   exportButton.hidden=false;
  }catch(e){
   if(!current())return;
   if(e.status===401||e.status===403){clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.'}
-  else status.textContent=e.status===404?'Auftrag nicht mehr im Speicher gefunden.':'Beleg konnte nicht verifiziert werden.';
+  else if(e.status===404)status.textContent='Auftrag nicht mehr im Speicher gefunden.';
+  else if(e.status===503)status.textContent='Speicherprüfung derzeit nicht verfügbar. Kein Beleg.';
+  else status.textContent='Beleg konnte nicht verifiziert werden.';
  }finally{
   if(current())roadmapReceiptRequest=null;
   button.disabled=false;

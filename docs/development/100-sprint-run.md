@@ -62,7 +62,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 46 | Der private Neustartnachweis liest nur den exakten Auftrag und vergleicht weiterhin dessen gesamten Hash. Lokale HTTP-/Subprozess-Tests prüfen 503 für die übrige Liste, abweichenden Inhalt, falsche ID und fehlenden Auftrag ohne Wiederanlage. |
 
-Der **nächste** Sprint hält fehlgeschlagene oder unterbrochene lokale Prüfungen im Bedienhinweis klar von tatsächlichen Live-Belegen getrennt. Die restliche Reihenfolge
+| 47 | Der Browser unterscheidet beim Speicherbeleg einen fehlenden Auftrag von nicht verfügbarem Speicher und weist bestätigte Speicherung nicht als Live-Abnahme aus. Chromium prüft echte 404/503 am lokalen Go-Dienst und einen gesperrten Download. |
+
+Der **nächste** Sprint prüft den Wechsel zwischen parallelen Speicherbeleg-Anfragen. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
