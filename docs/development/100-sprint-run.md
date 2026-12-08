@@ -52,7 +52,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 41 | Autorisierte Einzelabfrage liefert den unveränderten Auftrag, auch wenn ein fremder Listeneintrag beschädigt ist. Go prüft Authentifizierung, Fehlerschlüssel, nicht vorhandene/beeinträchtigte Datensätze, Symlinks und den nicht zwischenspeicherbaren Beleg. |
 
-Der **nächste** Sprint bindet die Einzelprüfung an eine vorhandene Roadmap-Karte im Browser an. Die restliche Reihenfolge
+| 42 | Eine Roadmap-Karte kann ihren Speicherbeleg ausdrücklich prüfen, ohne einen Auftrag zu starten. Chromium bestätigt den realen GET-Beleg bei gleichzeitig defektem anderem Eintrag und blockierter Listenaktualisierung. |
+
+Der **nächste** Sprint macht den einzelnen geprüften Beleg als begrenzten Text exportierbar. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

@@ -138,6 +138,16 @@ try {
   assert.equal((await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200)).tasks[0].id, id);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   await statusText('roadmapList', blueprint.revision);
+  const unreadablePath=join(storage,'roadmap','b'.repeat(64)+'.json');
+  await writeFile(unreadablePath,'{}',{mode:0o600});
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',503);
+  await statusText('roadmapStatus','Letzter geladener Stand sichtbar');
+  const lookup=page.waitForResponse(response=>response.url()===origin+'/api/ecosystem/roadmap/'+id&&response.request().method()==='GET');
+  await el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'}).click();
+  assert.equal((await lookup).status(),200);
+  await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
+  assert.match(await el('roadmapReceipt-'+id).textContent(),/Keine Ausführung/);
+  await rm(unreadablePath);
   await writeFile(taskPath, '{}');
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 503);
   await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');
