@@ -502,10 +502,10 @@ async function loadRoadmap(){
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
- sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelRoadmapLoad();$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
- resetRoadmapSave();resetRoadmapList();$('roadmapList').removeAttribute('aria-busy');$('roadmapSaveStatus').textContent='';$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
+ clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
  $('repoList').removeAttribute('aria-busy');
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
  $('status').textContent='Zugriff geändert: Verbindung erneut prüfen.';

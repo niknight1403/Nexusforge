@@ -206,6 +206,15 @@ try {
   await statusText('roadmapStatus','Abruf abgebrochen. Letzter geladener Stand sichtbar.');
   assert.equal(await el('roadmapList').locator('article').count(),1);
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  await expectRoadmapLoadAbort(()=>el('token').fill('changed-list-token'));
+  await statusText('roadmapStatus','Zugriff geändert');
+  assert.equal(await el('roadmapList').locator('article').count(),0);
+  assert.equal(await el('exportPrompt').inputValue(),'');
+  assert.equal(await el('handoffChat').isEnabled(),false);
+  await el('token').fill(token);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   const secondBlueprint={...blueprint,target:'fixture/second'};
   const secondID=createHash('sha256').update([secondBlueprint.source,secondBlueprint.target,secondBlueprint.revision,secondBlueprint.category].join('\n')).digest('hex');
   const secondPath=join(storage,'roadmap',secondID+'.json');

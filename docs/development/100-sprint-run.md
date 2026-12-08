@@ -72,7 +72,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 51 | Beim Verlassen der Roadmap endet ein laufender Listenabruf sofort. Der letzte gültige Stand bleibt bis zum erneuten Laden sichtbar. Chromium bestätigt Netzwerkabbruch, Rückkehr zur Liste und echten erneuten Abruf. |
 
-Der **nächste** Sprint beendet Listenabrufe auch beim Zugriffstokenwechsel. Die restliche Reihenfolge
+| 52 | Der Zugriffstokenwechsel beendet laufende Listenabrufe und leert Liste, Prompt und Übergabe. Chromium hält die alte Antwort zurück, prüft den echten Netzwerkabbruch und lädt danach den autorisierten Stand neu. |
+
+Der **nächste** Sprint schützt die Roadmap vor einer verspäteten Listenaktualisierung nach verweigertem Einzelbeleg. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
