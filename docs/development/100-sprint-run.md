@@ -39,6 +39,7 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 31 | Wechsel oder Ablehnung des Zugriffstokens entfernt alte Suchbegriffe aus Hub und Graph. Chromium lädt ein Inventar einer neuen Testsitzung ohne Filter der alten Sitzung. |
 | 32 | Projekt-Hub rendert höchstens 50 Karten, sucht aber im vollständigen Inventar. Chromium prüft Seitennavigation zu Projekt 201, Fokus und Suche nach einem Branch außerhalb der ersten Seite. |
 | 33 | Bei SIGINT/SIGTERM nimmt der Go-Dienst keine neuen Verbindungen an und gibt laufenden Anfragen bis zu acht Sekunden. Loopback-Tests belegen abgeschlossenes HTTP 200 und erzwungenen Abbruch am Zeitlimit. |
+| 34 | Tatsächlich gebauter NexusForge-Prozess beendet sich nach SIGTERM mit Exit 0; der Ersatzprozess liefert den gespeicherten Testauftrag unverändert. Abrupter Neustart bleibt separat im Browser-Gate. |
 
 Der **nächste** Sprint prüft die Ordnung und Wiederaufrufbarkeit gespeicherter Roadmap-Aufgaben. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und

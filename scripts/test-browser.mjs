@@ -19,11 +19,15 @@ const token = randomBytes(32).toString('hex');
 const storage = await mkdtemp(join(tmpdir(), 'nexusforge-browser-'));
 
 let app, browser;
-async function stopApp() {
+async function stopApp(signal='SIGKILL') {
   if (!app || app.exitCode !== null || app.signalCode !== null || !app.pid) return;
   const exited = once(app, 'exit');
-  app.kill('SIGKILL');
-  await exited;
+  app.kill(signal);
+  const forced = signal==='SIGTERM' ? setTimeout(()=>app.kill('SIGKILL'),10000) : null;
+  try {
+    const [code,terminatingSignal]=await exited;
+    if(signal==='SIGTERM')assert.deepEqual([code,terminatingSignal],[0,null],'Go must handle SIGTERM and exit cleanly');
+  } finally {clearTimeout(forced);}
 }
 
 try {
@@ -471,6 +475,14 @@ try {
   await page.unroute(repositoriesPath);
   console.log('PASS Chromium localhost: changing the access token clears both project searches (HTTP fixture)');
   await el('token').fill('');
+  await stopApp('SIGTERM');
+  await startApp(token);
+  const response=await fetch(origin+'/api/ecosystem/roadmap',{
+    headers:{'X-NexusForge-Token':token},signal:AbortSignal.timeout(1000),
+  });
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).tasks,[JSON.parse(taskJson)]);
+  console.log('PASS real process: SIGTERM exits cleanly and replacement serves an unchanged stored task');
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');
