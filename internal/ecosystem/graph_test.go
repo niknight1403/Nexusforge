@@ -97,3 +97,13 @@ func TestGraphRemoteRevisionAndIncompleteTree(t *testing.T){
  truncated=true
  if _,err=c.BuildGraph(context.Background(),in,time.Now());err==nil{t.Fatal("truncated tree accepted")}
 }
+
+func TestGraphConfirmedEmptyRepository(t *testing.T){
+ c:=Client{Token:"fixture-token",HTTP:&http.Client{Transport:graphRoundTrip(func(r *http.Request)(*http.Response,error){
+  status,body:=200,"{\"size\":0}"
+  if strings.Contains(r.URL.Path,"/commits/"){status=409;body="{\"message\":\"Git Repository is empty.\"}"}
+  return &http.Response{StatusCode:status,Body:io.NopCloser(strings.NewReader(body)),Header:make(http.Header)},nil
+ })}}
+ g,err:=c.BuildGraph(context.Background(),[]GraphInput{{ID:"owner/empty",Name:"owner/empty",Source:"github",Location:"owner/empty",Branch:"main"}},time.Now());if err!=nil{t.Fatal(err)}
+ if g.Summary.EmptyRepos!=1||g.Summary.GreenRepos!=0||g.Repos[0].ScanStatus!="empty"||g.Repos[0].Revision!=""{t.Fatalf("invalid empty state: %+v",g)}
+}
