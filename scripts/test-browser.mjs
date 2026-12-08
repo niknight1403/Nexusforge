@@ -197,6 +197,7 @@ try {
       const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===roadmapListUrl});
       await interrupt();
       await aborted;
+      await page.waitForFunction(()=>!document.getElementById('refreshRoadmap').disabled);
       assert.equal(await el('roadmapList').getAttribute('aria-busy'),null);
       assert.equal(await el('refreshRoadmap').isEnabled(),true);
     }finally{release();if(sawRoute)await finished;await page.unroute(roadmapListUrl,block)}
@@ -214,6 +215,11 @@ try {
   assert.equal(await el('exportPrompt').inputValue(),'');
   assert.equal(await el('handoffChat').isEnabled(),false);
   await el('token').fill(token);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await page.clock.install();
+  await expectRoadmapLoadAbort(()=>page.clock.fastForward(10001));
+  await statusText('roadmapStatus','Zeitlimit beim Laden erreicht. Letzter geladener Stand sichtbar.');
+  assert.equal(await el('roadmapList').locator('article').count(),1);
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   const secondBlueprint={...blueprint,target:'fixture/second'};
   const secondID=createHash('sha256').update([secondBlueprint.source,secondBlueprint.target,secondBlueprint.revision,secondBlueprint.category].join('\n')).digest('hex');

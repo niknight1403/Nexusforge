@@ -76,7 +76,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 53 | Eine verweigerte Roadmap-Aktion bricht beim Leeren privater Daten zusätzlich laufende Listenabrufe ab. Chromium koppelt einen echten 401-Einzelbeleg mit einer zurückgehaltenen Liste und prüft, dass nur ein neuer autorisierter Abruf wieder Daten zeigt. |
 
-Der **nächste** Sprint begrenzt die Wartezeit eines nicht antwortenden Roadmap-Listenabrufs. Die restliche Reihenfolge
+| 54 | Der Roadmap-Listenabruf bricht nach zehn Sekunden ohne vollständige Antwort ab. Chromium stellt die Browseruhr gezielt weiter, bestätigt echten Netzwerkabbruch, erhaltene Altdaten und erfolgreichen erneuten Abruf. |
+
+Der **nächste** Sprint prüft ein eigenes Zeitlimit für den Einzelbeleg und bewahrt dabei dessen getrennten Ergebnisstatus. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

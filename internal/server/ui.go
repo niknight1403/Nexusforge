@@ -480,6 +480,8 @@ async function loadRoadmap(){
  const btn=$('refreshRoadmap'), list=$('roadmapList'), status=$('roadmapStatus');
  if(btn.disabled)return;
  const gen=++roadmapGeneration, controller=new AbortController();roadmapLoadController=controller;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
  try{
   const d=await request('/api/ecosystem/roadmap',undefined,controller.signal);
   if(gen!==roadmapGeneration)return;
@@ -489,7 +491,11 @@ async function loadRoadmap(){
   status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';
  }catch(e){
   if(gen!==roadmapGeneration)return;
-  if(e.status===401||e.status===403){
+  if(timedOut){
+   status.textContent=roadmapTasks!==null
+    ? 'Zeitlimit beim Laden erreicht. Letzter geladener Stand sichtbar.'
+    : 'Zeitlimit beim Laden erreicht. Aufgaben erneut laden.';
+  }else if(e.status===401||e.status===403){
    clearRoadmapAccess();
    status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
   }else{
@@ -497,7 +503,7 @@ async function loadRoadmap(){
      ? 'Aktualisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'
      : 'Aufgaben konnten nicht geladen werden. Erneut versuchen.';
   }
- }finally{if(gen===roadmapGeneration){roadmapLoadController=null;btn.disabled=false;list.removeAttribute('aria-busy')}}
+ }finally{clearTimeout(deadline);if(gen===roadmapGeneration){roadmapLoadController=null;btn.disabled=false;list.removeAttribute('aria-busy')}}
 
 }
 $('refreshRoadmap').onclick=loadRoadmap;
