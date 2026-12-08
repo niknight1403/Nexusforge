@@ -1,0 +1,25 @@
+# Current System Baseline: NexusForge
+
+**Status**: Observed baseline, not a feature proposal or a release acceptance.
+**Reference**: NexusForge development commit `2521a5764ad7ad5faaaadfc4f458f824805fac13`.
+
+## Actors and workflows
+
+| ID | Actor and goal | Observed behavior and limits |
+|---|---|---|
+| NX-01 | Operator opens Hub in a browser | Root serves the embedded app; `/healthz` confirms process status only. When configured, the session token unlocks API actions; invalidated access clears private UI state. |
+| NX-02 | Operator evaluates a model route and uses chat | Provider status distinguishes configuration from a live result. The app sends bounded chat history; it does not persist conversations on the server. Remote routes require the operator flag. |
+| NX-03 | Maintainer inspects the GitHub portfolio | A configured read token lists authorized repositories; the search spans repository pages. Inspection displays source evidence or an explicit empty/error state; a selected target is required to request an integration candidate. |
+| NX-04 | Maintainer accepts an integration candidate | A confirmed source, target, category and revision produces one locally stored roadmap task, not a patch, branch, PR, deploy or job dispatch. Exact retries may reuse the accepted receipt during upstream failure. The browser only offers explicit retries of unconfirmed saves and checks the receipt against the requested revision. |
+| NX-05 | Maintainer views stored plans | Roadmap lists newest first with a stable ID tie-break, search across stored tasks and pages of 20. Transient errors and malformed success responses leave the last valid list visible. Auth loss clears stored view data. |
+| NX-06 | Android user opens the same service | The Java shell requires an HTTPS URL and opens the served UI in a WebView. It does not include Go, a hosting service or provider keys. Unsupported/unreachable service paths must not be presented as working. |
+| NX-07 | Operator audits the repository portfolio | The separate Go portfolio CLI operates on classifications, findings, policy and verified state; it is not the browser roadmap worker. |
+
+## Storage and acceptance boundaries
+
+- Roadmap persists on a shared local volume with file locks, verified exact retries
+  and a maximum of 1,000 distinct tasks. Capacity is explicit HTTP 409, not eviction.
+- Local HTTP, Chromium and restart evidence exist. The production endpoint,
+  physical Android behavior and real model availability require separate verification.
+- Integration suggestions are grounded in repository evidence. No automatic external
+  installation, autonomous multi-repo write or release is established by this baseline.

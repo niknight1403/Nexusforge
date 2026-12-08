@@ -42,3 +42,38 @@ docker build -t nexusforge:local .
 ```
 
 CI runs Go tests, vet, compilation, image build, Compose config validation and a separate Android debug APK build. The software is a single-user chat foundation, not yet an autonomous multi-agent product.
+
+## Spec-Driven Development Workflow
+
+The active coding-agent integration is Codex (nine project skills in
+`.agents/skills/`). Install the pinned upstream CLI in user space:
+
+```sh
+uv tool install 'specify-cli @ git+https://github.com/github/spec-kit.git@4ffb98d96e958f51492544e31a6edeee2f029cfd'
+specify version
+specify check
+```
+
+Project bootstrap, scripts and templates are already tracked. Do not run
+`specify init --force` over this checkout. Before starting a feature, read
+[the constitution](.specify/memory/constitution.md) and the existing system
+[spec](.specify/specs/000-current-system-baseline/spec.md),
+[plan](.specify/specs/000-current-system-baseline/plan.md) and
+[tasks](.specify/specs/000-current-system-baseline/tasks.md). Open Codex in the
+repository and enter these **in the agent chat**, one at a time:
+
+```text
+$speckit-specify
+$speckit-plan
+$speckit-tasks
+$speckit-implement
+$speckit-converge
+```
+
+Supply the requested behavior and acceptance cases with `$speckit-specify`.
+New feature folders default to `specs/`; the existing-system baseline above is
+a separately maintained reference.
+Review the generated spec, plan and tasks before implementation. Check the
+constitution and update the baseline when behavior changes. Do not commit the
+active local feature pointer `.specify/feature.json`, generated agent state
+or credentials. Spec Kit does not change runtime dependencies or deploy the app.
