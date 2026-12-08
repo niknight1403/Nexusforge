@@ -140,7 +140,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 85 | Der Chat zeigt den Wartezustand und Fehler direkt am Sendebereich an. Chromium prüft eine echte lokale HTTP-503-Kette und erfolgreiche Wiederholung mit identischem Verlauf, ohne doppelten Eintrag oder verlorenen Entwurf. |
 
-Der **nächste** Sprint prüft, ob ein Sitzungswechsel auch laufende Chat-Anfragen abbricht. Die restliche Reihenfolge
+| 86 | Ein Wechsel des Server-Zugriffstokens bricht eine laufende Chat-Anfrage ab. Chromium prüft den Browser- und Backend-Abbruch bis zum lokalen Modell-Testdienst sowie einen neuen Chat ohne alten Verlauf. |
+
+Der **nächste** Sprint prüft ein Zeitlimit für einen hängenden Chat-Abruf. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

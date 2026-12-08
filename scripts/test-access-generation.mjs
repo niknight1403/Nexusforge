@@ -11,6 +11,9 @@ assert.ok(resetStart >= 0 && resetEnd > resetStart);
 const inventoryStart = ui.indexOf("let inventoryRequest=");
 const inventoryEnd = ui.indexOf("$('syncRepos').onclick", inventoryStart);
 assert.ok(inventoryStart >= 0 && inventoryEnd > inventoryStart);
+const chatStart = ui.indexOf("let chatRequest=");
+const chatEnd = ui.indexOf("$('send').onclick", chatStart);
+assert.ok(chatStart >= 0 && chatEnd > chatStart);
 const previewState = ui.match(/^let matchGeneration=.*promptPreviewRevision=.*;$/m)?.[0];
 assert.ok(previewState);
 const accessStart = ui.indexOf("function clearRoadmapAccess()");
@@ -35,7 +38,7 @@ const context = vm.createContext({
   renderNetwork() {}, renderRepos() {},
   fetch: () => new Promise(resolve => inflight.push(resolve)),
 });
-vm.runInContext(ui.slice(inventoryStart,inventoryEnd) + previewState + "\n" + ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(accessStart,accessEnd) + ui.slice(loadStart,loadEnd) + ui.slice(firstInput,lastInput), context);
+vm.runInContext(ui.slice(chatStart,chatEnd) + ui.slice(inventoryStart,inventoryEnd) + previewState + "\n" + ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(accessStart,accessEnd) + ui.slice(loadStart,loadEnd) + ui.slice(firstInput,lastInput), context);
 
 function setToken(token) {
   $("token").value = token;

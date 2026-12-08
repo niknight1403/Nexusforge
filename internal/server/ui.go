@@ -38,13 +38,20 @@ function chatPayload(value){
  }
  return {messages:selected};
 }
+let chatRequest=null;
+function resetChatRequest(){
+ const active=chatRequest;chatRequest=null;
+ active?.abort();
+ $('send').disabled=false;
+}
 $('send').onclick=async()=>{
  const prompt=$('prompt'), draft=prompt.value, value=draft.trim(), btn=$('send'), generation=accessGeneration;
  if(!value||btn.disabled)return;
- const status=$('chatStatus');
+ const status=$('chatStatus'),controller=new AbortController();
+ chatRequest=controller;
  btn.disabled=true;status.textContent='Warte auf Modellantwort …';
  try{
-  const d=await request('/api/chat',chatPayload(value));
+  const d=await request('/api/chat',chatPayload(value),controller.signal);
   if(generation!==accessGeneration)return;
   messages.push({role:'user',content:value},{role:'assistant',content:d.content});
   const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;
@@ -56,7 +63,7 @@ $('send').onclick=async()=>{
    e.status===503?'Keine Modellroute hat geantwortet. Der Entwurf bleibt erhalten. Erneut senden.':
    e.message==='Diese Nachricht ist zu lang.'?e.message:'Nachricht nicht bestätigt. Der Entwurf bleibt erhalten.';
  }
- finally{if(generation===accessGeneration)btn.disabled=false}
+ finally{if(chatRequest===controller){chatRequest=null;btn.disabled=false}}
 };
 
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
@@ -644,7 +651,7 @@ async function loadRoadmap(){
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
- sessionStorage.removeItem('nf-token');accessGeneration++;cancelInventoryRefresh();cancelRoadmapLoad();$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';$('chatStatus').textContent='';
  clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';

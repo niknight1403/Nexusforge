@@ -1090,15 +1090,17 @@ try {
   await el('token').fill('');
   await stopApp('SIGTERM');
   const modelRequests=[];
-  let modelGate=null, notifyModelEntered=null, modelStatus=200;
+  let modelGate=null, notifyModelEntered=null, notifyModelAborted=null, modelStatus=200;
   modelFixture=createHTTPServer(async (req,res)=>{
     const parts=[];
     for await(const piece of req)parts.push(piece);
     modelRequests.push({path:req.url,method:req.method,
       authorized:('authorization' in req.headers)||('x-nexusforge-token' in req.headers),
       payload:JSON.parse(Buffer.concat(parts).toString('utf8'))});
+    res.once('close',()=>{if(!res.writableEnded)notifyModelAborted?.()});
     notifyModelEntered?.();
     if(modelGate)await modelGate;
+    if(res.destroyed)return;
     res.writeHead(modelStatus,{'content-type':'application/json'});
     if(modelStatus!==200){res.end(JSON.stringify({error:'local fixture offline'}));return}
     res.end(JSON.stringify({choices:[{message:{content:'Antwort des lokalen Protokoll-Testdienstes'}}]}));
@@ -1159,6 +1161,27 @@ try {
   assert.equal(await el('prompt').inputValue(),'');
   assert.equal(await el('history').locator('.msg').count(),3);
   assert.deepEqual(modelRequests.at(-1).payload.messages,modelRequests.at(-2).payload.messages);
+  let releaseOldChat;
+  modelGate=new Promise(resolve=>{releaseOldChat=resolve});
+  const oldChatEntered=new Promise(resolve=>{notifyModelEntered=resolve});
+  const upstreamCanceled=new Promise(resolve=>{notifyModelAborted=resolve});
+  try{
+    const browserCanceled=page.waitForEvent('requestfailed',{predicate:req=>req.url()===origin+'/api/chat'});
+    await el('prompt').fill('Alte Sitzung');
+    await el('send').click();
+    await oldChatEntered;
+    await el('token').fill('isolated-invalid-token');
+    await browserCanceled;
+    await Promise.race([upstreamCanceled,delay(2500).then(()=>{throw Error('Old upstream chat did not cancel')})]);
+    assert.equal(await el('history').textContent(),'');
+    assert.equal(await el('chatStatus').textContent(),'');
+    assert.equal(await el('send').isEnabled(),true);
+  }finally{releaseOldChat();modelGate=null;notifyModelEntered=null;notifyModelAborted=null}
+  await el('token').fill(token);
+  await el('prompt').fill('Neue Sitzung');
+  await clickApi('send','/api/chat',200);
+  await el('history').filter({hasText:'Du: Neue Sitzung'}).waitFor();
+  assert.deepEqual(modelRequests.at(-1).payload.messages,[{role:'user',content:'Neue Sitzung'}]);
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');
