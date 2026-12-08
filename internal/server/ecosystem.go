@@ -32,13 +32,23 @@ func (a *API) scanRepository(w http.ResponseWriter,r *http.Request){
  if token=="" {reply(w,503,map[string]string{"error":"GitHub credential not configured"});return}
  name:=strings.TrimSpace(r.URL.Query().Get("repository"))
  if name==""||len(name)>200||strings.Count(name,"/")!=1 {reply(w,400,map[string]string{"error":"owner/repository required"});return}
+ format:=r.URL.Query().Get("format")
+ if format!=""&&format!="graph" {reply(w,400,map[string]string{"error":"unsupported scan format"});return}
  ctx,cancel:=context.WithTimeout(r.Context(),30*time.Second)
  defer cancel()
  client:=ecosystem.Client{Token:token,HTTP:a.githubHTTP}
  inv,err:=client.Discover(ctx)
- if err!=nil {reply(w,502,map[string]string{"error":"GitHub inventory unavailable"});return}
+ if err!=nil {
+  if format=="graph"{replyGitHubGraphError(w,err);return}
+  reply(w,502,map[string]string{"error":"GitHub inventory unavailable"});return
+ }
  for _,repo:=range inv.Repositories {
   if !strings.EqualFold(repo.FullName,name){continue}
+  if format=="graph"{
+   graph,err:=client.ReadGitHubGraph(ctx,repo,os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR"))
+   if err!=nil{replyGitHubGraphError(w,err);return}
+   reply(w,200,graph);return
+  }
   var snapshot ecosystem.Snapshot
   if dir:=os.Getenv("NEXUSFORGE_ECOSYSTEM_DIR");dir!="" {
    snapshot,err=client.ScanCached(ctx,repo,ecosystem.Store{Dir:dir})
@@ -47,6 +57,21 @@ func (a *API) scanRepository(w http.ResponseWriter,r *http.Request){
   reply(w,200,snapshot);return
  }
  reply(w,404,map[string]string{"error":"repository not in accessible inventory"})
+}
+
+func replyGitHubGraphError(w http.ResponseWriter,err error){
+ if errors.Is(err,ecosystem.ErrInvalidGraphManifest){
+  reply(w,http.StatusUnprocessableEntity,map[string]string{"status":"invalid-manifest","error":"invalid or oversized root package.json"});return
+ }
+ var upstream *ecosystem.GitHubReadError
+ if errors.As(err,&upstream)&&upstream.RateLimited{
+  if upstream.RetryAfter!=""{w.Header().Set("Retry-After",upstream.RetryAfter)}
+  reply(w,http.StatusTooManyRequests,map[string]string{"status":"unavailable","error":"GitHub rate limit"});return
+ }
+ if errors.Is(err,context.DeadlineExceeded){
+  reply(w,http.StatusGatewayTimeout,map[string]string{"status":"unavailable","error":"GitHub scan timed out"});return
+ }
+ reply(w,http.StatusBadGateway,map[string]string{"status":"unavailable","error":"repository graph unavailable"})
 }
 
 func (a *API) integrationCandidates(w http.ResponseWriter,r *http.Request){a.candidateRequest(w,r,false)}

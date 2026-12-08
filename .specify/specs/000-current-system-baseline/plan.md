@@ -35,3 +35,19 @@
   secret-hygiene workflow; exact CI recipes are under `.github/workflows/`.
   For live acceptance, use the separate workflow and an authorized isolated
   project; see `docs/development/operations.md`.
+
+## WP-01 audit export
+
+`cmd/nexus-scan` exports a versioned, local-only graph from pinned Git snapshots.
+The established authenticated GitHub portfolio and HTTP contracts are unchanged.
+
+## WP-02: GitHub-Graph
+
+Der geschützte bestehende Scan unterstützt ein optionales Graph-Format.
+Cache-Key: GitHub-Repo-ID, Name, Commit, Tree und Parser-Version.
+
+## WP-03: Capability-Review
+
+Der Hub ruft das Graph-Format pro ausgewähltem Repository auf und filtert
+nur erfolgreich geladene oder ausdrücklich fehlgeschlagene Befunde der
+aktuellen Sitzung. Match übernimmt einen Hinweis, führt aber nichts aus.

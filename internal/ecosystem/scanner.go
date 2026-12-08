@@ -78,7 +78,7 @@ func(c Client)readJSON(ctx context.Context,path string,out any)(int,error){
  resp,err:=client.Do(req)
  if err!=nil{return 0,fmt.Errorf("GitHub request failed: %w",ctxErr(ctx))}
  defer resp.Body.Close()
- if resp.StatusCode!=200{return resp.StatusCode,fmt.Errorf("GitHub returned HTTP %d",resp.StatusCode)}
+ if resp.StatusCode!=200{return resp.StatusCode,graphHTTPError(resp.StatusCode,resp.Header)}
  const limit=2<<20
  body,err:=io.ReadAll(io.LimitReader(resp.Body,limit+1))
  if err!=nil||len(body)>limit||json.Unmarshal(body,out)!=nil{return resp.StatusCode,errors.New("invalid or oversized GitHub response")}

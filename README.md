@@ -201,3 +201,62 @@ noch direkte Provider als Ersatz; die strukturierte LiteLLM-Route bleibt dann
 deaktiviert. Das Dashboard ruft nur den Katalogstatus ab und kennzeichnet ihn
 als Metadaten, nicht als Live-Modellnachweis. Ein Hunter-Chat muss eine
 Free-Only-Antwort mit bestätigter kostenloser Route liefern.
+
+### WP-01: Privaten Repository-Graph exportieren
+
+```sh
+go run ./cmd/nexus-scan -out data/nexus-graph.json \
+  niknight1403/Nexusforge=. niknight1403/Vision=/pfad/zum/vision-checkout
+```
+
+Der Befehl nimmt vorhandene Git-Checkouts oder Bare-Snapshots (auch aus GitHub)
+und liest den getrackten Stand von `HEAD`, nicht die Arbeitsdateien. Er führt
+keinen Fetch, keine projektspezifischen Skripte und keine LLM-Aufrufe aus.
+Hinweise zu Python, Gradle und Actions sind **Dateiindikatoren**, keine Auswertung
+der Konfiguration. Abhängigkeitsbelege stammen aus dem strukturiert gelesenen
+Root-`package.json`; Versionen, freie Texte und sensible Dateiinhalte werden
+nicht exportiert. Hygiene markiert verdächtige Dateien, nicht tatsächlich
+enthaltene Secrets. Der private Graph ist byte-stabil bei gleichem Git-Stand
+und gleicher Eingabe. Bei fehlerhafter Eingabe oder ungültigem Root-Manifest
+endet der Befehl mit Exit 1 und ersetzt keinen bestehenden Graph.
+
+### WP-02: GitHub-Evidenz im vorhandenen Scan
+
+`GET /api/ecosystem/scan?repository=owner%2Frepository&format=graph` liefert
+den GitHub-Graph für ein Repository im sichtbaren Inventar. Verwende den
+bestehenden Header `X-NexusForge-Token`; der GitHub-Lesetoken verbleibt am
+Server. Ohne `format=graph` bleibt die bisherige Antwort unverändert.
+
+Der Graph basiert auf dem aktuell aufgelösten Commit. Bei gleichem Commit
+und gleicher Parser-Version entfallen mit konfiguriertem
+`NEXUSFORGE_ECOSYSTEM_DIR` weitere Baum- und Blobabrufe. Die Revision und
+Sichtbarkeit werden trotzdem live geprüft. Ein Ausfall liefert keinen alten
+Graph als frisches Ergebnis. Die Antwort enthält `revision` im Objekt
+`repo` und `cacheHit`. Fehler: `422 invalid-manifest` für ungültiges
+Root-`package.json`, `429` bei GitHub-Limits (numerisches `Retry-After`,
+wenn verfügbar), `502/504 unavailable` bei unvollständiger Evidenz.
+Repos außerhalb des Inventars bleiben `404`.
+
+Die feste Auswahl erkennt PEP-621-/Poetry-/Pytest-Abschnitte, literale
+Android-Gradle-Plugins und bestimmte GitHub-Actions-Setup-Schritte. Die
+Erkennung ist bewusst zeilenbasiert und führt weder Gradle noch Workflows
+aus. Sie validiert nicht die gesamte Konfigurationssprache und lässt
+dynamische Includes unberücksichtigt. Maximal zwölf zusätzliche
+Konfigurationsblobs bis je 256 KiB; `partial` signalisiert ausgelassene
+Dateien. Secrets und Rohtexte erscheinen nicht in der Antwort.
+
+### WP-03: Capability-Befunde im Projekt-Hub
+
+Synchronisiere die Projekte und öffne **Capability-Befunde** auf einer
+Projektkarte. Der Hub vergleicht bereits abgefragte Projekte nach Stack,
+Evidenzstatus und Hygiene. Jeder Befund nennt den Git-Commit, Cache-Status,
+Datei- und Abhängigkeitssignale sowie die Zahl ausgelassener Konfigurationen.
+**Match prüfen** übernimmt bei einem unterstützten Abhängigkeitshinweis
+lediglich Quelle und Bedarf. Zielwahl und Analyse bleiben manuell.
+
+Bei vorübergehendem Fehler kann der bisherige Befund als *Vorheriger Stand*
+sichtbar bleiben. Ein nicht mehr sichtbares Repository verliert seine
+alten Belege, ein Wechsel des Zugriffstokens leert alle Capability-Befunde.
+Die gefilterte Übersicht ist sitzungslokal; ungeprüfte Projekte sind nicht in
+den Trefferzahlen enthalten. Android zeigt diese Oberfläche über den
+bestehenden HTTPS-WebView; dafür wurde kein separates APK veröffentlicht.
