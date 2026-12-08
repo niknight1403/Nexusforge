@@ -26,3 +26,6 @@
   physical Android behavior and real model availability require separate verification.
 - Integration suggestions are grounded in repository evidence. No automatic external
   installation, autonomous multi-repo write or release is established by this baseline.
+
+The capability comparison can be downloaded on explicit request as a local,
+versioned, allowlisted JSON report. It is not uploaded or persisted by the API.
