@@ -108,7 +108,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 69 | Ein abgewiesener Kandidatenabruf entfernt gespeicherte Roadmap-Inhalte und die Prompt-Übergabe; die Tastatur landet wieder am Zugriffsfeld. Chromium prüft echten HTTP 401 und das autorisierte Neuladen. Sonstige Fehler zeigen keine externen Fehlertexte an. |
 
-Der **nächste** Sprint prüft ein festes Zeitlimit für die Kandidatenanalyse. Die restliche Reihenfolge
+| 70 | Die Kandidatenanalyse bricht nach zehn Sekunden ab und gibt den erneuten Versuch frei, ohne den gespeicherten Prompt zu entfernen. Chromium prüft den Grenzwert mit kontrollierter Browser-Uhr, den tatsächlichen Abbruch und einen erfolgreichen Folgeabruf. |
+
+Der **nächste** Sprint prüft, ob eine Kandidatenanalyse beim Verlassen ihres Tabs sauber endet. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

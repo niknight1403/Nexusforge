@@ -773,6 +773,33 @@ try {
   await el('matchStatus').filter({hasText:'1 Untersuchungskandidat'}).waitFor();
   assert.match(await el('exportOrigin').textContent(),/Gespeicherter Auftrag/);
   assert.equal(await el('prompt').inputValue(),'');
+  let releaseTimeout,settledTimeout;
+  const heldTimeout=new Promise(resolve=>{releaseTimeout=resolve});
+  const routeSettled=new Promise(resolve=>{settledTimeout=resolve});
+  let reachedTimeoutRoute=false;
+  const slowCandidate=async route=>{
+    reachedTimeoutRoute=true;
+    await heldTimeout;
+    try{await route.fulfill({json:acceptedCandidates})}catch{}
+    finally{settledTimeout()}
+  };
+  await page.route(candidatesPath,slowCandidate);
+  await page.clock.pauseAt((await page.evaluate(()=>Date.now()))+1000);
+  try{
+    const pending=page.waitForRequest(request=>candidatesPath(new URL(request.url())));
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>candidatesPath(new URL(request.url()))});
+    await el('findMatches').evaluate(button=>button.click());
+    await pending;
+    await page.clock.runFor(9999);
+    assert.equal(await el('findMatches').isDisabled(),true);
+    await page.clock.runFor(1);
+    await aborted;
+    await el('matchStatus').filter({hasText:'Zeitlimit der Kandidatenanalyse erreicht'}).waitFor();
+    assert.equal(await el('findMatches').isEnabled(),true);
+    assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  }finally{releaseTimeout();if(reachedTimeoutRoute)await routeSettled;await page.unroute(candidatesPath,slowCandidate);await page.clock.resume()}
+  await el('findMatches').click();
+  await el('matchStatus').filter({hasText:'1 Untersuchungskandidat'}).waitFor();
   await writeFile(taskPath,'{}');
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',503);
   await el('exportFreshness').filter({hasText:'Noch nicht erneut bestätigt'}).waitFor();

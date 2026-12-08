@@ -299,6 +299,8 @@ $('findMatches').onclick=async()=>{
  if(!source||!target||source===target){$('matchStatus').textContent='Wähle zwei unterschiedliche Projekte.';return}
  const gen=matchGeneration,btn=$('findMatches'),controller=new AbortController();
  matchRequest=controller;btn.disabled=true;$('matchStatus').textContent='Prüfe Manifest und Quellrevision …';
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
  try{
   const d=await request('/api/ecosystem/candidates?'+new URLSearchParams({source,target,need}).toString(),undefined,controller.signal);
   if(gen!==matchGeneration)return;
@@ -318,7 +320,8 @@ $('findMatches').onclick=async()=>{
   }
  }catch(e){
   if(gen!==matchGeneration)return;
-  if(e.status===401||e.status===403){
+  if(timedOut)$('matchStatus').textContent='Zeitlimit der Kandidatenanalyse erreicht. Erneut versuchen.';
+  else if(e.status===401||e.status===403){
    const restoreFocus=document.activeElement===btn||document.activeElement===document.body;
    clearRoadmapAccess();
    $('matchStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
@@ -326,7 +329,7 @@ $('findMatches').onclick=async()=>{
    if(restoreFocus)$('token').focus();
   }else if(e.message==='Ungültige Kandidatenantwort')$('matchStatus').textContent=e.message;
   else $('matchStatus').textContent='Kandidatenanalyse derzeit nicht verfügbar. Erneut versuchen.';
- }finally{if(gen===matchGeneration){btn.disabled=false;matchRequest=null}}
+ }finally{clearTimeout(deadline);if(gen===matchGeneration){btn.disabled=false;matchRequest=null}}
 };
 $('copyPrompt').onclick=async()=>{
  const preview=$('exportPrompt'),button=$('copyPrompt'),value=preview.value;
