@@ -93,7 +93,7 @@ $('send').onclick=async()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;}
-function selectTab(tab){if(tab!=='match'&&!$('matchPanel').hidden)renderRoadmap();$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+function selectTab(tab){if(tab!=='match'&&!$('matchPanel').hidden){cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
@@ -360,7 +360,9 @@ let roadmapGeneration=0, accessGeneration=0, roadmapTasks=null, roadmapPage=0;
 const roadmapPageSize=20;
 let roadmapReceiptRequest=null;
 function resetRoadmapReceipt(){
- roadmapReceiptRequest?.abort();roadmapReceiptRequest=null;
+ const previous=roadmapReceiptRequest;roadmapReceiptRequest=null;
+ if(previous){previous.controller.abort();previous.button.disabled=false;
+  if(previous.status.isConnected)previous.status.textContent='Prüfung abgebrochen. Kein Beleg.'}
 }
 function downloadRoadmapReceipt(task){
  const b=task.blueprint;
@@ -374,10 +376,13 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
  if(button.disabled)return;
  resetRoadmapReceipt();
  const controller=new AbortController(), accessGen=accessGeneration;
- roadmapReceiptRequest=controller;button.disabled=true;
- const current=()=>accessGen===accessGeneration&&roadmapReceiptRequest===controller&&status.isConnected;
+ const active={controller,button,status};
+ roadmapReceiptRequest=active;button.disabled=true;
+ const current=()=>accessGen===accessGeneration&&roadmapReceiptRequest===active&&status.isConnected;
  exportButton.hidden=true;exportButton.onclick=null;
  status.textContent='Prüfe einzelnen Beleg …';
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
  try{
   const result=await request('/api/ecosystem/roadmap/'+encodeURIComponent(task.id),undefined,controller.signal);
   if(!current())return;
@@ -385,16 +390,28 @@ async function verifyRoadmapReceipt(task,button,status,exportButton){
     result.blueprint.source!==task.blueprint.source||result.blueprint.target!==task.blueprint.target||
     result.blueprint.category!==task.blueprint.category||result.blueprint.revision!==task.blueprint.revision)
    throw Error('Ungültiger Beleg');
-  status.textContent='Speicherung bestätigt · '+result.id.slice(0,12)+'. Keine Ausführung.';
+  if(result.created_at!==task.created_at){
+   status.textContent='Der Speicherstand hat sich geändert. Aufgaben erneut laden.';
+   return;
+  }
+  status.textContent='Speicherung bestätigt · '+result.id.slice(0,12)+'. Keine Ausführung oder Live-Abnahme bestätigt.';
   exportButton.onclick=()=>{if(accessGen===accessGeneration&&exportButton.isConnected)downloadRoadmapReceipt(result)};
   exportButton.hidden=false;
  }catch(e){
   if(!current())return;
-  if(e.status===401||e.status===403){clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.'}
-  else status.textContent=e.status===404?'Auftrag nicht mehr im Speicher gefunden.':'Beleg konnte nicht verifiziert werden.';
+  if(timedOut)status.textContent='Zeitlimit der Speicherprüfung erreicht. Kein Beleg.';
+  else if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===button||document.activeElement===document.body;
+   clearRoadmapAccess();
+   $('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
+  }
+  else if(e.status===404)status.textContent='Auftrag nicht mehr im Speicher gefunden.';
+  else if(e.status===503)status.textContent='Speicherprüfung derzeit nicht verfügbar. Kein Beleg.';
+  else status.textContent='Beleg konnte nicht verifiziert werden.';
  }finally{
-  if(current())roadmapReceiptRequest=null;
-  button.disabled=false;
+  clearTimeout(deadline);
+  if(current()){roadmapReceiptRequest=null;button.disabled=false}
  }
 }
 
@@ -418,7 +435,8 @@ async function saveRoadmap(payload,button){
     ||task.blueprint.revision!==payload.revision)throw Error('Ungültige Aufgabenantwort');
   retry.hidden=true;
   feedback.textContent='Auftrag gespeichert: '+task.id.slice(0,12)+'.';
-  await loadRoadmap();
+  if(!$('matchPanel').hidden)await loadRoadmap();
+  else $('roadmapStatus').textContent='Auftrag gespeichert. Aufgaben neu laden.';
  }catch(e){
   if(!current())return;
   retry.hidden=true;
@@ -445,7 +463,7 @@ function renderRoadmap(){
  roadmapPage=Math.min(roadmapPage,last);
  const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
  const next=document.createDocumentFragment();
- for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
+ for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;title.id='roadmapTitle-'+task.id;card.setAttribute('aria-labelledby',title.id);const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;revision.id='roadmapRevision-'+task.id;meta.id='roadmapMeta-'+task.id;card.setAttribute('aria-describedby',meta.id+' '+revision.id);const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.setAttribute('aria-describedby',title.id);button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',title.id+' '+receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.setAttribute('aria-describedby',title.id);download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
  list.replaceChildren(next);
  $('roadmapPages').hidden=last===0;
  $('roadmapPrevious').disabled=roadmapPage===0;$('roadmapNext').disabled=roadmapPage===last;
@@ -463,7 +481,7 @@ function changeRoadmapPage(delta){
 $('roadmapPrevious').onclick=()=>changeRoadmapPage(-1);
 $('roadmapNext').onclick=()=>changeRoadmapPage(1);
 function clearRoadmapAccess(){
- resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
+ cancelRoadmapLoad();resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
 }
 function validRoadmapTimestamp(value){
  if(typeof value!=='string')return false;
@@ -491,12 +509,25 @@ function validRoadmapResponse(data){
  }
  return true;
 }
+let roadmapLoadController=null;
+function cancelRoadmapLoad(announce=false){
+ const active=roadmapLoadController;
+ if(!active)return;
+ roadmapGeneration++;roadmapLoadController=null;active.abort();
+ $('refreshRoadmap').disabled=false;$('roadmapList').removeAttribute('aria-busy');
+ if(announce)$('roadmapStatus').textContent=roadmapTasks!==null
+  ? 'Abruf abgebrochen. Letzter geladener Stand sichtbar.'
+  : 'Abruf abgebrochen. Aufgaben erneut laden.';
+}
 async function loadRoadmap(){
  const btn=$('refreshRoadmap'), list=$('roadmapList'), status=$('roadmapStatus');
  if(btn.disabled)return;
- const gen=++roadmapGeneration;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
+ const hadRefreshFocus=document.activeElement===btn;
+ const gen=++roadmapGeneration, controller=new AbortController();roadmapLoadController=controller;btn.disabled=true;list.setAttribute('aria-busy','true');status.textContent='Lade Aufgaben …';
+ let timedOut=false;
+ const deadline=setTimeout(()=>{timedOut=true;controller.abort()},10000);
  try{
-  const d=await request('/api/ecosystem/roadmap');
+  const d=await request('/api/ecosystem/roadmap',undefined,controller.signal);
   if(gen!==roadmapGeneration)return;
   if(!validRoadmapResponse(d))
    throw Error('Ungültige Roadmap-Antwort');
@@ -504,15 +535,21 @@ async function loadRoadmap(){
   status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';
  }catch(e){
   if(gen!==roadmapGeneration)return;
-  if(e.status===401||e.status===403){
+  if(timedOut){
+   status.textContent=roadmapTasks!==null
+    ? 'Zeitlimit beim Laden erreicht. Letzter geladener Stand sichtbar.'
+    : 'Zeitlimit beim Laden erreicht. Aufgaben erneut laden.';
+  }else if(e.status===401||e.status===403){
+   const restoreFocus=document.activeElement===btn||(hadRefreshFocus&&document.activeElement===document.body);
    clearRoadmapAccess();
    status.textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.';
+   if(restoreFocus)$('token').focus();
   }else{
    status.textContent=roadmapTasks!==null
      ? 'Aktualisierung fehlgeschlagen. Letzter geladener Stand sichtbar; erneut versuchen.'
      : 'Aufgaben konnten nicht geladen werden. Erneut versuchen.';
   }
- }finally{if(gen===roadmapGeneration){btn.disabled=false;list.removeAttribute('aria-busy')}}
+ }finally{clearTimeout(deadline);if(gen===roadmapGeneration){roadmapLoadController=null;btn.disabled=false;list.removeAttribute('aria-busy')}}
 
 }
 $('refreshRoadmap').onclick=loadRoadmap;
@@ -700,10 +737,10 @@ if($('token').value)refreshHunterCatalog();
 setInterval(refreshHunterCatalog,300000);
 $('token').addEventListener('input',()=>{
  resetHunterCatalog();
- sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelRoadmapLoad();$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
- resetRoadmapSave();resetRoadmapList();$('roadmapList').removeAttribute('aria-busy');$('roadmapSaveStatus').textContent='';$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
+ clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
  $('repoList').removeAttribute('aria-busy');
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
  $('status').textContent='Zugriff geändert: Verbindung erneut prüfen.';

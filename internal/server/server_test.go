@@ -18,6 +18,9 @@ func TestEndpoints(t *testing.T) {
  h:=api.Handler()
  for _,tc:=range []struct{path,method,token,body string;want int}{
   {"/healthz","GET","", "",200},
+  {"/api/ping","GET","","",401},
+  {"/api/ping","GET","wrong-token","",401},
+  {"/api/ping","GET","test-token","",200},
   {"/","GET","", "",200},
   {"/api/providers","GET","", "",401},
   {"/api/providers","GET","test-token","",200},

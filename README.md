@@ -188,6 +188,10 @@ scripts/dot-computer.sh files /pfad/zum/checkout
 scripts/dot-computer.sh diff /pfad/zum/checkout
 ```
 
+### Planung: Mobile IDE mit Termux
+
+Der [Masterprompt für NexusForge Mobile IDE](docs/development/NexusForge-Termux-DOT-Masterprompt.md) beschreibt den geplanten DOT-Chat, den lokalen Job-Runner und die Android-/Termux-Abnahme. Die Termux-Anbindung und das manuelle PTY sind damit noch nicht implementiert.
+
 ### Optional: exklusiver Free Route Hunter
 
 Bei gesetztem `FREE_ROUTE_HUNTER_BASE_URL` oder `FREE_ROUTE_HUNTER_API_KEY`
