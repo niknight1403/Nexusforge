@@ -201,3 +201,19 @@ noch direkte Provider als Ersatz; die strukturierte LiteLLM-Route bleibt dann
 deaktiviert. Das Dashboard ruft nur den Katalogstatus ab und kennzeichnet ihn
 als Metadaten, nicht als Live-Modellnachweis. Ein Hunter-Chat muss eine
 Free-Only-Antwort mit bestätigter kostenloser Route liefern.
+
+## WP-01: Multi-repository capability graph
+
+Run from the repository root using the existing Go 1.23 toolchain:
+
+```sh
+go run ./cmd/nexus-scan --local .
+go run ./cmd/nexus-scan --repo owner/repo
+go run ./cmd/nexus-scan --owner owner
+```
+
+Pass multiple `--local` or `--repo` flags to scan selected projects. With neither flag, discover repositories accessible to `NEXUSFORGE_GITHUB_TOKEN` (or `GITHUB_TOKEN`), optionally restricted by `--owner`. Inject the read-only credential from your trusted local environment or secret store; no token is written to the graph. Use `--out` for a different private output path and `--timeout` to cap the total scan duration. The default output `data/nexus-graph.json` is ignored by Git and written atomically with mode 0600. It may contain private repository names and file paths; do not publish it.
+
+The scanner pins the source to a commit and reads only bounded manifest files, never executes repository code, never opens `.env` contents, and never modifies remote projects. Local unignored or tracked environment paths are also reported. Stack and capability tags describe static evidence, not live verification. JSON dependencies are parsed structurally; requirements and common PEP 621/Poetry dependency declarations use a bounded subset, and Gradle/workflow/Dockerfile signals are structural hints, not full language validation. Unsupported syntax or oversized manifests may limit coverage. API errors (including rate limits) or incomplete remote trees fail the scan rather than silently produce a complete-looking graph. No network retries that could amplify rate limits. A `fail` hygiene finding is not proof of leaked credentials; it requires review. Exit 0 means the scan and schema checks succeeded, not that every scanned project is healthy.
+
+Verification: `go test -race ./...`, `go vet ./...`, `go build ./...` and `go run ./cmd/nexus-scan --local . --out /tmp/nexus-graph.json`. These are native equivalents of the proposed TypeScript gates. The existing Go API contracts are unchanged. See `specs/001-capability-graph/spec.md` for the acceptance boundary.
