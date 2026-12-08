@@ -33,7 +33,7 @@ func TestGraphAPIImmutableEvidenceAndCache(t *testing.T) {
 		makeBlob("package.json", `{"dependencies":{"expo":"52","pg":"must-not-export-version"}}`),
 		makeBlob("pyproject.toml", "[project]\nname = \"private configuration\"\n"),
 		makeBlob(".github/workflows/check.yml", "    - uses: actions/setup-go@v5\n"),
-		makeBlob("android-app/app/build.gradle.kts", "plugins {\n  id(\"com.android.application\")\n}\n"),
+		makeBlob("android-app/app/build.gradle.kts", "plugins { id 'com.android.application' }\n"),
 		makeBlob(".env.production", "must-not-read"),
 		makeBlob("not-allowlisted.yml", "must-not-read either"),
 		{"path": "app/build.gradle", "mode": "120000", "type": "blob", "sha": strings.Repeat("f", 40), "size": 10},

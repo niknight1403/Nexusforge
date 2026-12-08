@@ -201,8 +201,8 @@ var graphConfigPatterns = []struct {
 	{"yaml", "ci-go-toolchain", regexp.MustCompile(`^\s*(?:-\s+)?uses:\s*['"]?actions/setup-go@[A-Za-z0-9._/-]+['"]?\s*(?:#.*)?$`)},
 	{"yaml", "ci-node-toolchain", regexp.MustCompile(`^\s*(?:-\s+)?uses:\s*['"]?actions/setup-node@[A-Za-z0-9._/-]+['"]?\s*(?:#.*)?$`)},
 	{"yaml", "ci-android-toolchain", regexp.MustCompile(`^\s*(?:-\s+)?uses:\s*['"]?android-actions/setup-android@[A-Za-z0-9._/-]+['"]?\s*(?:#.*)?$`)},
-	{"gradle", "android-application-plugin", regexp.MustCompile(`^\s*(?:(?:id\s*\(?|apply\s+plugin:\s*)['"]com\.android\.application['"]\s*\)?)(?:\s*;|\s+(?:version\s+.+|//.*))?\s*$`)},
-	{"gradle", "android-kotlin-plugin", regexp.MustCompile(`^\s*(?:(?:id\s*\(?|apply\s+plugin:\s*)['"]org\.jetbrains\.kotlin\.android['"]\s*\)?)(?:\s*;|\s+(?:version\s+.+|//.*))?\s*$`)},
+	{"gradle", "android-application-plugin", regexp.MustCompile(`^\s*(?:plugins\s*\{\s*)?(?:(?:id\s*\(?|apply\s+plugin:\s*)['"]com\.android\.application['"]\s*\)?)(?:\s*;|\s+(?:version\s+[^{}]+|//.*))?\s*\}?\s*$`)},
+	{"gradle", "android-kotlin-plugin", regexp.MustCompile(`^\s*(?:plugins\s*\{\s*)?(?:(?:id\s*\(?|apply\s+plugin:\s*)['"]org\.jetbrains\.kotlin\.android['"]\s*\)?)(?:\s*;|\s+(?:version\s+[^{}]+|//.*))?\s*\}?\s*$`)},
 }
 
 func extractGraphConfig(p string, data []byte, out map[string]bool) {
