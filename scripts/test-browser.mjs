@@ -1235,6 +1235,23 @@ try {
     assert.equal(excessRequests,0);
     assert.equal(await el('history').locator('.msg').count(),3);
   }finally{page.off('request',countExcess)}
+  const chatPath=origin+'/api/chat';
+  let malformedChat=null;
+  const malformedChatResponse=route=>route.fulfill({status:200,json:malformedChat});
+  await page.route(chatPath,malformedChatResponse);
+  try{
+    await el('prompt').fill('Entwurf trotz ungültiger Antwort');
+    for(const payload of [null,{provider:'fixture',content:'missing model'},{provider:'fixture',model:'fixture',content:'   '}]){
+      malformedChat=payload;
+      await clickApi('send','/api/chat',200);
+      await el('chatStatus').filter({hasText:'Ungültige Modellantwort'}).waitFor();
+      assert.equal(await el('prompt').inputValue(),'Entwurf trotz ungültiger Antwort');
+      assert.equal(await el('history').locator('.msg').count(),3);
+    }
+  }finally{await page.unroute(chatPath,malformedChatResponse)}
+  await clickApi('send','/api/chat',200);
+  await el('history').filter({hasText:'Du: Entwurf trotz ungültiger Antwort'}).waitFor();
+  assert.equal(await el('history').locator('.msg').count(),4);
   assert.deepEqual(errors, []);
   assert.deepEqual(outside, []);
   console.log('PASS Chromium localhost: auth 401/200, provider configuration only, 4 tabs at 390px, roadmap disk read across restart, stale read/recovery, denied-session clearing and editable chat handoff; no external requests or page errors');

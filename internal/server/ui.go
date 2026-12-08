@@ -56,6 +56,8 @@ $('send').onclick=async()=>{
  try{
   const d=await request('/api/chat',chatPayload(value),controller.signal);
   if(generation!==accessGeneration||chatRequest!==controller)return;
+  const nonempty=v=>typeof v==='string'&&v.trim().length>0;
+  if(!nonempty(d?.provider)||!nonempty(d.model)||!nonempty(d.content))throw Error('Ungültige Modellantwort.');
   messages.push({role:'user',content:value},{role:'assistant',content:d.content});
   const box=document.createElement('div');box.className='msg';box.textContent='Du: '+value+'\n\n'+d.provider+': '+d.content;
   $('history').append(box);if(prompt.value===draft)prompt.value='';$('status').textContent='Route: '+d.provider+' / '+d.model;
@@ -65,7 +67,8 @@ $('send').onclick=async()=>{
   status.textContent=timedOut?'Zeitlimit für die Modellantwort erreicht. Der Entwurf bleibt erhalten.':
    e.status===401||e.status===403?'Zugriff verweigert. Prüfe den Server-Zugriffstoken.':
    e.status===503?'Keine Modellroute hat geantwortet. Der Entwurf bleibt erhalten. Erneut senden.':
-   e.message==='Diese Nachricht ist zu lang.'?e.message:'Nachricht nicht bestätigt. Der Entwurf bleibt erhalten.';
+   e.message==='Diese Nachricht ist zu lang.'?e.message:
+   e.message==='Ungültige Modellantwort.'?'Ungültige Modellantwort. Der Entwurf bleibt erhalten.':'Nachricht nicht bestätigt. Der Entwurf bleibt erhalten.';
  }
  finally{clearTimeout(deadline);if(chatRequest===controller){chatRequest=null;btn.disabled=false;$('cancelChat').hidden=true}}
 };

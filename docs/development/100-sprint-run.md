@@ -152,7 +152,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 91 | Der Chat prüft das JSON-Bytebudget auch für eine einzelne Nachricht. Ein JavaScript-Test deckt die exakte Grenze und ein Byte mehr ab; Chromium prüft lokal, dass ein übergroßer Entwurf erhalten bleibt, ohne einen HTTP-Aufruf auszulösen. |
 
-Der **nächste** Sprint prüft, ob der Browser eine unvollständige Chat-Antwort fälschlich als Erfolg anzeigt. Die restliche Reihenfolge
+| 92 | HTTP 200 allein genügt im Chat nicht: Provider, Modell und Antworttext müssen vorhanden sein. Chromium prüft drei unvollständige Antworten ohne falschen Verlaufseintrag und eine danach erfolgreiche reale lokale Anfrage. |
+
+Der **nächste** Sprint macht sichtbar, wenn der Chat nicht den gesamten Verlauf an das Modell sendet. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
