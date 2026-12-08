@@ -254,6 +254,42 @@ try {
   await statusText('scanResult','package.json');
   await page.unroute(scanPath);
   console.log('PASS Chromium localhost: graph opens selected manifest at the focused, visible heading (HTTP fixture)');
+  let releaseOldScan, oldHandlerDone;
+  const oldScanHold = new Promise(resolve=>{releaseOldScan=resolve});
+  const oldHandler = new Promise(resolve=>{oldHandlerDone=resolve});
+  await page.route(scanPath, async route=>{
+    const repo=new URL(route.request().url()).searchParams.get('repository');
+    if(repo===blueprint.source){
+      await oldScanHold;
+      try{await route.fulfill({json:{repository:repo,revision:blueprint.revision,manifest_found:false}})}
+      catch{/* Chromium already cancelled the superseded request. */}
+      finally{oldHandlerDone()}
+      return;
+    }
+    assert.equal(repo,blueprint.target);
+    return route.fulfill({json:{repository:repo,revision:blueprint.revision,manifest_found:true,analysis:{evidence:blueprint.evidence}}});
+  });
+  const scansFor = (request,name) => new URL(request.url()).searchParams.get('repository')===name;
+  const firstScan = page.waitForRequest(request=>scansFor(request,blueprint.source));
+  const firstScanCanceled = page.waitForEvent('requestfailed',{predicate:request=>scansFor(request,blueprint.source)});
+  try{
+    await el('repoSearch').fill(blueprint.source);
+    await el('repoList').getByRole('button',{name:'Manifest analysieren'}).click();
+    await firstScan;
+    await statusText('scanStatus','Analysiere '+blueprint.source);
+    await el('networkTab').click();
+    await el('networkSearch').fill(blueprint.target);
+    await el('networkCanvas').getByRole('button',{name:blueprint.target}).focus();
+    await page.keyboard.press('Enter');
+    await el('networkInspect').click();
+    await firstScanCanceled;
+    await statusText('scanStatus',blueprint.target+' · '+blueprint.revision);
+  }finally{releaseOldScan()}
+  await oldHandler;
+  assert.match(await el('scanStatus').textContent(),new RegExp(blueprint.target));
+  await page.unroute(scanPath);
+  console.log('PASS Chromium localhost: selection B cancels delayed scan A and keeps B evidence (HTTP fixture)');
+
 
 
   await el('matchTab').click();

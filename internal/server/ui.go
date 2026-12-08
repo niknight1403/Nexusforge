@@ -6,10 +6,10 @@ const indexHTML = `<!doctype html>
 <nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Hub</button><button id="matchTab" aria-pressed="false">Match</button><button id="networkTab" aria-pressed="false">Netzwerk</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav><script>
 const $=id=>document.getElementById(id), messages=[];
 $('token').value=sessionStorage.getItem('nf-token')||'';
-async function request(path,body){
+async function request(path,body,signal){
  const token=$('token').value, generation=accessGeneration;
  sessionStorage.setItem('nf-token',token);
- const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});
+ const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined,signal});
  const json=await res.json().catch(e=>{if(res.ok)throw e;return null});
  if(generation!==accessGeneration||token!==$('token').value)throw Error('Zugriffstoken wurde geändert');
  if(!res.ok)throw Object.assign(Error(json?.error||'HTTP '+res.status),{status:res.status,code:json?.code});
@@ -52,7 +52,8 @@ $('send').onclick=async()=>{
  finally{if(generation===accessGeneration)btn.disabled=false}
 };
 
-let repositories=[], scanning=false, scanGeneration=0;
+let repositories=[], scanGeneration=0, activeScan=null;
+function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;}
 function selectTab(tab){for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
@@ -65,23 +66,32 @@ function renderRepos(){
   const card=document.createElement('article');card.className='repo';
   const title=document.createElement('strong');title.textContent=r.full_name;
   const meta=document.createElement('p');meta.textContent=[r.language||'Sprache unbekannt',r.default_branch||'Branch unbekannt',r.private?'Privat':'Öffentlich',r.archived?'Archiviert':null,r.fork?'Fork':null].filter(Boolean).join(' · ');
-  const btn=document.createElement('button');btn.textContent='Manifest analysieren';btn.disabled=scanning;btn.onclick=()=>scanRepo(r);
+  const btn=document.createElement('button');btn.textContent='Manifest analysieren';btn.onclick=()=>scanRepo(r);
   card.append(title,meta,btn);list.append(card);
  }
  if(!filtered.length){const p=document.createElement('p');p.textContent='Keine passenden Projekte';list.append(p)}
 }
 $('repoSearch').oninput=renderRepos;
 $('syncRepos').onclick=async()=>{
- const b=$('syncRepos'), generation=accessGeneration;if(b.disabled)return;b.disabled=true;scanGeneration++;scanning=false;repositories=[];clearMatchResults();refreshMatchProjects();selectedRepo=null;refreshNetworkLanguages();renderNetwork();$('repoList').replaceChildren();$('scanPanel').hidden=true;$('scanResult').textContent='';$('inventoryStatus').textContent='Synchronisiere GitHub …';
+ const b=$('syncRepos'), generation=accessGeneration;if(b.disabled)return;b.disabled=true;cancelScan();repositories=[];clearMatchResults();refreshMatchProjects();selectedRepo=null;refreshNetworkLanguages();renderNetwork();$('repoList').replaceChildren();$('scanPanel').hidden=true;$('scanResult').textContent='';$('inventoryStatus').textContent='Synchronisiere GitHub …';
  try{const d=await request('/api/ecosystem/repositories');if(generation!==accessGeneration)return;if(!Array.isArray(d.repositories))throw Error('Ungültige Inventarantwort');repositories=d.repositories;refreshMatchProjects();refreshNetworkLanguages();renderNetwork();$('inventoryStatus').textContent=repositories.length+' Repositories · '+new Date(d.retrieved_at).toLocaleString('de-DE');renderRepos()}
  catch(e){if(generation===accessGeneration)$('inventoryStatus').textContent='Fehler: '+e.message}
  finally{if(generation===accessGeneration)b.disabled=false}
 };
 async function scanRepo(r){
- if(scanning)return;scanning=true;const generation=++scanGeneration;renderRepos();$('scanPanel').hidden=false;$('scanStatus').textContent='Analysiere '+r.full_name+' …';$('scanResult').textContent='';$('scanHeading').focus();
- try{const d=await request('/api/ecosystem/scan?repository='+encodeURIComponent(r.full_name));if(generation!==scanGeneration)return;$('scanStatus').textContent=d.repository+' · '+d.revision;$('scanResult').textContent=d.manifest_found?JSON.stringify(d.analysis,null,2):'package.json nicht verfügbar (fehlt oder Zugriff nicht möglich).'}
- catch(e){if(generation===scanGeneration)$('scanStatus').textContent='Fehler: '+e.message}
- finally{if(generation===scanGeneration){scanning=false;renderRepos()}}
+ const name=r.full_name;
+ if(activeScan?.name===name){$('scanHeading').focus();return}
+ cancelScan();
+ const generation=scanGeneration, controller=new AbortController();
+ activeScan={name,controller};
+ $('scanPanel').hidden=false;$('scanStatus').textContent='Analysiere '+name+' …';$('scanResult').textContent='';$('scanHeading').focus();
+ try{
+  const d=await request('/api/ecosystem/scan?repository='+encodeURIComponent(name),undefined,controller.signal);
+  if(generation!==scanGeneration)return;
+  $('scanStatus').textContent=d.repository+' · '+d.revision;
+  $('scanResult').textContent=d.manifest_found?JSON.stringify(d.analysis,null,2):'package.json nicht verfügbar (fehlt oder Zugriff nicht möglich).';
+ }catch(e){if(generation===scanGeneration)$('scanStatus').textContent='Fehler: '+e.message}
+ finally{if(generation===scanGeneration)activeScan=null}
 }
 
 let selectedRepo=null, networkZoom=1, networkListMode=false, networkPage=0;
@@ -243,7 +253,7 @@ async function loadRoadmap(){
 }
 $('refreshRoadmap').onclick=loadRoadmap;
 $('token').addEventListener('input',()=>{
- sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;$('send').disabled=false;$('syncRepos').disabled=false;scanGeneration++;scanning=false;repositories=[];selectedRepo=null;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;roadmapGeneration++;$('refreshRoadmap').disabled=false;$('send').disabled=false;$('syncRepos').disabled=false;cancelScan();repositories=[];selectedRepo=null;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanResult').textContent='';$('history').replaceChildren();$('prompt').value='';
  $('roadmapList').replaceChildren();$('roadmapList').removeAttribute('aria-busy');$('roadmapSaveStatus').textContent='';$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
