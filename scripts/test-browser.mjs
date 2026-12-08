@@ -97,8 +97,21 @@ try {
   page.setDefaultTimeout(5000);
   assert.equal((await page.goto(origin)).status(), 200);
   const el = id => page.locator('#' + id);
-  const statusText = (id, value) => page.waitForFunction(([selector, text]) =>
-    document.getElementById(selector).textContent.includes(text), [id, value]);
+  // Die UI versendet strenge CSP (`script-src` ohne `unsafe-eval`).
+  // Playwrights waitForFunction wertet Prädikate im Seitenkontext aus und
+  // scheidet unter dieser CSP aus; der Side-Status wird daher vom Knoten
+  // aus über textContent abgefragt, ohne Funktionseinschleusung.
+  const waitForText = async (locator, value, timeoutMs = 5000) => {
+    const deadline = Date.now() + timeoutMs;
+    let last = '';
+    while (Date.now() < deadline) {
+      last = await locator.textContent();
+      if (last.includes(value)) return;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error(`Status "${value}" nicht erreicht; zuletzt: ${JSON.stringify(last)}`);
+  };
+  const statusText = (id, value) => waitForText(el(id), value);
 
   async function clickApi(id, endpoint, expected) {
     const [response] = await Promise.all([

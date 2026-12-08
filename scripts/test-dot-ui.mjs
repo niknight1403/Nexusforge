@@ -52,7 +52,12 @@ try{
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  page.setDefaultTimeout(5000);
  const el=id=>page.locator('#'+id);
- const status=(id,t)=>page.waitForFunction(([selector,text])=>document.getElementById(selector).textContent.includes(text),[id,t]);
+ // Die UI versendet strenge CSP (`script-src` ohne `unsafe-eval`).
+ // Playwrights waitForFunction wertet Prädikate im Seitenkontext aus und
+ // scheidet unter dieser CSP aus; der Side-Status wird daher vom Knoten
+ // aus über textContent abgefragt, ohne Funktionseinschleusung.
+ const waitForText=async(locator,value,timeoutMs=5000)=>{const deadline=Date.now()+timeoutMs;let last='';while(Date.now()<deadline){last=await locator.textContent();if(last.includes(value))return;await new Promise(resolve=>setTimeout(resolve,100))}throw new Error(`Status "${value}" nicht erreicht; zuletzt: ${JSON.stringify(last)}`)};
+ const status=(id,t)=>waitForText(el(id),t);
  await page.goto(origin);
  await el('openDot').click();
  assert.equal(await el('dotHeading').evaluate(n=>n===document.activeElement),true);

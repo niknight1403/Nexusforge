@@ -2,6 +2,7 @@ package ecosystem
 
 import (
  "bytes"
+ "errors"
  "strings"
  "encoding/json"
  "os"
@@ -93,4 +94,27 @@ func TestRoadmapRejectsInvalidStoredBlueprintWithUnchangedID(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRoadmapResumeReturnsStoredTaskUnchanged(t *testing.T) {
+ dir := t.TempDir()
+ r := Roadmap{Dir: dir}
+ s := Snapshot{Repository: "owner/source", Revision: strings.Repeat("a", 40), ManifestFound: true, Analysis: ManifestAnalysis{Evidence: []Evidence{{Path: "package.json", Dependency: "bullmq", Category: "event-stream-queue"}}}}
+ b := Candidates(s, "owner/target", []string{"event-stream-queue"})[0]
+ task, err := r.Accept(b); if err != nil { t.Fatal(err) }
+ resumed, err := (Roadmap{Dir: dir}).Resume(b.Source, b.Target, b.Category, b.Revision)
+ if err != nil || resumed.ID != task.ID || !resumed.CreatedAt.Equal(task.CreatedAt) || resumed.Status != "planned" { t.Fatalf("resume mismatch: %+v %v", resumed, err) }
+ for _, tc := range []struct{ source, target, category, revision string }{
+  {"owner/source", "owner/target", "", strings.Repeat("a", 40)},
+  {"owner/source", "owner/source", "event-stream-queue", strings.Repeat("a", 40)},
+  {"owner/source", "owner/target", "event-stream-queue", "not-a-revision"},
+  {"./source", "owner/target", "event-stream-queue", strings.Repeat("a", 40)},
+ } {
+  if _, err := (Roadmap{Dir: dir}).Resume(tc.source, tc.target, tc.category, tc.revision); !errors.Is(err, ErrInvalidRoadmapKey) {
+   t.Fatalf("expected invalid key error for %+v, got %v", tc, err)
+  }
+ }
+ if _, err := (Roadmap{Dir: dir}).Resume("owner/source", "owner/target", "event-stream-queue", strings.Repeat("b", 40)); !os.IsNotExist(err) {
+  t.Fatalf("expected not-exist for unknown key, got %v", err)
+ }
 }
