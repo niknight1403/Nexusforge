@@ -57,4 +57,3 @@ func inventory(ctx context.Context, client *http.Client, base, owner, token stri
  }
  return nil,fmt.Errorf("inventory pagination limit exceeded")
 }
-

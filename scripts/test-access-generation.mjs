@@ -8,6 +8,9 @@ const last = ui.indexOf('// Keep the full', first);
 const resetStart = ui.indexOf("let roadmapSaveRequest=");
 const resetEnd = ui.indexOf("async function saveRoadmap", resetStart);
 assert.ok(resetStart >= 0 && resetEnd > resetStart);
+const hunterStart = ui.indexOf("let hunterCatalogRequest=");
+const hunterEnd = ui.indexOf("async function refreshHunterCatalog", hunterStart);
+assert.ok(hunterStart >= 0 && hunterEnd > hunterStart);
 const firstInput = ui.indexOf("$('token').addEventListener('input'");
 const lastInput = ui.indexOf("\n</script>", firstInput);
 assert.ok(first >= 0 && last > first && firstInput >= 0 && lastInput > firstInput);
@@ -25,7 +28,7 @@ const context = vm.createContext({
   renderNetwork() {}, renderRepos() {},
   fetch: () => new Promise(resolve => inflight.push(resolve)),
 });
-vm.runInContext(ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(firstInput,lastInput), context);
+vm.runInContext(ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(hunterStart,hunterEnd) + ui.slice(firstInput,lastInput), context);
 
 function setToken(token) {
   $("token").value = token;

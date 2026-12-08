@@ -187,3 +187,13 @@ scripts/dot-computer.sh status /pfad/zum/checkout
 scripts/dot-computer.sh files /pfad/zum/checkout
 scripts/dot-computer.sh diff /pfad/zum/checkout
 ```
+
+### Optional: exklusiver Free Route Hunter
+
+Bei gesetztem `FREE_ROUTE_HUNTER_BASE_URL` oder `FREE_ROUTE_HUNTER_API_KEY`
+ist der Hunter die einzige mögliche Chatroute. Beide Werte sind erforderlich.
+Unvollständige oder ausgefallene Hunter-Konfigurationen nutzen weder LiteLLM
+noch direkte Provider als Ersatz; die strukturierte LiteLLM-Route bleibt dann
+deaktiviert. Das Dashboard ruft nur den Katalogstatus ab und kennzeichnet ihn
+als Metadaten, nicht als Live-Modellnachweis. Ein Hunter-Chat muss eine
+Free-Only-Antwort mit bestätigter kostenloser Route liefern.

@@ -26,6 +26,7 @@ type API struct { Router Router; Token string; githubHTTP *http.Client; gateway 
 var errUnavailable = errors.New("all configured routes unavailable")
 
 func configured() []Provider {
+ if central, selected := centralProvider(); selected { if central.Name == "" { return nil }; return []Provider{central} }
  options := []struct{name, model, endpoint, key string}{
   {"Groq", env("GROQ_MODEL", "llama-3.3-70b-versatile"), "https://api.groq.com/openai/v1/chat/completions", os.Getenv("GROQ_API_KEY")},
   {"OpenRouter", env("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"), "https://openrouter.ai/api/v1/chat/completions", os.Getenv("OPENROUTER_API_KEY")},
@@ -48,6 +49,11 @@ func isLoopback(host string) bool { return strings.EqualFold(host,"localhost") |
 func env(k, fallback string) string { if v := os.Getenv(k); v != "" { return v }; return fallback }
 func New() *API {
  a:=&API{Token:os.Getenv("NEXUSFORGE_ACCESS_TOKEN")}
+ // A Hunter selection is exclusive, including invalid or incomplete settings.
+ if central, selected:=centralProvider();selected {
+  if central.Name!="" { a.Router=Router{Providers:[]Provider{central},Client:&http.Client{Timeout:25*time.Second}} }
+  return a
+ }
  if raw:=os.Getenv("LITELLM_BASE_URL");raw!="" {
   a.gateway=configuredLiteGateway(raw,os.Getenv("LITELLM_MASTER_KEY"),env("LITELLM_MODEL_ALIAS","fast-free"),os.Getenv("NEXUSFORGE_ALLOW_REMOTE_LLM")=="true")
   if a.gateway!=nil {
@@ -69,6 +75,11 @@ func (a *API) Handler() http.Handler {
    "evidence":"configuration_only",
    "configured_route_count":len(a.Router.Providers),
   })
+ }))
+ mux.HandleFunc("GET /api/hunter/capabilities", a.protected(func(w http.ResponseWriter,r *http.Request){
+  w.Header().Set("Cache-Control","no-store")
+  if a.Token=="" { reply(w,503,map[string]string{"error":"Hunter status requires a server access token"});return }
+  reply(w,200,a.Router.Capabilities(r.Context()))
  }))
  mux.HandleFunc("POST /api/chat", a.protected(a.chat))
  mux.HandleFunc("POST /api/llm/chat/completions", a.gatewayChat)
@@ -119,7 +130,12 @@ func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,erro
   req,err:=http.NewRequestWithContext(ctx,http.MethodPost,p.Endpoint,bytes.NewReader(reqbody));if err!=nil {continue}
   if p.Key != "" { req.Header.Set("Authorization","Bearer "+p.Key) }
   req.Header.Set("Content-Type","application/json")
+  if p.Name==hunterName { req.Header.Set("X-Route-Hunter-Free-Only","1") }
   resp,err:=strictClient.Do(req);if err!=nil {continue}
+  if p.Name==hunterName && (resp.Header.Get("X-Route-Hunter-Cost-Tier")!="free" ||
+   (resp.Header.Get("X-Route-Hunter-Stage")!="1" && resp.Header.Get("X-Route-Hunter-Stage")!="2")) {
+   resp.Body.Close();continue
+  }
   limited:=io.LimitReader(resp.Body,1<<20); data,readErr:=io.ReadAll(limited);resp.Body.Close()
   if readErr!=nil || resp.StatusCode!=200 {continue}
   var parsed struct { Choices []struct { Message struct { Content string `json:"content"` } `json:"message"` } `json:"choices"` }
