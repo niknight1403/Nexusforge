@@ -112,7 +112,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 71 | Beim Tabwechsel wird eine laufende Kandidatenanalyse abgebrochen, ohne die gespeicherte Prompt-Vorschau zu löschen. Chromium prüft den Netzwerkabbruch, die Meldung bei Rückkehr und eine erfolgreich wiederholte Analyse. |
 
-Der **nächste** Sprint überprüft die zugängliche Zustandsanzeige der Kandidatenanalyse. Die restliche Reihenfolge
+| 72 | Die Kandidatenanalyse hat einen benannten Ergebnisbereich, einen zugeordneten Status und einen maschinenlesbaren Ladezustand. Chromium prüft den Zustand während der Anfrage und nach Abbruch, Zeitlimit und Erfolg. |
+
+Der **nächste** Sprint prüft ein Zeitlimit für die separate Manifest-Analyse. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

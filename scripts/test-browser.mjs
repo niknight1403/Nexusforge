@@ -726,6 +726,8 @@ try {
     finally{oldCandidateDone()}
   };
   await page.route(candidatesPath,delayedCandidate);
+  assert.equal(await page.getByRole('region',{name:'Ergebnisse der Kandidatenanalyse'}).getAttribute('id'),'matchResults');
+  assert.equal(await el('findMatches').getAttribute('aria-describedby'),'matchStatus');
   await el('matchNeed').selectOption(candidateNeed);
   const oldSent=page.waitForRequest(request=>needOf(request)===candidateNeed);
   const oldCanceled=page.waitForEvent('requestfailed',{predicate:request=>needOf(request)===candidateNeed});
@@ -733,15 +735,18 @@ try {
     await el('findMatches').click();
     await oldSent;
     assert.equal(await el('findMatches').isDisabled(),true);
+    assert.equal(await el('matchResults').getAttribute('aria-busy'),'true');
     await el('matchNeed').selectOption(blueprint.category);
     await oldCanceled;
     assert.equal(await el('findMatches').isEnabled(),true);
+    assert.equal(await el('matchResults').getAttribute('aria-busy'),'false');
     await el('findMatches').click();
     await statusText('matchStatus','1 Untersuchungskandidat');
   }finally{releaseCandidate()}
   await oldCandidate;
   await page.unroute(candidatesPath,delayedCandidate);
   await statusText('matchStatus','1 Untersuchungskandidat');
+  assert.equal(await el('matchResults').getAttribute('aria-busy'),'false');
   console.log('PASS Chromium localhost: changing the integration need cancels the stale candidate request');
   for(const changed of [{source:'fixture/other'},{target:blueprint.source},{category:'tool-integration'},
       {revision:'c'.repeat(40)},{evidence:[{...blueprint.evidence[0],category:'tool-integration'}]}]){
@@ -796,6 +801,7 @@ try {
     await aborted;
     await el('matchStatus').filter({hasText:'Zeitlimit der Kandidatenanalyse erreicht'}).waitFor();
     assert.equal(await el('findMatches').isEnabled(),true);
+    assert.equal(await el('matchResults').getAttribute('aria-busy'),'false');
     assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
   }finally{releaseTimeout();if(reachedTimeoutRoute)await routeSettled;await page.unroute(candidatesPath,slowCandidate);await page.clock.resume()}
   await el('findMatches').click();
