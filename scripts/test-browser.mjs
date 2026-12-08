@@ -161,7 +161,7 @@ try {
   await el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'}).click();
   assert.equal((await lookup).status(),200);
   await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
-  assert.match(await el('roadmapReceipt-'+id).textContent(),/Keine Ausführung/);
+  assert.match(await el('roadmapReceipt-'+id).textContent(),/Keine Ausführung oder Live-Abnahme bestätigt/);
   const downloadWait=page.waitForEvent('download');
   await exportReceipt.click();
   const checkedDownload=await downloadWait;
@@ -194,14 +194,145 @@ try {
   await rm(unreadablePath);
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  const roadmapListUrl=origin+'/api/ecosystem/roadmap';
+  async function expectRoadmapLoadAbort(interrupt){
+    let release,done,sawRoute=false;
+    const held=new Promise(resolve=>{release=resolve});
+    const finished=new Promise(resolve=>{done=resolve});
+    const block=async route=>{sawRoute=true;try{await held;await route.fulfill({json:{tasks:[]}})}catch{}finally{done()}};
+    await page.route(roadmapListUrl,block);
+    try{
+      const started=page.waitForRequest(request=>request.url()===roadmapListUrl);
+      await el('refreshRoadmap').click();
+      await started;
+      await statusText('roadmapStatus','Lade Aufgaben');
+      assert.equal(await el('roadmapList').getAttribute('aria-busy'),'true');
+      const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===roadmapListUrl});
+      await interrupt();
+      await aborted;
+      await page.locator('#refreshRoadmap:enabled').waitFor({state:'attached'});
+      assert.equal(await el('roadmapList').getAttribute('aria-busy'),null);
+      assert.equal(await el('refreshRoadmap').isEnabled(),true);
+    }finally{release();if(sawRoute)await finished;await page.unroute(roadmapListUrl,block)}
+  }
+  await expectRoadmapLoadAbort(()=>el('hubTab').click());
+  await el('matchTab').click();
+  await statusText('roadmapStatus','Abruf abgebrochen. Letzter geladener Stand sichtbar.');
+  assert.equal(await el('roadmapList').locator('article').count(),1);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  assert.equal(await el('exportPrompt').inputValue(),blueprint.prompt);
+  await expectRoadmapLoadAbort(()=>el('token').fill('changed-list-token'));
+  await statusText('roadmapStatus','Zugriff geändert');
+  assert.equal(await el('roadmapList').locator('article').count(),0);
+  assert.equal(await el('exportPrompt').inputValue(),'');
+  assert.equal(await el('handoffChat').isEnabled(),false);
+  await el('token').fill(token);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await page.clock.install();
+  await expectRoadmapLoadAbort(()=>page.clock.fastForward(10001));
+  await statusText('roadmapStatus','Zeitlimit beim Laden erreicht. Letzter geladener Stand sichtbar.');
+  assert.equal(await el('roadmapList').locator('article').count(),1);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  let unblockReceipt,finishReceipt,sawHeldReceipt=false;
+  const receiptHeld=new Promise(resolve=>{unblockReceipt=resolve});
+  const receiptFinished=new Promise(resolve=>{finishReceipt=resolve});
+  const stallReceipt=async route=>{sawHeldReceipt=true;try{await receiptHeld;await route.fulfill({json:JSON.parse(taskJson)})}catch{}finally{finishReceipt()}};
+  await page.route(receiptPath,stallReceipt);
+  const timedReceiptButton=el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'});
+  try{
+    const received=page.waitForRequest(request=>request.url()===receiptPath);
+    await timedReceiptButton.click();
+    await received;
+    const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===receiptPath});
+    await page.clock.fastForward(10001);
+    await aborted;
+    await statusText('roadmapReceipt-'+id,'Zeitlimit der Speicherprüfung erreicht. Kein Beleg.');
+    assert.equal(await timedReceiptButton.isEnabled(),true);
+    assert.equal(await exportReceipt.isVisible(),false);
+    await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  }finally{unblockReceipt();if(sawHeldReceipt)await receiptFinished;await page.unroute(receiptPath,stallReceipt)}
+  await timedReceiptButton.click();
+  await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
+  assert.equal(await exportReceipt.isVisible(),true);
+  const secondBlueprint={...blueprint,target:'fixture/second'};
+  const secondID=createHash('sha256').update([secondBlueprint.source,secondBlueprint.target,secondBlueprint.revision,secondBlueprint.category].join('\n')).digest('hex');
+  const secondPath=join(storage,'roadmap',secondID+'.json');
+  await writeFile(secondPath,JSON.stringify({...JSON.parse(taskJson),id:secondID,blueprint:secondBlueprint}),{mode:0o600});
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  const firstAccessibleCard=el('roadmapList').getByRole('article',{name:'fixture/source → fixture/target'});
+  const secondAccessibleCard=el('roadmapList').getByRole('article',{name:'fixture/source → fixture/second'});
+  assert.equal(await firstAccessibleCard.count(),1);
+  assert.equal(await secondAccessibleCard.count(),1);
+  const ariaDescription=await secondAccessibleCard.evaluate(article=>article.getAttribute('aria-describedby').split(' ')
+    .map(id=>document.getElementById(id).textContent).join(' '));
+  assert.match(ariaDescription,/planned · event-stream-queue/);
+  assert.match(ariaDescription,new RegExp(blueprint.revision));
+  const cardOf=taskID=>taskID===id?firstAccessibleCard:secondAccessibleCard;
+  const firstCheck=cardOf(id).getByRole('button',{name:'Speicherbeleg prüfen'});
+  let releaseFirst,finishFirst;
+  const firstHeld=new Promise(resolve=>{releaseFirst=resolve});
+  const firstFinished=new Promise(resolve=>{finishFirst=resolve});
+  const slowFirst=async route=>{try{await firstHeld;await route.fulfill({json:JSON.parse(taskJson)})}catch{}finally{finishFirst()}};
+  await page.route(receiptPath,slowFirst);
+  const firstStarted=page.waitForRequest(request=>request.url()===receiptPath);
+  const firstAborted=page.waitForEvent('requestfailed',{predicate:request=>request.url()===receiptPath});
+  try{
+    await firstCheck.click();
+    await firstStarted;
+    await cardOf(secondID).getByRole('button',{name:'Speicherbeleg prüfen'}).click();
+    await firstAborted;
+    await statusText('roadmapReceipt-'+id,'Prüfung abgebrochen. Kein Beleg.');
+    await statusText('roadmapReceipt-'+secondID,'Speicherung bestätigt');
+    assert.equal(await firstCheck.isEnabled(),true);
+    assert.equal(await cardOf(id).getByRole('button',{name:'Prüfbeleg als JSON speichern'}).isVisible(),false);
+    assert.equal(await cardOf(secondID).getByRole('button',{name:'Prüfbeleg als JSON speichern'}).isVisible(),true);
+  }finally{releaseFirst();await firstFinished;await page.unroute(receiptPath,slowFirst);await rm(secondPath)}
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await writeFile(taskPath, '{}');
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 503);
   await statusText('roadmapStatus', 'Letzter geladener Stand sichtbar');
   await statusText('roadmapList', blueprint.revision);
+  const checkReceipt=el('roadmapList').getByRole('button',{name:'Speicherbeleg prüfen'});
+  await checkReceipt.click();
+  await statusText('roadmapReceipt-'+id,'Speicherprüfung derzeit nicht verfügbar. Kein Beleg.');
+  assert.equal(await exportReceipt.isVisible(),false);
+  assert.equal(await checkReceipt.isEnabled(),true);
+  await rm(taskPath);
+  await checkReceipt.click();
+  await statusText('roadmapReceipt-'+id,'Auftrag nicht mehr im Speicher gefunden.');
+  assert.equal(await exportReceipt.isVisible(),false);
   await writeFile(taskPath, taskJson);
+  await writeFile(taskPath,JSON.stringify({...JSON.parse(taskJson),created_at:'2026-01-02T00:00:00Z'}));
+  await checkReceipt.click();
+  await statusText('roadmapReceipt-'+id,'Der Speicherstand hat sich geändert. Aufgaben erneut laden.');
+  assert.equal(await exportReceipt.isVisible(),false);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await checkReceipt.click();
+  await statusText('roadmapReceipt-'+id,'Speicherung bestätigt');
+  assert.equal(await exportReceipt.isVisible(),true);
+  await writeFile(taskPath,taskJson);
   await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 200);
   await statusText('roadmapStatus', '1 gespeicherte Aufgaben');
   assert.equal(await el('roadmapList').locator('article').count(), 1);
+
+  await el('roadmapList').getByRole('button',{name:'Gespeicherten Prompt öffnen'}).click();
+  const invalidReceiptHeader=route=>route.continue({headers:{...route.request().headers(),'x-nexusforge-token':'invalid-local-test-token'}});
+  await page.route(receiptPath,invalidReceiptHeader);
+  try{
+    await expectRoadmapLoadAbort(async()=>{
+      await checkReceipt.focus();
+      const denied=page.waitForResponse(response=>response.url()===receiptPath);
+      await page.keyboard.press('Enter');
+      assert.equal((await denied).status(),401);
+    });
+    await statusText('roadmapStatus','Zugriff verweigert');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'token');
+    assert.equal(await el('roadmapList').locator('article').count(),0);
+    assert.equal(await el('exportPrompt').inputValue(),'');
+    assert.equal(await el('handoffChat').isEnabled(),false);
+  }finally{await page.unroute(receiptPath,invalidReceiptHeader)}
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
 
   await el('roadmapList').getByRole('button', { name: 'Gespeicherten Prompt öffnen' }).click();
   assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
@@ -286,13 +417,14 @@ try {
     candidateRequests++;
     return route.fulfill({json:candidatesBody});
   });
-  let postStatus = 200, postBody = JSON.parse(taskJson), posts = 0;
+  let postStatus = 200, postBody = JSON.parse(taskJson), posts = 0, listGets=0, heldPost=null;
   await page.route(roadmapPath, async route => {
-    if (route.request().method() !== 'POST') return route.fallback();
+    if (route.request().method() !== 'POST') {listGets++;return route.fallback()}
     posts++;
     assert.deepEqual(route.request().postDataJSON(), {
       source: blueprint.source, target: blueprint.target, need: blueprint.category, revision: blueprint.revision,
     });
+    if(heldPost)await heldPost;
     await route.fulfill({status: postStatus, json: postBody});
   });
   await el('hubTab').click();
@@ -566,6 +698,24 @@ try {
   await statusText('roadmapSaveStatus','Auftrag gespeichert: '+id.slice(0,12));
   assert.equal(posts,7);
   assert.equal(await el('roadmapRetry').isHidden(),true);
+  await page.locator('#refreshRoadmap:enabled').waitFor({state:'attached'});
+  const oldListGets=listGets;
+  let releasePost;
+  heldPost=new Promise(resolve=>{releasePost=resolve});
+  const whileVisible=page.waitForRequest(request=>request.url()===roadmapPath&&request.method()==='POST');
+  try{
+    await save.click();
+    await whileVisible;
+    await el('hubTab').click();
+    releasePost();
+    await statusText('roadmapStatus','Auftrag gespeichert. Aufgaben neu laden.');
+    assert.equal(posts,8);
+    assert.equal(listGets,oldListGets);
+  }finally{releasePost();heldPost=null}
+  await el('matchTab').click();
+  assert.equal(await el('roadmapList').locator('article').count(),1);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  assert.equal(listGets,oldListGets+1);
   await el('hubTab').click();
   inventoryStatus=401;
   await clickApi('syncRepos', '/api/ecosystem/repositories', 401);
@@ -581,8 +731,18 @@ try {
   assert.equal(await el('exportPrompt').inputValue(), blueprint.prompt);
   await stopApp();
   await startApp(randomBytes(32).toString('hex'));
-  await clickApi('refreshRoadmap', '/api/ecosystem/roadmap', 401);
+  await el('refreshRoadmap').focus();
+  const startupDenied=page.waitForResponse(response=>response.url()===roadmapPath);
+  await page.keyboard.press('Enter');
+  assert.equal((await startupDenied).status(),401);
   await statusText('roadmapStatus', 'Zugriff verweigert');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'token');
+  await el('roadmapSearch').focus();
+  const backgroundDenied=page.waitForResponse(response=>response.url()===roadmapPath);
+  await el('refreshRoadmap').evaluate(e=>e.click());
+  assert.equal((await backgroundDenied).status(),401);
+  await page.locator('#refreshRoadmap:enabled').waitFor({state:'attached'});
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'roadmapSearch');
   assert.equal(await el('roadmapList').textContent(), '');
   assert.equal(await el('exportPrompt').inputValue(), '');
   assert.equal(await el('roadmapSaveStatus').textContent(), '');

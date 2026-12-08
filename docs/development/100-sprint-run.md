@@ -62,7 +62,31 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 46 | Der private Neustartnachweis liest nur den exakten Auftrag und vergleicht weiterhin dessen gesamten Hash. Lokale HTTP-/Subprozess-Tests prüfen 503 für die übrige Liste, abweichenden Inhalt, falsche ID und fehlenden Auftrag ohne Wiederanlage. |
 
-Der **nächste** Sprint hält fehlgeschlagene oder unterbrochene lokale Prüfungen im Bedienhinweis klar von tatsächlichen Live-Belegen getrennt. Die restliche Reihenfolge
+| 47 | Der Browser unterscheidet beim Speicherbeleg einen fehlenden Auftrag von nicht verfügbarem Speicher und weist bestätigte Speicherung nicht als Live-Abnahme aus. Chromium prüft echte 404/503 am lokalen Go-Dienst und einen gesperrten Download. |
+
+| 48 | Startet eine zweite Einzelprüfung, wird die vorige sichtbar abgebrochen und wieder bedienbar. Der Browser-Test hält die erste Antwort zurück, bestätigt den Netzwerkabbruch und lässt nur den zweiten Nachweis zum Export zu. |
+
+| 49 | Ein gültiger Einzelbeleg mit abweichender Erstellzeit verlangt einen Listenabgleich, statt einen veralteten Datensatz zu bestätigen. Chromium tauscht den Zeitstempel im realen lokalen Speicher aus und prüft Sperre und Wiederfreigabe. |
+
+| 50 | Ein verweigerter Einzelbeleg leert private Kartendaten und vorherige Prompt-Exporte und führt den Fokus nach Tastaturaktivierung zum Zugriffsfeld zurück. Chromium prüft echten HTTP 401 am lokalen Server und die Wiederherstellung mit gültigem Zugriff. |
+
+| 51 | Beim Verlassen der Roadmap endet ein laufender Listenabruf sofort. Der letzte gültige Stand bleibt bis zum erneuten Laden sichtbar. Chromium bestätigt Netzwerkabbruch, Rückkehr zur Liste und echten erneuten Abruf. |
+
+| 52 | Der Zugriffstokenwechsel beendet laufende Listenabrufe und leert Liste, Prompt und Übergabe. Chromium hält die alte Antwort zurück, prüft den echten Netzwerkabbruch und lädt danach den autorisierten Stand neu. |
+
+| 53 | Eine verweigerte Roadmap-Aktion bricht beim Leeren privater Daten zusätzlich laufende Listenabrufe ab. Chromium koppelt einen echten 401-Einzelbeleg mit einer zurückgehaltenen Liste und prüft, dass nur ein neuer autorisierter Abruf wieder Daten zeigt. |
+
+| 54 | Der Roadmap-Listenabruf bricht nach zehn Sekunden ohne vollständige Antwort ab. Chromium stellt die Browseruhr gezielt weiter, bestätigt echten Netzwerkabbruch, erhaltene Altdaten und erfolgreichen erneuten Abruf. |
+
+| 55 | Die Einzelprüfung bricht nach zehn Sekunden ohne vollständige Antwort ab, ohne einen Beleg freizugeben oder den Listenstatus zu ändern. Chromium prüft den Netzwerkabbruch und eine nachfolgende echte erfolgreiche Einzelprüfung. |
+
+| 56 | Verweigert der Server einen per Tastatur gestarteten Listenabruf, landet der Fokus am Tokenfeld. Eine abgewiesene Hintergrundaktualisierung stiehlt keinen fremden Fokus. Chromium prüft beide echten 401-Antworten nach Serverneustart. |
+
+| 57 | Eine nach Tabwechsel bestätigte Speicherung bleibt bestätigt, löst aber keinen versteckten Listenabruf aus. Chromium hält die POST-Bestätigung zurück, zählt die Netzwerkanfragen und prüft das bewusste Nachladen beim Zurückkehren. |
+
+| 58 | Roadmap-Karten haben einen zugänglichen Projektnamen, Kontext zu Status und Revision sowie kontextbezogene Aktionsbeschreibungen. Chromium findet zwei ähnliche Karten über ihre berechneten zugänglichen Namen und prüft ihre Beschreibungen. |
+
+Der **nächste** Sprint prüft die Rückkehr zum passenden Bedienelement nach einer Roadmap-Listenaktualisierung. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

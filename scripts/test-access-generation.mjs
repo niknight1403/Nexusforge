@@ -11,6 +11,11 @@ assert.ok(resetStart >= 0 && resetEnd > resetStart);
 const hunterStart = ui.indexOf("let hunterCatalogRequest=");
 const hunterEnd = ui.indexOf("async function refreshHunterCatalog", hunterStart);
 assert.ok(hunterStart >= 0 && hunterEnd > hunterStart);
+const accessStart = ui.indexOf("function clearRoadmapAccess()");
+const accessEnd = ui.indexOf("function validRoadmapTimestamp", accessStart);
+const loadStart = ui.indexOf("let roadmapLoadController=");
+const loadEnd = ui.indexOf("async function loadRoadmap", loadStart);
+assert.ok(accessStart >= 0 && accessEnd > accessStart && loadStart >= 0 && loadEnd > loadStart);
 const firstInput = ui.indexOf("$('token').addEventListener('input'");
 const lastInput = ui.indexOf("\n</script>", firstInput);
 assert.ok(first >= 0 && last > first && firstInput >= 0 && lastInput > firstInput);
@@ -28,17 +33,19 @@ const context = vm.createContext({
   renderNetwork() {}, renderRepos() {},
   fetch: () => new Promise(resolve => inflight.push(resolve)),
 });
-vm.runInContext(ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(hunterStart,hunterEnd) + ui.slice(firstInput,lastInput), context);
+vm.runInContext(ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(accessStart,accessEnd) + ui.slice(loadStart,loadEnd) + ui.slice(hunterStart,hunterEnd) + ui.slice(firstInput,lastInput), context);
 
 function setToken(token) {
   $("token").value = token;
   $("token").input();
 }
-vm.runInContext('pendingRoadmapSave={sample:true}', context);
+vm.runInContext('pendingRoadmapSave={sample:true}; roadmapLoadController={abort(){ this.called=true }}; globalThis.previousRoadmapLoad=roadmapLoadController', context);
 $("roadmapRetry").hidden = false;
 setToken("first");
 assert.equal($("roadmapRetry").hidden, true);
 assert.equal(vm.runInContext('pendingRoadmapSave', context), null);
+assert.equal(vm.runInContext('roadmapLoadController', context), null);
+assert.equal(vm.runInContext('previousRoadmapLoad.called', context), true);
 const old = $("connect").onclick();
 setToken("second");
 setToken("first");
