@@ -50,7 +50,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 40 | Eine Speicherbestätigung gilt nur für die angefragte Quelle, das Ziel, die Kategorie und die gepinnte Revision. Chromium erhält HTTP 200 für einen anderen Commit, meldet keine Speicherung und bestätigt erst die passende Wiederholungsantwort. |
 
-Der **nächste** Sprint macht den Abruf eines bereits gespeicherten einzelnen Auftrags unabhängig von einer vollständigen Roadmap-Liste. Die restliche Reihenfolge
+| 41 | Autorisierte Einzelabfrage liefert den unveränderten Auftrag, auch wenn ein fremder Listeneintrag beschädigt ist. Go prüft Authentifizierung, Fehlerschlüssel, nicht vorhandene/beeinträchtigte Datensätze, Symlinks und den nicht zwischenspeicherbaren Beleg. |
+
+Der **nächste** Sprint bindet die Einzelprüfung an eine vorhandene Roadmap-Karte im Browser an. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

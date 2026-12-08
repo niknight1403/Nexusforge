@@ -64,6 +64,7 @@ func (a *API) Handler() http.Handler {
  mux.HandleFunc("GET /api/ecosystem/scan", a.protected(a.scanRepository))
  mux.HandleFunc("GET /api/ecosystem/candidates", a.protected(a.integrationCandidates))
  mux.HandleFunc("GET /api/ecosystem/roadmap", a.protected(a.listRoadmap))
+ mux.HandleFunc("GET /api/ecosystem/roadmap/{id}", a.protected(a.getRoadmapTask))
  mux.HandleFunc("POST /api/ecosystem/roadmap", a.protected(a.acceptRoadmap))
  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request){
   w.Header().Set("X-Content-Type-Options", "nosniff")
