@@ -8,6 +8,7 @@ import (
  "errors"
  "fmt"
  "io"
+ "log"
  "net/http"
  "net"
  "net/url"
@@ -113,11 +114,44 @@ func (r Router) Chat(ctx context.Context, messages []Message) (ChatResponse,erro
  return ChatResponse{},fmt.Errorf("%w (%d configured)",errUnavailable,len(r.Providers))
 }
 func reply(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
+const shutdownGrace = 8 * time.Second
+
 func Listen(addr string) error {
+ return ListenContext(context.Background(),addr)
+}
+
+// ListenContext closes the listener and drains active requests on shutdown.
+func ListenContext(ctx context.Context,addr string) error {
  a:=New()
  host, _, err := net.SplitHostPort(addr)
  if err != nil { return fmt.Errorf("invalid bind address: %w",err) }
  if a.Token == "" && !isLoopback(host) { return errors.New("NEXUSFORGE_ACCESS_TOKEN is mandatory for non-loopback binding") }
+ if ctx.Err()!=nil { return nil }
+ listener,err:=net.Listen("tcp",addr)
+ if err!=nil { return err }
+ log.Printf("NexusForge listening at %s",listener.Addr())
  srv:=&http.Server{Addr:addr,Handler:a.Handler(),ReadHeaderTimeout:10*time.Second,IdleTimeout:60*time.Second}
- return srv.ListenAndServe()
+ return serveUntilCanceled(ctx,srv,listener,shutdownGrace)
+}
+
+func serveUntilCanceled(ctx context.Context,srv *http.Server,listener net.Listener,grace time.Duration) error {
+ done:=make(chan error,1)
+ go func(){done<-srv.Serve(listener)}()
+ select {
+ case err:=<-done:
+  if errors.Is(err,http.ErrServerClosed){return nil}
+  return err
+ case <-ctx.Done():
+  // The cancel signal closes the listener, but is not the requests' deadline.
+  drain,cancel:=context.WithTimeout(context.Background(),grace)
+  defer cancel()
+  if err:=srv.Shutdown(drain);err!=nil{
+   _=srv.Close()
+   <-done
+   return fmt.Errorf("graceful shutdown: %w",err)
+  }
+  err:=<-done
+  if errors.Is(err,http.ErrServerClosed){return nil}
+  return err
+ }
 }

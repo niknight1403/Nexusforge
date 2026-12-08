@@ -38,6 +38,7 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 30 | Browser übernimmt nur ein Projektinventar mit gültiger Abrufzeit und eindeutigen IDs und Namen. Drei fehlerhafte HTTP-200-Antworten lassen den alten Stand sichtbar; Chromium bestätigt, dass keine Teilansicht entsteht. |
 | 31 | Wechsel oder Ablehnung des Zugriffstokens entfernt alte Suchbegriffe aus Hub und Graph. Chromium lädt ein Inventar einer neuen Testsitzung ohne Filter der alten Sitzung. |
 | 32 | Projekt-Hub rendert höchstens 50 Karten, sucht aber im vollständigen Inventar. Chromium prüft Seitennavigation zu Projekt 201, Fokus und Suche nach einem Branch außerhalb der ersten Seite. |
+| 33 | Bei SIGINT/SIGTERM nimmt der Go-Dienst keine neuen Verbindungen an und gibt laufenden Anfragen bis zu acht Sekunden. Loopback-Tests belegen abgeschlossenes HTTP 200 und erzwungenen Abbruch am Zeitlimit. |
 
 Der **nächste** Sprint prüft die Ordnung und Wiederaufrufbarkeit gespeicherter Roadmap-Aufgaben. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
