@@ -384,6 +384,23 @@ $('roadmapNext').onclick=()=>changeRoadmapPage(1);
 function clearRoadmapAccess(){
  resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
 }
+function validRoadmapResponse(data){
+ if(!Array.isArray(data?.tasks)||data.tasks.length>1000)return false;
+ const seen=new Set(), text=v=>typeof v==='string'&&v.trim().length>0;
+ const repo=v=>text(v)&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(v)&&v.split('/').every(p=>p!=='.'&&p!=='..');
+ for(const t of data.tasks){
+  const b=t?.blueprint;
+  if(typeof t?.id!=='string'||!/^[a-f0-9]{64}$/.test(t.id)||seen.has(t.id)||t.status!=='planned'
+    ||typeof t.created_at!=='string'||!Number.isFinite(Date.parse(t.created_at))
+    ||!repo(b?.source)||!repo(b.target)||b.source.toLowerCase()===b.target.toLowerCase()
+    ||!text(b.category)||/[\r\n]/.test(b.category)||typeof b.revision!=='string'||!/^[a-f0-9]{40}$/.test(b.revision)
+    ||b.status!=='investigation-required'||!text(b.prompt)||!Array.isArray(b.evidence)||b.evidence.length===0
+    ||!b.evidence.every(e=>text(e?.path)&&text(e.dependency)&&e.category===b.category)
+    ||(b.steps!=null&&(!Array.isArray(b.steps)||!b.steps.every(text))))return false;
+  seen.add(t.id);
+ }
+ return true;
+}
 async function loadRoadmap(){
  const btn=$('refreshRoadmap'), list=$('roadmapList'), status=$('roadmapStatus');
  if(btn.disabled)return;
@@ -391,7 +408,7 @@ async function loadRoadmap(){
  try{
   const d=await request('/api/ecosystem/roadmap');
   if(gen!==roadmapGeneration)return;
-  if(!Array.isArray(d?.tasks)||d.tasks.length>1000||!d.tasks.every(t=>typeof t?.blueprint?.prompt==='string'))
+  if(!validRoadmapResponse(d))
    throw Error('Ungültige Roadmap-Antwort');
   roadmapTasks=d.tasks;renderRoadmap();
   status.textContent=d.tasks.length===0?'Noch keine gespeicherten Aufgaben.':d.tasks.length+' gespeicherte Aufgaben';

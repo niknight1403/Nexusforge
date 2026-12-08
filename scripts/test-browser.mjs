@@ -187,6 +187,24 @@ try {
   await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
   await statusText('roadmapStatus','1 gespeicherte Aufgaben');
   console.log('PASS Chromium localhost: real roadmap is searchable across pages, with at most 20 cards');
+  const savedTask=JSON.parse(taskJson), poison={...savedTask,id:'b'.repeat(64),created_at:'invalid date',
+    blueprint:{...blueprint,target:'fixture/not-a-real-record'}};
+  const invalidList=url=>url.origin===origin&&url.pathname==='/api/ecosystem/roadmap';
+  let taskFixture=[savedTask,poison];
+  await page.route(invalidList,route=>route.fulfill({json:{tasks:taskFixture}}));
+  for(const tasks of [taskFixture,[savedTask,savedTask],[savedTask,{...poison,created_at:savedTask.created_at,
+      blueprint:{...poison.blueprint,revision:'unpinned'}}]]){
+    taskFixture=tasks;
+    await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+    await statusText('roadmapStatus','Letzter geladener Stand sichtbar');
+    assert.equal(await el('roadmapList').locator('article').count(),1);
+    assert.doesNotMatch(await el('roadmapList').textContent(),/not-a-real-record/);
+  }
+  await page.unroute(invalidList);
+  await clickApi('refreshRoadmap','/api/ecosystem/roadmap',200);
+  await statusText('roadmapStatus','1 gespeicherte Aufgaben');
+  console.log('PASS Chromium localhost: malformed HTTP 200 roadmap lists never replace good cached state');
+
 
   // Explicit local HTTP fixtures for GitHub candidate and POST responses;
   // the failed refresh below still comes from the real Go storage handler.

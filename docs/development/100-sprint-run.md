@@ -46,7 +46,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 38 | Der Browser bietet für nicht bestätigte Roadmap-Speicherungen eine explizite Wiederholung mit unverändertem Auftrag. Chromium prüft den identischen POST nach einer geänderten Auswahl und dass Ablehnungen keinen Wiederholungsbutton zeigen. |
 
-Der **nächste** Sprint prüft vollständige Roadmap-Antworten, bevor die Anzeige aktualisiert wird. Die restliche Reihenfolge
+| 39 | Die Roadmap ersetzt den letzten verifizierten Anzeigestand nur bei vollständig gültiger Antwort. Chromium prüft HTTP 200 mit ungültigem Zeitstempel, doppelter ID oder ungepinnter Revision sowie die anschließende Wiederherstellung. |
+
+Der **nächste** Sprint verknüpft die Speicherbestätigung mit der tatsächlich angeforderten Quellrevision. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
