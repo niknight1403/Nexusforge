@@ -94,8 +94,8 @@ function refreshNetworkLanguages(){
  if([...select.options].some(o=>o.value===previous))select.value=previous;
 }
 function svgEl(tag,attrs){const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el}
-function focusRepo(r){selectedRepo=r;renderNetwork()}
-function renderNetwork(){
+function focusRepo(r,control){selectedRepo=r;renderNetwork(document.activeElement===control?control:null)}
+function renderNetwork(previousControl=null){
  const svg=$('networkCanvas'),list=$('networkList'),filter=$('networkLanguage').value;
  svg.replaceChildren();list.replaceChildren();svg.hidden=networkListMode;list.hidden=!networkListMode;
  const all=repositories.filter(r=>!filter||language(r)===filter);
@@ -107,7 +107,8 @@ function renderNetwork(){
  const groups=[...new Set(visible.map(language))].sort();
  const scene=svgEl('g',{});
  const n=groups.length,columns=Math.max(1,Math.ceil(Math.sqrt(n))),rows=Math.max(1,Math.ceil(n/columns)),cellW=640/columns,cellH=480/rows;
- let focusX=320,focusY=240;
+ let focusX=320,focusY=240,replacement=null;
+ const restoreSelectionFocus=previousControl!==null;
  groups.forEach((lang,i)=>{
   const cx=(i%columns+.5)*cellW,cy=(Math.floor(i/columns)+.5)*cellH,color=palette[i%palette.length],members=visible.filter(r=>language(r)===lang);
   const orbit=Math.max(12,Math.min(cellW,cellH)*.34);
@@ -117,13 +118,15 @@ function renderNetwork(){
    const a=2*Math.PI*j/members.length,radial=members.length>12?orbit*(.5+.5*(j%3)/2):orbit,x=cx+Math.cos(a)*radial,y=cy+Math.sin(a)*radial*.7;
    const active=selectedRepo&&selectedRepo.id===r.id;
    if(active){focusX=x;focusY=y}
-   const node=svgEl('g',{role:'button',tabindex:'0','aria-label':r.full_name,opacity:selectedRepo&&!active?'.4':'1'});
+   const node=svgEl('g',{role:'button',tabindex:'0','aria-label':r.full_name,'aria-pressed':String(Boolean(active)),opacity:selectedRepo&&!active?'.4':'1'});
    const title=svgEl('title',{});title.textContent=r.full_name;node.append(title,svgEl('circle',{cx:x,cy:y,r:active?9:5,fill:color,stroke:active?'#fff':color,'stroke-width':active?2:1}));
-   node.addEventListener('click',()=>focusRepo(r));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusRepo(r)}});scene.append(node);
-   const button=document.createElement('button');button.textContent=r.full_name;button.onclick=()=>focusRepo(r);list.append(button);
+   node.addEventListener('click',()=>focusRepo(r,node));node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusRepo(r,node)}});scene.append(node);
+   const button=document.createElement('button');button.textContent=r.full_name;button.setAttribute('aria-pressed',String(Boolean(active)));button.onclick=()=>focusRepo(r,button);list.append(button);
+   if(active&&restoreSelectionFocus)replacement=networkListMode?button:node;
   });
  });
  svg.setAttribute('viewBox',[Math.max(0,Math.min(640-640/networkZoom,focusX-320/networkZoom)),Math.max(0,Math.min(480-480/networkZoom,focusY-240/networkZoom)),640/networkZoom,480/networkZoom].join(' '));svg.append(scene);
+ replacement?.focus({preventScroll:true});
 }
 $('networkLanguage').onchange=()=>{selectedRepo=null;renderNetwork()};
 $('zoomIn').onclick=()=>{networkZoom=Math.min(4,networkZoom*1.25);renderNetwork()};

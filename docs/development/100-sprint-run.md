@@ -32,7 +32,9 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 
 | 17 | Speicherbestätigung und Listenstatus getrennt; volle Roadmap, veralteter Kandidat und unbestätigter Versuch bekommen eigene Rückmeldungen. Chromium prüft POST-Antworten mit HTTP-Fixtures und echten GET-Fehler des lokalen Go-Dienstes. |
 
-Der **nächste** Sprint prüft die mobile Bedienbarkeit des Projektgraphen und priorisiert einen belegten Fehler. Die restliche Reihenfolge
+| 18 | Projektgraph und Listenalternative behalten bei Tastaturaktivierung den Fokus und markieren das gewählte Projekt. Chromium bei 390 px prüft Enter, Leertaste, Tab-Reihenfolge und sichtbare Projektdetails. |
+
+Der **nächste** Sprint macht Projekte jenseits der Diagrammgrenze in der Liste erreichbar. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 
