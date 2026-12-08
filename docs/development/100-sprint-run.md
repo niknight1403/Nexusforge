@@ -14,11 +14,10 @@ Arbeitsbranch: `integration/sprint-loop-100`.
 | 5 | Roadmap-Aufgabe überlebt das Ende und den Neustart des HTTP-Prozesses. Zwei getrennte Loopback-Prozesse lesen dieselbe gespeicherte ID, Erstellzeit und Aufgabe. |
 | 6 | Bestätigte Roadmap-Einträge synchronisieren Datei und Verzeichnis; eine ungewisse Speicherung kann ohne Duplikate erneut versucht werden. Roadmap-Tests lokal grün. |
 | 7 | Android zeigt HTTP- und Netzwerkfehler bei Hauptnavigation an; ein nachlaufendes Ende überschreibt den Fehler nicht. Zustandsregression auf Java und Quellkompilation gegen lokale Android-API-Stubs bestanden. |
+| 8 | Modellkatalog kennzeichnet Konfiguration statt Live-Bereitschaft; ein Test belegt, dass die Abfrage weder Inferenz aufruft noch Endpunkte oder Schlüssel ausgibt. |
 
-Der **nächste** Sprint trennt Prozess-Liveness von Modellkonfiguration und Modellantworten.
-Danach folgen Datenlimit und
-parallele Roadmap-Zugriffe, klare Trennung von Liveness und Provider-Bereitschaft,
-isolierter Browser-Abnahmepfad und Betriebsdokumentation. Die restliche Reihenfolge
+Der **nächste** Sprint klärt das Datenlimit und die Schreibkoordination der Roadmap.
+Danach folgen der isolierte Browser-Abnahmepfad und Betriebsdokumentation. Die restliche Reihenfolge
 entsteht aus bestätigtem Bedarf; erledigt heißt eine tatsächlich implementierte und
 geprüfte Änderung, nicht ein abgehakter Plan.
 

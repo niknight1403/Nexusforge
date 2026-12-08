@@ -7,7 +7,7 @@ const indexHTML = `<!doctype html>
 const $=id=>document.getElementById(id), messages=[];
 $('token').value=sessionStorage.getItem('nf-token')||'';
 async function request(path,body){let token=$('token').value;sessionStorage.setItem('nf-token',token);const res=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-NexusForge-Token':token},body:body?JSON.stringify(body):undefined});const json=await res.json();if(!res.ok)throw Error(json.error||'HTTP '+res.status);if(token!==$('token').value)throw Error('Zugriffstoken wurde geändert');return json}
-$('connect').onclick=async()=>{try{const d=await request('/api/providers');$('status').textContent=d.providers.length?d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine API-Schlüssel eingerichtet';}catch(e){$('status').textContent=e.message}};
+$('connect').onclick=async()=>{try{const d=await request('/api/providers');$('status').textContent=d.providers.length?'Konfiguriert, noch nicht live geprüft: '+d.providers.map(x=>x.name+' ('+x.model+')').join(' → '):'Keine Modellroute konfiguriert';}catch(e){$('status').textContent=e.message}};
 // Keep the full on-screen conversation, but send only a contiguous suffix
 // of complete exchanges that fits both server limits.
 function chatPayload(value){

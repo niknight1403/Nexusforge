@@ -63,3 +63,27 @@ func TestProviderRedirectIsNotFollowed(t *testing.T) {
  if err!=nil || result.Provider!="allowed" || result.Content!="ok" {t.Fatalf("fallback not served: %v",err)}
  if client.CheckRedirect!=nil {t.Fatal("borrowed HTTP client policy was changed")}
 }
+
+func TestProviderListDoesNotClaimOrProbeReadiness(t *testing.T) {
+ client:=&http.Client{Transport:roadmapTransport(func(*http.Request)(*http.Response,error){
+  t.Fatal("listing providers must not call inference")
+  return nil,nil
+ })}
+ api:=&API{Token:"fixture-ui",Router:Router{Client:client,Providers:[]Provider{
+  {Name:"Fixture",Model:"fixture-model",Endpoint:"http://127.0.0.1:11111",Key:"fixture-private"},
+ }}}
+ req:=httptest.NewRequest(http.MethodGet,"/api/providers",nil)
+ req.Header.Set("X-NexusForge-Token","fixture-ui")
+ w:=httptest.NewRecorder()
+ api.Handler().ServeHTTP(w,req)
+ var got struct{
+  Evidence string `json:"evidence"`
+  Count int `json:"configured_route_count"`
+  Providers []map[string]string `json:"providers"`
+ }
+ if w.Code!=http.StatusOK || json.Unmarshal(w.Body.Bytes(),&got)!=nil || got.Evidence!="configuration_only" ||
+  got.Count!=1 || len(got.Providers)!=1 || got.Providers[0]["model"]!="fixture-model" ||
+  strings.Contains(w.Body.String(),"fixture-private") || strings.Contains(w.Body.String(),"127.0.0.1") {
+  t.Fatal("provider listing did not return configuration-only evidence")
+ }
+}
