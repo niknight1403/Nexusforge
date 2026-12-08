@@ -282,3 +282,12 @@ nicht als gültiges Paar verglichen.
 Der Vergleich verwendet nur die Sitzung im Browser: keine zusätzliche
 GitHub-Abfrage, Schreibaktion, Kompatibilitätszusage oder automatische
 Integration.
+
+### WP-06: Vergleich lokal herunterladen
+
+Wähle im Projekt-Hub zwei gültige Befunde und klicke **Vergleich als JSON
+herunterladen** im Browser. Die Datei enthält nur dieses Projektpaar, die
+beiden Commit-IDs, Prüfversion und Abdeckung sowie die nach Gruppen sortierten
+bekannten Hinweise. Unbekannte Hinweise werden gezählt, aber nicht exportiert.
+Die Datei kann private Projektnamen enthalten; es findet kein Upload statt.
+Ein Export ist kein Kompatibilitäts- oder Integrationsnachweis.

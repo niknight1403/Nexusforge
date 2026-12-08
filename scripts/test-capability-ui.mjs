@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
@@ -49,7 +50,7 @@ try{
    if(mode==='denied')return deliver({},401);
    if(mode==='delayed'){pending();await new Promise(ok=>{release=ok})}
    const category='api-interface';
-   return deliver({schemaVersion:'1.0.0',parserVersion:mode==='parser-change'?'2':'1',status:go?'valid':'partial',configsRead:2,configsSkipped:go?0:1,cacheHit:go,
+   return deliver({schemaVersion:'1.0.0',parserVersion:mode==='parser-change'?'2':'1',status:go?'valid':'partial',configsRead:2,configsSkipped:go?0:1,cacheHit:go,unexpectedAccessToken:token,
     configSignals:[go?'ci-go-toolchain':'ci-node-toolchain','<img src=x onerror=alert(1)>'],
     repo:{id:name,revision:(go?'a':'b').repeat(40),stack:[go?'Go':'Expo'],entrypoints:['App.tsx'],
      capabilities:[category],dependencyEvidence:[{path:'package.json',dependency:'@trpc/server',category}],
@@ -84,6 +85,8 @@ try{
   await el('capCompareA').selectOption('fixture/go');
   await el('capCompareB').selectOption('fixture/go');
   await wait('capCompareStatus','verschiedene Projekte');
+  const exportButton=el('capCompareExport');
+  assert.equal(await exportButton.isDisabled(),true);
   await el('capCompareB').selectOption('fixture/expo');
   await wait('capCompareStatus','unvollständig');
   const compare=el('capCompareResults');
@@ -94,9 +97,30 @@ try{
   await group('Nur bei fixture/go beobachtet').getByText('Konfiguration · Go in CI',{exact:true}).waitFor();
   await group('Nur bei fixture/expo beobachtet').getByText('Konfiguration · Node in CI',{exact:true}).waitFor();
   assert.equal(await compare.locator('img').count(),0);
+  const download=async()=>{
+   const [file]=await Promise.all([page.waitForEvent('download'),exportButton.click()]);
+   assert.equal(file.suggestedFilename(),'nexusforge-capability-vergleich.json');
+   assert.equal(await file.failure(),null);
+   return readFile(await file.path(),'utf8');
+  };
+  const raw=await download();
+  assert.equal(raw,await download(),'unchanged comparison yields identical export bytes');
+  assert.equal(raw.includes(token),false);
+  assert.equal(raw.includes('<img'),false);
+  assert.deepEqual(JSON.parse(raw),{
+   schemaVersion:'1.0.0',kind:'nexusforge-capability-comparison',parserVersion:'1',
+   left:{repository:'fixture/go',revision:'a'.repeat(40),coverage:'valid',configsRead:2,configsSkipped:0},
+   right:{repository:'fixture/expo',revision:'b'.repeat(40),coverage:'partial',configsRead:2,configsSkipped:1},
+   shared:{items:[{type:'dependency',id:'@trpc/server',category:'api-interface'},{type:'capability',id:'api-interface'}],omitted:1},
+   leftOnly:{items:[{type:'configuration',id:'ci-go-toolchain'},{type:'stack',id:'Go'}],omitted:0},
+   rightOnly:{items:[{type:'configuration',id:'ci-node-toolchain'},{type:'stack',id:'Expo'}],omitted:0},
+   limitation:'Nicht beobachtet heißt nicht, dass die Fähigkeit fehlt. Die Befunde prüfen keine Kompatibilität.'
+  });
+  assert.deepEqual(await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),[width,width]);
   assert.equal(scans,beforeCompare);
   assert.equal(matched,0);
   mode='parser-change';await scan('fixture/expo');await wait('capCompareStatus','Unterschiedliche Prüfregeln');
+  assert.equal(await exportButton.isDisabled(),true);
   assert.equal(await compare.locator('section').count(),0);
   mode='normal';await scan('fixture/expo');await wait('capCompareStatus','unvollständig');
   await el('capabilityStack').selectOption('Expo');
@@ -112,6 +136,7 @@ try{
   await el('capabilitySearch').fill('');
   mode='blocked';await scan('fixture/go');await wait('capabilityStatus','Kontingent erreicht');
   await wait('capCompareStatus','abgewählt');
+  assert.equal(await exportButton.isDisabled(),true);
   assert.equal(await el('capCompareA').inputValue(),'');
   assert.equal(await compare.locator('section').count(),0);
   await el('capabilityState').selectOption('stale');
@@ -137,10 +162,11 @@ try{
   assert.equal(await el('capabilityPanel').isHidden(),true);
   assert.equal(await el('capabilityResults').locator('article').count(),0);
   assert.equal(await el('capCompareB').inputValue(),'');
+  assert.equal(await exportButton.isDisabled(),true);
   assert.equal(await compare.locator('section').count(),0);
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
   await context.close();
-  console.log('PASS capability review at '+width+'px: cache, partial, filters, manual handoff, comparison and parser-version checks, auth reset, stale and canceled states');
+  console.log('PASS capability review at '+width+'px: cache, partial, filters, manual handoff, comparison, local JSON download and parser-version checks, auth reset, stale and canceled states');
  }
 } finally {
  release?.();await browser?.close();
