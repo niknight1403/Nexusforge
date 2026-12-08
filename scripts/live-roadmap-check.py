@@ -79,7 +79,10 @@ def main():
 
     if args.verify_receipt:
         receipt = read_receipt(args.verify_receipt)
-        check(task_receipt(saved_task(call, receipt["id"])) == receipt, "Previously saved task differs")
+        # Probe only the receipt's exact task, not inventory or unrelated stored plans.
+        # read_receipt has already restricted the ID to 64 lowercase hex characters.
+        task = call("/api/ecosystem/roadmap/" + receipt["id"])
+        check(isinstance(task, dict) and task_receipt(task) == receipt, "Previously saved task differs")
         print("PASS: persisted task matches the pre-replacement receipt without rediscovery or recreation")
         return
 

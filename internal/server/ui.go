@@ -93,7 +93,7 @@ $('send').onclick=async()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;}
-function selectTab(tab){$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+function selectTab(tab){if(tab!=='match'&&!$('matchPanel').hidden)renderRoadmap();$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
@@ -358,6 +358,46 @@ $('handoffChat').onclick=()=>{if(!$('exportPrompt').value)return;if($('prompt').
 
 let roadmapGeneration=0, accessGeneration=0, roadmapTasks=null, roadmapPage=0;
 const roadmapPageSize=20;
+let roadmapReceiptRequest=null;
+function resetRoadmapReceipt(){
+ roadmapReceiptRequest?.abort();roadmapReceiptRequest=null;
+}
+function downloadRoadmapReceipt(task){
+ const b=task.blueprint;
+ const bundle={schema:'nexusforge-roadmap-receipt/v1',id:task.id,status:task.status,created_at:task.created_at,
+  source:b.source,target:b.target,category:b.category,revision:b.revision,evidence:'stored-task-only'};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(bundle,null,2)+'\n'],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='nexusforge-beleg-'+task.id.slice(0,12)+'.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function verifyRoadmapReceipt(task,button,status,exportButton){
+ if(button.disabled)return;
+ resetRoadmapReceipt();
+ const controller=new AbortController(), accessGen=accessGeneration;
+ roadmapReceiptRequest=controller;button.disabled=true;
+ const current=()=>accessGen===accessGeneration&&roadmapReceiptRequest===controller&&status.isConnected;
+ exportButton.hidden=true;exportButton.onclick=null;
+ status.textContent='Prüfe einzelnen Beleg …';
+ try{
+  const result=await request('/api/ecosystem/roadmap/'+encodeURIComponent(task.id),undefined,controller.signal);
+  if(!current())return;
+  if(!validRoadmapResponse({tasks:[result]})||result.id!==task.id||
+    result.blueprint.source!==task.blueprint.source||result.blueprint.target!==task.blueprint.target||
+    result.blueprint.category!==task.blueprint.category||result.blueprint.revision!==task.blueprint.revision)
+   throw Error('Ungültiger Beleg');
+  status.textContent='Speicherung bestätigt · '+result.id.slice(0,12)+'. Keine Ausführung.';
+  exportButton.onclick=()=>{if(accessGen===accessGeneration&&exportButton.isConnected)downloadRoadmapReceipt(result)};
+  exportButton.hidden=false;
+ }catch(e){
+  if(!current())return;
+  if(e.status===401||e.status===403){clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff verweigert. Prüfe den Server-Zugriffstoken.'}
+  else status.textContent=e.status===404?'Auftrag nicht mehr im Speicher gefunden.':'Beleg konnte nicht verifiziert werden.';
+ }finally{
+  if(current())roadmapReceiptRequest=null;
+  button.disabled=false;
+ }
+}
+
 let roadmapSaveRequest=null, pendingRoadmapSave=null;
 function resetRoadmapSave(){
  roadmapSaveRequest?.abort();roadmapSaveRequest=null;pendingRoadmapSave=null;
@@ -397,6 +437,7 @@ async function saveRoadmap(payload,button){
 $('roadmapRetry').onclick=()=>{if(pendingRoadmapSave)saveRoadmap(pendingRoadmapSave,$('roadmapRetry'))};
 
 function renderRoadmap(){
+ resetRoadmapReceipt();
  const list=$('roadmapList'),query=$('roadmapSearch').value.trim().toLowerCase();
  const matches=(roadmapTasks||[]).filter(t=>[t.blueprint.source,t.blueprint.target,t.blueprint.category,t.blueprint.revision,t.id]
    .some(v=>typeof v==='string'&&v.toLowerCase().includes(query)));
@@ -404,7 +445,7 @@ function renderRoadmap(){
  roadmapPage=Math.min(roadmapPage,last);
  const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
  const next=document.createDocumentFragment();
- for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};card.append(title,meta,revision,button);next.append(card)}
+ for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.onclick=()=>{$('exportPrompt').value=b.prompt;$('copyPrompt').disabled=false;$('handoffChat').disabled=false;$('exportStatus').textContent='Gespeicherter Auftrag ausgewählt.'};const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
  list.replaceChildren(next);
  $('roadmapPages').hidden=last===0;
  $('roadmapPrevious').disabled=roadmapPage===0;$('roadmapNext').disabled=roadmapPage===last;
@@ -424,6 +465,15 @@ $('roadmapNext').onclick=()=>changeRoadmapPage(1);
 function clearRoadmapAccess(){
  resetRoadmapSave();resetRoadmapList();$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';$('roadmapSaveStatus').textContent='';
 }
+function validRoadmapTimestamp(value){
+ if(typeof value!=='string')return false;
+ const match=/^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+ if(!match||!Number.isFinite(Date.parse(value)))return false;
+ const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]);
+ const feb=y%4===0&&(y%100!==0||y%400===0)?29:28;
+ const end=[31,feb,31,30,31,30,31,31,30,31,30,31][m-1];
+ return y>0&&d>=1&&d<=end;
+}
 function validRoadmapResponse(data){
  if(!Array.isArray(data?.tasks)||data.tasks.length>1000)return false;
  const seen=new Set(), text=v=>typeof v==='string'&&v.trim().length>0;
@@ -431,7 +481,7 @@ function validRoadmapResponse(data){
  for(const t of data.tasks){
   const b=t?.blueprint;
   if(typeof t?.id!=='string'||!/^[a-f0-9]{64}$/.test(t.id)||seen.has(t.id)||t.status!=='planned'
-    ||typeof t.created_at!=='string'||!Number.isFinite(Date.parse(t.created_at))
+    ||!validRoadmapTimestamp(t.created_at)
     ||!repo(b?.source)||!repo(b.target)||b.source.toLowerCase()===b.target.toLowerCase()
     ||!text(b.category)||/[\r\n]/.test(b.category)||typeof b.revision!=='string'||!/^[a-f0-9]{40}$/.test(b.revision)
     ||b.status!=='investigation-required'||!text(b.prompt)||!Array.isArray(b.evidence)||b.evidence.length===0
