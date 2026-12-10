@@ -1,0 +1,19 @@
+name: Production HTTPS health verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify HTTPS health twice
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2; do
+            curl --fail --silent --show-error --proto '=https' --connect-timeout 20 --max-time 120 --retry 2 --output "$RUNNER_TEMP/health-$attempt.json" https://nexusforge-xs1n.onrender.com/healthz
+            test -s "$RUNNER_TEMP/health-$attempt.json"
+            sha256sum "$RUNNER_TEMP/health-$attempt.json"
+          done
