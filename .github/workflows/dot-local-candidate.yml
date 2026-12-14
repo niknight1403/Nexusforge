@@ -1,0 +1,48 @@
+name: DOT isolated local Go candidate
+on:
+  pull_request:
+    paths:
+      - 'cmd/nexus-change/**'
+      - 'internal/ecosystem/change*.go'
+      - 'scripts/dot_stage_go.py'
+      - 'scripts/dot-verify-go-candidate.sh'
+      - 'scripts/test-isolated-go-runner.sh'
+      - '.github/workflows/dot-local-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build a local scratch image from the runner toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          ctx="$(mktemp -d)"
+          mkdir -p "$ctx/go"
+          cp -a "$(go env GOROOT)/." "$ctx/go/"
+          printf 'FROM scratch\nCOPY go/ /go/\n' > "$ctx/Dockerfile"
+          docker build --network none --pull=false --iidfile "$RUNNER_TEMP/nexus-go-image" "$ctx"
+          rm -rf "$ctx"
+          go build -o "$RUNNER_TEMP/nexus-change" ./cmd/nexus-change
+      - name: Prove a real passing and failing isolated Go candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_RUNNER_EVIDENCE_OUT="$RUNNER_TEMP/nexus-go-evidence.json"
+          bash scripts/test-isolated-go-runner.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-go-candidate-evidence
+          path: ${{ runner.temp }}/nexus-go-evidence.json
+          if-no-files-found: error
+          retention-days: 7
