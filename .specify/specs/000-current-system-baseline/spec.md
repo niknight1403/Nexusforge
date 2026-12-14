@@ -35,3 +35,8 @@ exporting paths or inferring feature absence.
 
 GitHub inventory errors distinguish the local access token from the configured
 GitHub credential. Only fixed diagnostic codes are emitted for upstream failures.
+
+The nexus-scan CLI also supports a separately versioned private GitHub batch
+export using explicit repository or owner selection and the read-only inventory.
+Remote partial coverage stays visible and failed scans preserve existing output.
+The original local checkout export and single-repository API contracts remain.

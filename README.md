@@ -302,3 +302,25 @@ nicht sicher auszuschließen. Alte Berichte ohne Aufschlüsselung zeigen
 „Gründe nicht verfügbar“. JSON 1.1.0 ergänzt je Projekt `configOmissions`
 mit Zählern oder `null` für Altberichte. Die API liefert die Zähler additiv.
 Dieser Scan prüft weder die gesamte Codebasis noch laufende Systeme.
+
+### WP-01: Mehrere GitHub-Repositories direkt exportieren
+
+Mit einem lesenden, auf die gewünschten Repositories begrenzten
+`NEXUSFORGE_GITHUB_TOKEN` (alternativ `GITHUB_TOKEN`) in der Umgebung:
+
+```sh
+go run ./cmd/nexus-scan -repo owner/repo-a -repo owner/repo-b
+go run ./cmd/nexus-scan -owner owner
+```
+
+Der direkte Export nutzt dasselbe autorisierte Inventar und denselben
+revisionsgebundenen GitHub-Graph wie der Hub. Er ist auf 200 ausgewählte
+Repositories und standardmäßig 20 Minuten begrenzt. `-timeout` und `-out`
+können angepasst werden. Owner- und einzelne Repo-Auswahl sind alternativ;
+lokale Checkouts werden weiterhin über den ursprünglichen Befehl exportiert.
+Der neue private Standardpfad ist `data/nexus-github-graph.json`. Das Format
+`nexusforge-github-graph` enthält die einzelnen vorhandenen Graph-Befunde samt
+Teilabdeckung und einer Zusammenfassung. Es ersetzt nicht das lokale
+Graph-Schema. Fehler oder fehlende Sichtbarkeit ersetzen keine vorhandene
+Ausgabedatei. Teilabdeckung bleibt ausdrücklich sichtbar. Keine Zugangsdaten,
+Remote-Schreibaktionen, LLM-Aufrufe oder Laufzeit-Funktionsnachweise.
