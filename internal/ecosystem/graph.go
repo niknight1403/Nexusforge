@@ -312,16 +312,23 @@ func ExportGraph(ctx context.Context, output string, inputs []GraphInput) (Graph
 	if err != nil {
 		return Graph{}, err
 	}
-	if err := ctx.Err(); err != nil {
+	if err := writePrivateGraph(ctx, output, g); err != nil {
 		return Graph{}, err
+	}
+	return g, nil
+}
+
+func writePrivateGraph(ctx context.Context, output string, g any) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	parent := filepath.Dir(output)
 	if err := os.MkdirAll(parent, 0700); err != nil {
-		return Graph{}, errors.New("cannot create graph directory")
+		return errors.New("cannot create graph directory")
 	}
 	f, err := os.CreateTemp(parent, ".nexus-graph-*")
 	if err != nil {
-		return Graph{}, errors.New("cannot open temporary graph")
+		return errors.New("cannot open temporary graph")
 	}
 	defer os.Remove(f.Name())
 	enc := json.NewEncoder(f)
@@ -331,13 +338,13 @@ func ExportGraph(ctx context.Context, output string, inputs []GraphInput) (Graph
 	}
 	closeErr := f.Close()
 	if err != nil || closeErr != nil {
-		return Graph{}, errors.New("cannot write graph")
+		return errors.New("cannot write graph")
 	}
 	if err = ctx.Err(); err != nil {
-		return Graph{}, err
+		return err
 	}
 	if err = os.Rename(f.Name(), output); err != nil {
-		return Graph{}, errors.New("cannot publish graph")
+		return errors.New("cannot publish graph")
 	}
-	return g, nil
+	return nil
 }
