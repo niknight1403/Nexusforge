@@ -85,3 +85,20 @@ func TestGraphFailurePreservesOutput(t *testing.T) {
 		t.Fatal("duplicate id accepted")
 	}
 }
+
+func TestGraphNestedAndroidPaths(t *testing.T) {
+	dir := graphFixture(t, map[string]string{
+		"android/app/build.gradle.kts": "",
+		"android/build.gradle": "",
+		"android/app/src/main/AndroidManifest.xml": "",
+	})
+	g, err := BuildGraph(context.Background(), []GraphInput{{"test/Android", dir}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := g.Repos[0]
+	if !reflect.DeepEqual(r.Stack, []string{"Gradle", "Gradle Kotlin DSL"}) ||
+		!reflect.DeepEqual(r.Entrypoints, []string{"android/app/src/main/AndroidManifest.xml"}) {
+		t.Fatalf("nested Android evidence missing: %+v", r)
+	}
+}

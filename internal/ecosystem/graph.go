@@ -96,7 +96,7 @@ var graphEntrypoints = map[string]bool{
 	"src/index.ts": true, "index.js": true, "index.html": true, "App.tsx": true,
 	"app/_layout.tsx": true, "main.py": true, "app.py": true, "src/main.rs": true,
 	"lib/main.dart": true, "android-app/app/src/main/AndroidManifest.xml": true,
-	"app/src/main/AndroidManifest.xml": true, "manage.py": true,
+	"app/src/main/AndroidManifest.xml": true, "android/app/src/main/AndroidManifest.xml": true, "manage.py": true,
 }
 
 func scanGraphRepo(ctx context.Context, in GraphInput) (GraphRepo, error) {
@@ -200,9 +200,9 @@ func analyzeGraphRepo(id, revision string, entries []graphEntry, read func(graph
 			stacks["Flutter"] = true
 		case "Dockerfile", "compose.yaml", "docker-compose.yml":
 			caps["container-config"] = true
-		case "app/build.gradle.kts", "android-app/app/build.gradle.kts", "build.gradle.kts":
+		case "app/build.gradle.kts", "android-app/app/build.gradle.kts", "android/app/build.gradle.kts", "android/build.gradle.kts", "build.gradle.kts":
 			stacks["Gradle Kotlin DSL"] = true
-		case "app/build.gradle", "android-app/app/build.gradle", "build.gradle":
+		case "app/build.gradle", "android-app/app/build.gradle", "android/app/build.gradle", "android/build.gradle", "build.gradle":
 			stacks["Gradle"] = true
 		case "package.json":
 			if !revisionPattern.MatchString(entry.SHA) {

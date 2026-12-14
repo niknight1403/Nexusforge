@@ -48,5 +48,6 @@ __pycache__/
 
 # Local repository inventory (may contain private identifiers)
 /data/nexus-graph.json
+/data/.nexus-graph-*
 /node_modules/
 /dist/
