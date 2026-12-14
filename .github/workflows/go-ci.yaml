@@ -17,6 +17,13 @@ jobs:
           go-version-file: go.mod
       - run: go test -race ./...
       - run: go vet ./...
+      - name: Checkout capability graph smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          graph="$RUNNER_TEMP/nexus-graph.json"
+          go run ./cmd/nexus-scan -out "$graph" "niknight1403/Nexusforge=$PWD"
+          python3 -c 'import json,sys; g=json.load(open(sys.argv[1])); assert g["schemaVersion"] == "1.0.0"; assert len(g["repos"]) == 1; assert g["repos"][0]["revision"] == sys.argv[2]; assert "dependencyEvidence" in g["repos"][0]; assert "capabilities" in g["summary"]' "$graph" "$(git rev-parse HEAD)"
       - name: Run offline browser logic and roadmap receipt regressions
         shell: bash
         run: |
