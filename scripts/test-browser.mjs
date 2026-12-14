@@ -138,14 +138,20 @@ try {
   assert.doesNotMatch(JSON.stringify(providers), /127\.0\.0\.1|"endpoint"|"key"/);
   await statusText('status', 'Konfiguriert, noch nicht live geprüft');
 
-  for (const [tab, panel] of [
-    ['matchTab', 'matchPanel'], ['networkTab', 'networkPanel'], ['chatTab', 'chatPanel'], ['hubTab', 'projectHub'],
-  ]) {
-    await el(tab).click();
-    assert.equal(await el(tab).getAttribute('aria-pressed'), 'true');
-    assert.equal(await el(panel).isVisible(), true);
-    const geometry = await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]);
-    assert.deepEqual(geometry, [390, 390], tab + ' must not produce horizontal overflow');
+  assert.equal(await page.getByRole('heading', { name: 'NexusForge', exact: true }).count(), 1);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const [tab, panel] of [
+      ['matchTab', 'matchPanel'], ['networkTab', 'networkPanel'], ['chatTab', 'chatPanel'], ['hubTab', 'projectHub'],
+    ]) {
+      await el(tab).click();
+      assert.equal(await el(tab).getAttribute('aria-pressed'), 'true');
+      assert.equal(await el(panel).isVisible(), true);
+      const geometry = await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth]);
+      assert.deepEqual(geometry, [width, width], tab + ' must not produce horizontal overflow');
+      const bounds = await el(tab).boundingBox();
+      assert.ok(bounds && bounds.height >= 44 && bounds.width >= 44, tab + ' must keep a usable touch target');
+    }
   }
 
   await el('matchTab').click();
