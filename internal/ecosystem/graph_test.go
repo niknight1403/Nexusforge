@@ -102,3 +102,39 @@ func TestGraphNestedAndroidPaths(t *testing.T) {
 		t.Fatalf("nested Android evidence missing: %+v", r)
 	}
 }
+
+func TestGraphRoutingEvidenceIsStaticAndRedacted(t *testing.T) {
+	dir := graphFixture(t, map[string]string{
+		"compose.litellm.yaml": "private-fixture-config",
+		"config/litellm/config.yaml": "private-fixture-config",
+		"package.json": `{"dependencies":{"openai":"https://must-not-appear.invalid/path"}}`,
+	})
+	out := filepath.Join(t.TempDir(), "graph.json")
+	g, err := ExportGraph(context.Background(), out, []GraphInput{{"test/Router", dir}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := g.Repos[0]
+	if !reflect.DeepEqual(r.Capabilities, []string{"llm-routing"}) ||
+		!reflect.DeepEqual(r.Evidence, []Evidence{{Path: "package.json", Dependency: "openai", Category: "llm-routing"}}) ||
+		g.Summary.Capabilities["llm-routing"] != 1 {
+		t.Fatalf("unexpected routing evidence: %+v", r)
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil || bytes.Contains(raw, []byte("private-fixture-config")) ||
+		bytes.Contains(raw, []byte("must-not-appear")) {
+		t.Fatal("private configuration or dependency version leaked")
+	}
+}
+
+func TestGraphRoutingConfigPathOnly(t *testing.T) {
+	dir := graphFixture(t, map[string]string{"compose.litellm.yaml": "not a verified route"})
+	g, err := BuildGraph(context.Background(), []GraphInput{{"test/Config", dir}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(g.Repos[0].Capabilities, []string{"llm-routing"}) ||
+		len(g.Repos[0].Evidence) != 0 {
+		t.Fatal("configuration path was not separated from dependency evidence")
+	}
+}

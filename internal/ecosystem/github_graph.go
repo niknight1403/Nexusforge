@@ -22,7 +22,7 @@ import (
 	"unicode/utf8"
 )
 
-const graphParserVersion = "2"
+const graphParserVersion = "3"
 const graphSchemaVersion = "1.0.0"
 const graphConfigLimit = 12
 

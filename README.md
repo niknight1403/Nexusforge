@@ -324,3 +324,8 @@ Teilabdeckung und einer Zusammenfassung. Es ersetzt nicht das lokale
 Graph-Schema. Fehler oder fehlende Sichtbarkeit ersetzen keine vorhandene
 Ausgabedatei. Teilabdeckung bleibt ausdrücklich sichtbar. Keine Zugangsdaten,
 Remote-Schreibaktionen, LLM-Aufrufe oder Laufzeit-Funktionsnachweise.
+
+Der Graph erkennt außerdem die festen LiteLLM-Konfigurationspfade als statischen
+Routing-Hinweis sowie bekannte OpenAI-/OpenRouter-Abhängigkeiten. Pfadindikatoren
+sind keine Abhängigkeitsbelege und beweisen keine funktionierende Modellroute.
+Die Parser-Version 3 invalidiert frühere GitHub-Graph-Caches.
