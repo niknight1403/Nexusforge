@@ -62,7 +62,7 @@ func (b *limitedGraphOutput) Write(p []byte) (int, error) {
 }
 
 func graphGit(ctx context.Context, dir string, limit int, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-pager", "--no-replace-objects", "-C", dir}, args...)...)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-pager", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", dir}, args...)...)
 	for _, v := range os.Environ() {
 		if !strings.HasPrefix(v, "GIT_") {
 			cmd.Env = append(cmd.Env, v)
@@ -200,6 +200,9 @@ func analyzeGraphRepo(id, revision string, entries []graphEntry, read func(graph
 			stacks["Flutter"] = true
 		case "Dockerfile", "compose.yaml", "docker-compose.yml":
 			caps["container-config"] = true
+		case "compose.litellm.yaml", "config/litellm/config.yaml":
+			// Fixed configuration paths are static signals, not proof of a live route.
+			caps["llm-routing"] = true
 		case "app/build.gradle.kts", "android-app/app/build.gradle.kts", "android/app/build.gradle.kts", "android/build.gradle.kts", "build.gradle.kts":
 			stacks["Gradle Kotlin DSL"] = true
 		case "app/build.gradle", "android-app/app/build.gradle", "android/app/build.gradle", "android/build.gradle", "build.gradle":
@@ -255,6 +258,7 @@ func graphPackageEvidence(data []byte, base []Evidence) []Evidence {
 	_ = json.Unmarshal(data, &p) // The shared analyzer already validated this structure.
 	for dep, category := range map[string]string{
 		"openrouter": "llm-routing", "@openrouter/sdk": "llm-routing", "ollama": "llm-routing",
+		"openai": "llm-routing", "@openrouter/ai-sdk-provider": "llm-routing",
 		"pg": "postgres-db", "postgres": "postgres-db", "readable-stream": "event-stream",
 	} {
 		if _, ok := p.Dependencies[dep]; ok {
