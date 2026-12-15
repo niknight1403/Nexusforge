@@ -48,15 +48,26 @@ timeout 15s python3 -B "$script_dir/dot_stage_go.py" "$source_dir" "$revision" "
 )
 # No inherited environment, project credentials, home directory or Docker
 # socket enter the guest. Logs from candidate code are never published.
-if ! timeout 120s docker --host "$endpoint" run --name "$name" --rm --pull=never --init \
+status=0
+timeout 120s docker --host "$endpoint" run --name "$name" --rm --pull=never --init \
   --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
   --user 65532:65532 --pids-limit 96 --memory 768m --cpus 1 --log-driver none \
   --tmpfs /tmp:rw,nosuid,nodev,size=256m --workdir /work \
   --mount "type=bind,src=$work/stage,dst=/work,readonly,bind-recursive=readonly" \
   -e HOME=/tmp -e TMPDIR=/tmp -e GOCACHE=/tmp/go-cache -e GOPATH=/tmp/go \
   -e GOENV=off -e GOTOOLCHAIN=local -e GOPROXY=off -e GOSUMDB=off -e CGO_ENABLED=0 \
-  --entrypoint /go/bin/go "$image" test -p=2 -timeout=40s ./... >/dev/null 2>&1; then
-  echo 'Isolated Go test failed or runtime unavailable; no success receipt written.' >&2
+  --entrypoint /go/bin/go "$image" test -p=2 -timeout=40s ./... >/dev/null 2>&1 || status=$?
+if (( status != 0 )); then
+  # Only fixed categories and numeric status; never emit Docker or test logs.
+  case "$status" in
+    1) reason=go_test_or_build_failed ;;
+    124) reason=wall_clock_limit ;;
+    125) reason=container_setup_failed ;;
+    126|127) reason=go_entrypoint_unavailable ;;
+    137) reason=container_killed ;;
+    *) reason=runtime_or_test_failed ;;
+  esac
+  printf 'Isolated test not verified: %s (status %d). No success receipt written.\n' "$reason" "$status" >&2
   exit 1
 fi
 python3 - "$work/prepared.json" "$image" <<'PY'

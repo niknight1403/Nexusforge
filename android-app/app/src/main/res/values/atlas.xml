@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="atlas_canvas">#0B0E16</color>
+    <color name="atlas_surface">#131A28</color>
+    <color name="atlas_raised">#1B2435</color>
+    <color name="atlas_accent">#A9F5E1</color>
+    <color name="atlas_ink">#F3F5FC</color>
+    <color name="atlas_muted">#B3BFD3</color>
+    <style name="Theme.NexusForge" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/atlas_canvas</item>
+        <item name="android:statusBarColor">@color/atlas_canvas</item>
+        <item name="android:navigationBarColor">@color/atlas_canvas</item>
+        <item name="android:colorAccent">@color/atlas_accent</item>
+        <item name="android:colorBackground">@color/atlas_canvas</item>
+        <item name="android:textColorPrimary">@color/atlas_ink</item>
+        <item name="android:textColorSecondary">@color/atlas_muted</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

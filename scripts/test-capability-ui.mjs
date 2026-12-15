@@ -62,7 +62,12 @@ try{
   page.setDefaultTimeout(5000);
   const el=id=>page.locator('#'+id);
   const card=name=>el('capabilityResults').locator('article').filter({has:page.getByRole('heading',{name,exact:true})});
-  const scan=name=>page.getByRole('button',{name:'Capability-Befunde für '+name}).click();
+  const scan=async name=>{
+    const row=el('repoList').locator('article').filter({has:page.getByText(name,{exact:true})});
+    const details=row.locator('details');
+    if(!await details.evaluate(node=>node.open))await row.locator('summary').click();
+    await row.getByRole('button',{name:'Capability-Befunde für '+name}).click();
+  };
   const wait=(id,value)=>el(id).getByText(value,{exact:false}).waitFor();
   await page.goto(origin);
   await el('token').fill(token);await el('syncRepos').click();

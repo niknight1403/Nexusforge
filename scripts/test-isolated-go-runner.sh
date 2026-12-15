@@ -45,10 +45,11 @@ assert r["state"] == "isolated_go_test_passed" and r["tests_executed"] is True
 assert r["network"] == "none" and r["publish_allowed"] is False
 PY
 printf '{"revision":"%s","edits":[{"path":"sample.go","before":"return 1","after":"return 3"}]}\n' "$rev" > rejected.json
-if bash "$root/dot-verify-go-candidate.sh" "$work" rejected.json "$tool" "$image" > invalid-receipt.json; then
+if bash "$root/dot-verify-go-candidate.sh" "$work" rejected.json "$tool" "$image" > invalid-receipt.json 2> invalid-diagnostic.txt; then
   echo 'Broken candidate unexpectedly passed.' >&2; exit 1
 fi
 test ! -s invalid-receipt.json
+grep -Fxq 'Isolated test not verified: go_test_or_build_failed (status 1). No success receipt written.' invalid-diagnostic.txt
 git diff --exit-code
 echo 'PASS real Docker Go candidate test and negative control; source checkout unchanged'
 if [[ -n "${NX_RUNNER_EVIDENCE_OUT:-}" ]]; then cp verified.json "$NX_RUNNER_EVIDENCE_OUT"; fi

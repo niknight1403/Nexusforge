@@ -6,8 +6,12 @@ import { createRequire } from 'node:module';
 
 const { chromium }=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const source=await readFile(new URL('../internal/server/ui.go',import.meta.url),'utf8');
-const html=/const indexHTML = \`([\s\S]*)\`\s*$/.exec(source)?.[1];
-assert.ok(html);
+const shell=/const indexHTML = \`([\s\S]*)\`\s*$/.exec(source)?.[1];
+assert.ok(shell);
+const [atlasCSS, atlasSVG] = await Promise.all(['atlas.css', 'atlas.svg'].map(
+ file => readFile(new URL('../internal/server/ui/' + file, import.meta.url), 'utf8')
+));
+const html=shell.replace('/* ATLAS_STYLE */',()=>atlasCSS).replace('<!-- ATLAS_ART -->',()=>atlasSVG);
 const names=['fixture/alpha','fixture/beta','fixture/gamma','fixture/delta','fixture/epsilon'];
 const revision='a'.repeat(40);
 const malicious='<img src=x onerror="globalThis.dotXss=true">';

@@ -1,5 +1,22 @@
 package server
 
+import (
+	_ "embed"
+	"strings"
+)
+
+//go:embed ui/atlas.css
+var atlasCSS string
+
+//go:embed ui/atlas.svg
+var atlasSVG string
+
+// Only build-time assets are inserted. No project data enters these slots.
+var renderedIndexHTML = strings.NewReplacer(
+	"/* ATLAS_STYLE */", atlasCSS,
+	"<!-- ATLAS_ART -->", atlasSVG,
+).Replace(indexHTML)
+
 const indexHTML = `<!doctype html>
 <html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>NexusForge</title>
 <style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}body{background:#06080d;color:#f8fafc;padding-bottom:90px} .panel{background:#101624;border-color:#263448} button{background:#00f0ff;color:#06080d;font-weight:650} button:focus-visible,input:focus-visible,#scanHeading:focus{outline:2px solid #8b5cf6;outline-offset:3px} .repo{padding:14px;border:1px solid #273449;border-radius:12px;margin:9px 0;background:#0b0f19;overflow-wrap:anywhere} .repo strong{color:#67e8f9} .repo p{font-size:13px;margin:7px 0} .tabs{position:sticky;bottom:0;background:#101624;display:flex;gap:8px;padding:12px;border:1px solid #263448;border-radius:12px;z-index:2} .tabs button{flex:1;margin:0} [hidden]{display:none!important} #inventoryStatus,#scanStatus{overflow-wrap:anywhere} pre{white-space:pre-wrap;overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#networkCanvas{width:100%;height:auto;min-height:260px;background:#04050a;border:1px solid #263448;border-radius:12px;touch-action:pan-y}#networkCanvas text{fill:#e2e8f0;font-size:10px;pointer-events:none}#networkCanvas g[role=button]{cursor:pointer}#networkCanvas g[role=button]:focus{outline:none}#networkCanvas g[role=button]:focus circle{stroke:#fff;stroke-width:3}.networkControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.networkControls button{margin:0}.networkControls select{font:inherit;background:#101624;color:#f8fafc;padding:10px;max-width:100%}.tabs button[aria-pressed=true]{box-shadow:inset 0 -3px #8b5cf6}.networkLegend{font-size:12px;color:#94a3b8} #matchForm label{display:block;margin:10px 0}#matchForm select{display:block;width:100%;padding:12px;background:#0b0f19;color:#f8fafc;border:1px solid #475569;border-radius:8px;font:inherit}.tabs{flex-wrap:wrap}.tabs button{min-width:65px}
@@ -24,16 +41,14 @@ const indexHTML = `<!doctype html>
 .capabilityCompareGroup h5{font-size:1rem;margin:0;color:#67e8f9}
 .capabilityCompareGroup ul{padding-left:22px;margin-bottom:0}
 
-/* NexusForge cockpit: quiet dark surfaces, visible focus, stable mobile grids. */
-:root{color-scheme:dark;--nf-ink:#f3f7ff;--nf-muted:#a8b8d2;--nf-line:#354560;--nf-accent:#6ee7f9;--nf-panel:#101b2c}
-body{max-width:900px;padding:clamp(12px,4vw,36px);padding-bottom:max(24px,env(safe-area-inset-bottom));background:#0a101d;color:var(--nf-ink);line-height:1.55}
-.nfHero{padding:clamp(18px,5vw,36px);margin-bottom:20px;border:1px solid var(--nf-line);border-radius:20px;background:radial-gradient(ellipse at 90% 0%,#1d4b68,transparent 58%),linear-gradient(135deg,#152239,#10182a)}
-.nfHero h1{font-size:clamp(2rem,7vw,3.8rem);letter-spacing:-.055em;line-height:1.05;margin:6px 0 12px}.nfHero p{max-width:48ch;margin:0;color:var(--nf-muted)}.nfHero .nfEyebrow{letter-spacing:.13em;color:var(--nf-accent);font-weight:750;font-size:.73rem}
-.panel,#dotPanel{background:var(--nf-panel);border-color:var(--nf-line);padding:clamp(13px,3vw,24px);margin:14px 0}.panel h2{margin-top:0;font-size:clamp(1.3rem,4vw,1.65rem)}.repo{background:#121f32;border-color:#344760}.msg{background:#1b2c45;border:1px solid #354760}
-button{background:var(--nf-accent);color:#082036;min-height:44px;max-width:100%;overflow-wrap:anywhere;border-radius:10px}button:hover:not(:disabled){background:#a5f3fc}button:disabled{opacity:.68}input,textarea,select{min-height:44px}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #d6bcff;outline-offset:3px}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:6px;padding:8px;bottom:max(4px,env(safe-area-inset-bottom));background:#142138;border-color:#405572;box-shadow:0 6px 20px #0008}.tabs button{background:#213550;color:var(--nf-ink);min-width:0;padding:7px 4px;font-size:clamp(.72rem,2.7vw,.96rem);line-height:1.15}.tabs button[aria-pressed=true]{background:var(--nf-accent);color:#082036;box-shadow:inset 0 -3px #7148c4}.tabs button:hover:not(:disabled):not([aria-pressed=true]){background:#314968;color:var(--nf-ink)}
-@media(max-width:360px){.panel,#dotPanel{padding:12px}.tabs{gap:4px;padding:6px}.nfHero{border-radius:15px}.networkControls label{max-width:100%}}
-</style></head><body><header class="nfHero"><p class="nfEyebrow"><span aria-hidden="true">◆</span> ENTWICKLUNGSZENTRALE</p><h1>NexusForge</h1><p>Projekte prüfen, Integrationen vergleichen und Entwicklungsaufträge vorbereiten.</p></header><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status" role="status">Bereit</p><p class="small" id="modelEvidence" role="status"></p><p class="small" id="catalog" role="status">Hunter-Katalog: nicht geprüft</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="openDot" type="button">Portfolio &amp; DOT öffnen</button><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult" role="region" aria-label="Ergebnisse der Manifest-Analyse" aria-busy="false"></div></section><section id="capabilityPanel" aria-labelledby="capabilityHeading" hidden>
+/* ATLAS_STYLE */
+</style></head><body>
+<header class="atlasHero">
+<!-- ATLAS_ART -->
+<div><p class="atlasWordmark">Orbit Atlas</p><h1>NexusForge</h1><p class="atlasSubtitle">Dein Cockpit für Code und Projekte</p></div>
+</header>
+<details class="panel orbitAccess" id="orbitAccess" open><summary>Serververbindung</summary><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status" role="status">Bereit</p><p class="small" id="modelEvidence" role="status"></p><p class="small" id="catalog" role="status">Hunter-Katalog: nicht geprüft</p></details>
+<section class="panel" id="projectHub"><div class="atlasHubHeading"><h2>Projekte</h2></div><label class="orbitSearch">Repository suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><div class="orbitHubActions"><button id="openDot" class="atlasSecondary" type="button" aria-label="Portfolio &amp; DOT öffnen">Portfolio &amp; DOT</button><button id="syncRepos" aria-label="Projekte synchronisieren">Synchronisieren</button></div><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult" role="region" aria-label="Ergebnisse der Manifest-Analyse" aria-busy="false"></div></section><section id="capabilityPanel" aria-labelledby="capabilityHeading" hidden>
 <h3 id="capabilityHeading" tabindex="-1">Capability-Befunde</h3>
 <p>GitHub-Dateisignale am jeweiligen Commit. Keine geprüften Integrationen. Bis zu 100 Befunde in dieser Sitzung.</p>
 <div class="capabilityFilters">
@@ -53,7 +68,7 @@ button{background:var(--nf-accent);color:#082036;min-height:44px;max-width:100%;
 <button id="capCompareExport" type="button" aria-describedby="capCompareExportNote" disabled>Vergleich als JSON herunterladen</button>
 <p id="capCompareExportNote" class="small">Nur lokaler Download. Die Datei enthält Projektnamen, auch von privaten Repos.</p>
 <p id="capCompareExportStatus" role="status"></p></details>
-<div id="capabilityResults"></div></section><p id="repoPageStatus" role="status"></p><div class="networkControls" id="repoPages" aria-label="Projektseiten" hidden><button type="button" id="repoPrevious">Zurück</button><button type="button" id="repoNext">Weiter</button></div><div id="repoList"></div></section><section class="panel" id="matchPanel" hidden><h2>Integration Factory</h2><p>Manifestbasierte Untersuchungsvorschläge, keine bestätigten Integrationen.</p><div id="matchForm"><label>Quellprojekt<select id="matchSource"></select></label><label>Zielprojekt<select id="matchTarget"></select></label><label>Benötigte Fähigkeit<select id="matchNeed"><option value="event-stream-queue">Queues und Streams</option><option value="tool-integration">MCP Tools</option><option value="telemetry-health-check">Monitoring</option><option value="api-interface">API-Schnittstelle</option><option value="payment-integration">Payment-Integration</option><option value="audio-media">Audio und Medien</option><option value="hardware-audio-media">MIDI und Hardware</option></select></label><button id="findMatches" aria-describedby="matchStatus">Kandidaten analysieren</button></div><p id="matchStatus" role="status">Synchronisiere zuerst den Hub.</p><div id="matchResults" role="region" aria-label="Ergebnisse der Kandidatenanalyse" aria-busy="false"></div><h3>Roadmap</h3><button id="refreshRoadmap">Gespeicherte Aufgaben laden</button><p id="roadmapStatus" role="status">Noch nicht geladen</p><p id="roadmapSaveStatus" role="status"></p><button type="button" id="roadmapRetry" aria-describedby="roadmapSaveStatus" hidden>Denselben Auftrag erneut versuchen</button><label>Gespeicherte Aufgaben suchen<input id="roadmapSearch" type="search" placeholder="Projekt, Kategorie oder Revision"></label><p id="roadmapPageStatus" role="status"></p><div class="networkControls" id="roadmapPages" aria-label="Roadmap-Seiten" hidden><button type="button" id="roadmapPrevious">Zurück</button><button type="button" id="roadmapNext">Weiter</button></div><div id="roadmapList"></div><h3>Prompt-Export</h3><textarea id="exportPrompt" readonly aria-label="Exportierter Entwicklungsauftrag" aria-describedby="exportOrigin exportStatus exportFreshness"></textarea><button id="copyPrompt" disabled>Prompt kopieren</button><button id="handoffChat" disabled>In KI-Chat übernehmen</button><p id="exportOrigin"></p><p id="exportStatus" role="status"></p><p id="exportFreshness" role="status" hidden></p></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><label>Projekt in der Konstellation suchen<input id="networkSearch" type="search" placeholder="Organisation, Name oder Branch"></label><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="networkControls" id="networkPages" hidden aria-label="Projektlistenseiten"><button id="networkPrevious" type="button">Zurück</button><button id="networkNext" type="button">Weiter</button></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" role="log" aria-label="Chatverlauf"></div><button type="button" id="exportChat" disabled>Chatverlauf als Text speichern</button><label>Nachricht<textarea id="prompt" aria-describedby="chatShortcut" placeholder="Was soll NexusForge entwickeln?"></textarea></label><p class="small" id="chatShortcut">Strg+Enter oder ⌘+Enter sendet. Enter schreibt eine neue Zeile.</p><button id="send" aria-describedby="chatStatus">Senden</button> <button type="button" id="cancelChat" aria-describedby="chatStatus" hidden>Antwort abbrechen</button><p id="chatStatus" role="status"></p><p id="chatContextStatus" role="status"></p></section>
+<div id="capabilityResults"></div></section><div class="atlasPageBar"><p id="repoPageStatus" role="status"></p><div class="networkControls" id="repoPages" aria-label="Projektseiten" hidden><button type="button" id="repoPrevious">Zurück</button><button type="button" id="repoNext">Weiter</button></div></div><div id="repoList"></div></section><section class="panel" id="matchPanel" hidden><h2>Integration Factory</h2><p>Manifestbasierte Untersuchungsvorschläge, keine bestätigten Integrationen.</p><div id="matchForm"><label>Quellprojekt<select id="matchSource"></select></label><label>Zielprojekt<select id="matchTarget"></select></label><label>Benötigte Fähigkeit<select id="matchNeed"><option value="event-stream-queue">Queues und Streams</option><option value="tool-integration">MCP Tools</option><option value="telemetry-health-check">Monitoring</option><option value="api-interface">API-Schnittstelle</option><option value="payment-integration">Payment-Integration</option><option value="audio-media">Audio und Medien</option><option value="hardware-audio-media">MIDI und Hardware</option></select></label><button id="findMatches" aria-describedby="matchStatus">Kandidaten analysieren</button></div><p id="matchStatus" role="status">Synchronisiere zuerst den Hub.</p><div id="matchResults" role="region" aria-label="Ergebnisse der Kandidatenanalyse" aria-busy="false"></div><h3>Roadmap</h3><button id="refreshRoadmap">Gespeicherte Aufgaben laden</button><p id="roadmapStatus" role="status">Noch nicht geladen</p><p id="roadmapSaveStatus" role="status"></p><button type="button" id="roadmapRetry" aria-describedby="roadmapSaveStatus" hidden>Denselben Auftrag erneut versuchen</button><label>Gespeicherte Aufgaben suchen<input id="roadmapSearch" type="search" placeholder="Projekt, Kategorie oder Revision"></label><p id="roadmapPageStatus" role="status"></p><div class="networkControls" id="roadmapPages" aria-label="Roadmap-Seiten" hidden><button type="button" id="roadmapPrevious">Zurück</button><button type="button" id="roadmapNext">Weiter</button></div><div id="roadmapList"></div><h3>Prompt-Export</h3><textarea id="exportPrompt" readonly aria-label="Exportierter Entwicklungsauftrag" aria-describedby="exportOrigin exportStatus exportFreshness"></textarea><button id="copyPrompt" disabled>Prompt kopieren</button><button id="handoffChat" disabled>In KI-Chat übernehmen</button><p id="exportOrigin"></p><p id="exportStatus" role="status"></p><p id="exportFreshness" role="status" hidden></p></section><section class="panel" id="networkPanel" hidden><h2>Neural Constellation</h2><p>Räumliche 2D-Projektion · Gruppierung nach GitHub-Sprache, keine erfundenen Abhängigkeiten.</p><label>Projekt in der Konstellation suchen<input id="networkSearch" type="search" placeholder="Organisation, Name oder Branch"></label><div class="networkControls"><label>Sprache <select id="networkLanguage"><option value="">Alle</option></select></label><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button><button id="resetNetwork">Reset</button><button id="networkListToggle" aria-pressed="false">Liste</button></div><p id="networkStatus" role="status">Synchronisiere zuerst im Hub.</p><svg id="networkCanvas" viewBox="0 0 640 480" role="group" aria-label="Projektkonstellation"></svg><div id="networkList" hidden></div><div class="networkControls" id="networkPages" hidden aria-label="Projektlistenseiten"><button id="networkPrevious" type="button">Zurück</button><button id="networkNext" type="button">Weiter</button></div><div class="repo" id="networkDetail" hidden><strong id="networkName"></strong><p id="networkMeta"></p><button id="networkInspect">Im Hub analysieren</button></div><p class="networkLegend">Farben unterscheiden Sprachgruppen. Keine Linie stellt eine ungeprüfte Integration dar.</p></section><section class="panel" id="chatPanel" hidden><div id="history" role="log" aria-label="Chatverlauf"></div><button type="button" id="exportChat" disabled>Chatverlauf als Text speichern</button><label>Nachricht<textarea id="prompt" aria-describedby="chatShortcut" placeholder="Was soll NexusForge entwickeln?"></textarea></label><p class="small" id="chatShortcut">Strg+Enter oder ⌘+Enter sendet. Enter schreibt eine neue Zeile.</p><button id="send" aria-describedby="chatStatus">Senden</button> <button type="button" id="cancelChat" aria-describedby="chatStatus" hidden>Antwort abbrechen</button><p id="chatStatus" role="status"></p><p id="chatContextStatus" role="status"></p></section>
 <section class="panel" id="dotPanel" hidden aria-labelledby="dotHeading">
 <h2 id="dotHeading" tabindex="-1">Portfolio &amp; DOT</h2>
 <p>GitHub-Analyse, Aufräumvorschau und lesende Projekt-Snapshots. Kein Terminal und keine GitHub-Änderungen.</p>
@@ -64,7 +79,7 @@ button{background:var(--nf-accent);color:#082036;min-height:44px;max-width:100%;
 <div class="dotOps"><button id="dotPlan" type="button" disabled>Aufräumvorschau erstellen</button><button id="dotWorkspace" type="button" disabled>DOT-Snapshots laden</button></div>
 <p id="dotActionStatus" role="status"></p><div id="dotResult"></div>
 </section>
-<nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Hub</button><button id="matchTab" aria-pressed="false">Match</button><button id="networkTab" aria-pressed="false">Netzwerk</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav><script>
+<div class="orbitDock"><button id="orbitPrepare" type="button" hidden>Auftrag vorbereiten <span aria-hidden="true">→</span></button><nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Projekte</span></button><button id="matchTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M9 5V3m6 2V3M8 11h8m-8 5h5"/></svg><span>Aufträge</span></button><button id="networkTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="m11 7-5 9m7-9 5 9M7 18h10"/></svg><span>Netzwerk</span></button><button id="chatTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a7 7 0 0 1-7 7h-5l-5 3 1-5a7 7 0 0 1 6-12h3a7 7 0 0 1 7 7Z"/><path d="M9 11h6"/></svg><span>KI-Chat</span></button></nav></div><script>
 const $=id=>document.getElementById(id), messages=[];
 let hunterCatalogRequest=null;
 function resetHunterCatalog(){
@@ -202,10 +217,24 @@ $('cancelChat').onclick=()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;$('scanResult').setAttribute('aria-busy','false')}
-function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects();orbitPrepareState()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
+let orbitRepoId=null;
+function orbitPrepareState(){
+ const selected=repositories.find(r=>r.id===orbitRepoId);
+ $('orbitPrepare').hidden=$('projectHub').hidden||!selected||selected.archived===true;
+}
+$('orbitPrepare').onclick=()=>{
+ const selected=repositories.find(r=>r.id===orbitRepoId);
+ if(!selected||selected.archived===true||$('projectHub').hidden)return;
+ selectTab('match');clearMatchResults(true);
+ $('matchTarget').value=selected.full_name;
+ if($('matchSource').value===selected.full_name)$('matchSource').value='';
+ $('matchStatus').textContent='Ziel übernommen. Quelle und Bedarf für die Analyse wählen.';
+ $('matchSource').focus();
+};
 function renderRepos(){
  const list=$('repoList');list.replaceChildren();
  const q=$('repoSearch').value.toLowerCase().trim();
@@ -216,15 +245,40 @@ function renderRepos(){
  $('repoPages').hidden=last===0;
  $('repoPrevious').disabled=repoPage===0;$('repoNext').disabled=repoPage===last;
  $('repoPageStatus').textContent=filtered.length?'Projekte '+(offset+1)+'–'+(offset+rows.length)+' von '+filtered.length:'';
+ const current=rows.find(r=>r.id===orbitRepoId)||rows[0];
+ orbitRepoId=current?.id??null;
  for(const r of rows){
-  const card=document.createElement('article');card.className='repo';
+  const card=document.createElement('article');card.className='repo orbitRepo';
+  const details=document.createElement('details');details.name='orbit-repositories';
+  details.open=r.id===orbitRepoId;
+  const toggle=document.createElement('summary');
   const title=document.createElement('strong');title.tabIndex=-1;title.textContent=r.full_name;
-  const meta=document.createElement('p');meta.textContent=[r.language||'Sprache unbekannt',r.default_branch||'Branch unbekannt',r.private?'Privat':'Öffentlich',r.archived?'Archiviert':null,r.fork?'Fork':null].filter(Boolean).join(' · ');
-  const btn=document.createElement('button');btn.textContent='Manifest analysieren';btn.onclick=()=>scanRepo(r);
+  const chevron=document.createElement('span');chevron.className='orbitChevron';chevron.setAttribute('aria-hidden','true');
+  const repoIcon=document.createElement('span');repoIcon.className='atlasRepoIcon';repoIcon.setAttribute('aria-hidden','true');
+  const book=svgEl('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.6','stroke-linecap':'round','stroke-linejoin':'round'});
+  book.append(svgEl('path',{d:'M5 18V5a2 2 0 0 1 2-2h12v17H7a2 2 0 1 1 0-4h12M9 7h6M9 11h4'}));repoIcon.append(book);
+  const identity=document.createElement('div');
+  const body=document.createElement('div');body.className='orbitRepoBody';
+  const meta=document.createElement('span');meta.className='atlasRepoMeta';meta.textContent=[r.language||'Sprache unbekannt',r.private?'Privat':'Öffentlich',r.archived?'Archiviert':null,r.fork?'Fork':null].filter(Boolean).join(' · ');
+  identity.append(title,meta);toggle.append(repoIcon,identity,chevron);
+  const facts=document.createElement('dl');facts.className='orbitFacts';
+  for(const [key,value] of [['Quell-Branch',r.default_branch||'Unbekannt'],['Patch-Check','Nicht geprüft'],['Live-Runner','Nicht nachgewiesen']]){
+   const line=document.createElement('div'), label=document.createElement('dt'), data=document.createElement('dd');
+   label.textContent=key;data.textContent=value;line.append(label,data);facts.append(line);
+  }
+  const btn=document.createElement('button');btn.type='button';btn.textContent='Manifest analysieren';btn.onclick=()=>scanRepo(r);
   const graph=document.createElement('button');graph.className='capabilityAction';graph.type='button';graph.textContent='Capability-Befunde';graph.setAttribute('aria-label','Capability-Befunde für '+r.full_name);graph.onclick=()=>scanCapabilities(r);
-  card.append(title,meta,btn,graph);list.append(card);
+  details.addEventListener('toggle',()=>{
+   if(!details.isConnected)return;
+   if(details.open)orbitRepoId=r.id;
+   else if(orbitRepoId===r.id)orbitRepoId=null;
+   orbitPrepareState();
+  });
+  const actions=document.createElement('div');actions.className='atlasRepoActions';
+  actions.append(btn,graph);body.append(facts,actions);details.append(toggle,body);card.append(details);list.append(card);
  }
  if(!filtered.length){const p=document.createElement('p');p.textContent='Keine passenden Projekte';list.append(p)}
+ orbitPrepareState();
 }
 $('repoSearch').oninput=()=>{repoPage=0;renderRepos()};
 function changeRepoPage(delta){
@@ -249,7 +303,7 @@ function validInventory(d){
  return true;
 }
 function replaceInventory(next,keepSaved=false){
- cancelScan();resetCapabilities();repositories=next;selectedRepo=null;networkPage=0;repoPage=0;
+ cancelScan();resetCapabilities();repositories=next;selectedRepo=null;orbitRepoId=null;networkPage=0;repoPage=0;
  clearMatchResults(keepSaved);refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';
 }
@@ -1260,7 +1314,7 @@ if($('token').value)refreshHunterCatalog();
 setInterval(refreshHunterCatalog,300000);
 $('token').addEventListener('input',()=>{
  resetHunterCatalog();
- sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();resetCapabilities();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();resetCapabilities();repositories=[];selectedRepo=null;orbitRepoId=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
  clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
