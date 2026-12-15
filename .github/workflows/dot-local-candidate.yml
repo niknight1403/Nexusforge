@@ -84,9 +84,17 @@ jobs:
           set -euo pipefail
           export NX_RUNNER_EVIDENCE_OUT="$RUNNER_TEMP/nexus-go-evidence.json"
           bash scripts/test-isolated-go-runner.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - name: Replay a real locally generated model edit in Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_RUNNER_MODEL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-model-go-evidence.json"
+          bash scripts/test-model-go-candidate.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-go-candidate-evidence
-          path: ${{ runner.temp }}/nexus-go-evidence.json
+          path: |
+            ${{ runner.temp }}/nexus-go-evidence.json
+            ${{ runner.temp }}/nexus-model-go-evidence.json
           if-no-files-found: error
           retention-days: 7
