@@ -14,6 +14,8 @@ on:
       - 'scripts/dot-replay-desktop.py'
       - 'scripts/test-dot-replay-desktop.py'
       - 'scripts/test-dot-replay-tk-docker.py'
+      - 'scripts/test-template-model-replay.sh'
+      - 'scripts/fixtures/local-qwen-nexus-template-*'
       - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
       - '.github/workflows/dot-local-candidate.yml'
   workflow_dispatch:
@@ -174,6 +176,12 @@ jobs:
             "$GITHUB_WORKSPACE" "$RUNNER_TEMP/nexus-replay-request.json" "$RUNNER_TEMP/nexus-change" \
             "$(cat "$RUNNER_TEMP/nexus-go-image")" "$scratch" "$RUNNER_TEMP/nexus-tk-success-evidence.json"
           cmp "$RUNNER_TEMP/nexus-real-go-evidence.json" "$RUNNER_TEMP/nexus-tk-success-evidence.json"
+      - name: Replay a second actual portfolio model proposal in isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_TEMPLATE_EVIDENCE_OUT="$RUNNER_TEMP/nexus-template-model-evidence.json"
+          bash scripts/test-template-model-replay.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-go-candidate-evidence
@@ -182,6 +190,7 @@ jobs:
             ${{ runner.temp }}/nexus-model-go-evidence.json
             ${{ runner.temp }}/nexus-real-go-evidence.json
             ${{ runner.temp }}/nexus-tk-success-evidence.json
+            ${{ runner.temp }}/nexus-template-model-evidence.json
           if-no-files-found: error
           retention-days: 7
       - name: Verify the actual runner receipt in the mobile DOT view
