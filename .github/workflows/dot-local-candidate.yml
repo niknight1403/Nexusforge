@@ -34,23 +34,50 @@ jobs:
           docker build --network none --pull=false --iidfile "$RUNNER_TEMP/nexus-go-image" "$ctx"
           rm -rf "$ctx"
           go build -o "$RUNNER_TEMP/nexus-change" ./cmd/nexus-change
-      - name: Diagnose container setup with trusted empty workspace
+      - name: Diagnose Go compilation with a trusted fixed fixture
         shell: bash
         run: |
           set -euo pipefail
           stage="$(mktemp -d)"
           trap 'rm -rf -- "$stage"' EXIT
           chmod 755 "$stage"
+          # Fixed CI-owned inputs only. Keep real project and candidate output suppressed.
+          printf 'module fixture.test/preflight\n\ngo 1.23\n' > "$stage/go.mod"
+          cat > "$stage/preflight_test.go" <<'GO'
+          package preflight
+
+          import (
+            "net"
+            "os"
+            "testing"
+          )
+
+          func TestIsolatedCompiler(t *testing.T) {
+            if err := os.WriteFile("/tmp/test-ok", []byte("ok"), 0600); err != nil {
+              t.Fatalf("temporary directory unavailable: %v", err)
+            }
+            if err := os.WriteFile("/work/should-not-be-writable", []byte("x"), 0600); err == nil {
+              t.Fatal("workspace is writable")
+            }
+            links, err := net.Interfaces()
+            if err != nil {
+              t.Fatalf("interface query failed: %v", err)
+            }
+            for _, link := range links {
+              if link.Flags & net.FlagLoopback == 0 { t.Fatal("external interface available") }
+            }
+          }
+          GO
           image="$(cat "$RUNNER_TEMP/nexus-go-image")"
           docker version --format '{{.Server.Version}}'
-          timeout 30s docker run --rm --pull=never --init \
+          timeout 120s docker run --rm --pull=never --init \
             --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
             --user 65532:65532 --pids-limit 96 --memory 768m --cpus 1 --log-driver none \
             --tmpfs /tmp:rw,nosuid,nodev,size=256m --workdir /work \
             --mount "type=bind,src=$stage,dst=/work,readonly,bind-propagation=rprivate,bind-recursive=readonly" \
             -e HOME=/tmp -e TMPDIR=/tmp -e GOCACHE=/tmp/go-cache -e GOPATH=/tmp/go \
             -e GOENV=off -e GOTOOLCHAIN=local -e GOPROXY=off -e GOSUMDB=off -e CGO_ENABLED=0 \
-            --entrypoint /go/bin/go "$image" version
+            --entrypoint /go/bin/go "$image" test -v -p=2 -timeout=40s ./...
       - name: Prove a real passing and failing isolated Go candidate
         shell: bash
         run: |
