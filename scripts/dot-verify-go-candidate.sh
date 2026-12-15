@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Fixed-command test of an explicit local candidate. Never pushes or merges.
 set -euo pipefail
-(( $# == 4 )) || { echo 'Usage: dot-verify-go-candidate.sh CHECKOUT EDITS_JSON NEXUS_CHANGE_BINARY LOCAL_GO_IMAGE_ID' >&2; exit 2; }
+(( $# == 4 || $# == 5 )) || { echo 'Usage: dot-verify-go-candidate.sh CHECKOUT EDITS_JSON NEXUS_CHANGE_BINARY LOCAL_GO_IMAGE_ID [portfolio]' >&2; exit 2; }
 source_dir="$(cd -- "$1" && pwd -P)"
 manifest="$(realpath -- "$2")"
 candidate_tool="$(realpath -- "$3")"
 image="$4"
+case "${5:-all}" in
+  all) package_scope=./... ;;
+  portfolio) package_scope=./internal/portfolio ;;
+  *) echo "Unsupported Go package scope." >&2; exit 2 ;;
+esac
 [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'Use an explicitly prepared immutable local image ID.' >&2; exit 2; }
 command -v docker >/dev/null || { echo 'Local Docker unavailable; no project tests were executed.' >&2; exit 1; }
 endpoint="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
@@ -56,7 +61,7 @@ timeout 120s docker --host "$endpoint" run --name "$name" --rm --pull=never --in
   --mount "type=bind,src=$work/stage,dst=/work,readonly,bind-propagation=rprivate,bind-recursive=readonly" \
   -e HOME=/tmp -e TMPDIR=/tmp -e GOCACHE=/tmp/go-cache -e GOPATH=/tmp/go \
   -e GOENV=off -e GOTOOLCHAIN=local -e GOPROXY=off -e GOSUMDB=off -e CGO_ENABLED=0 \
-  --entrypoint /go/bin/go "$image" test -p=2 -timeout=40s ./... >/dev/null 2>&1 || status=$?
+  --entrypoint /go/bin/go "$image" test -p=2 -timeout=40s "$package_scope" >/dev/null 2>&1 || status=$?
 if (( status != 0 )); then
   # Only fixed categories and numeric status; never emit Docker or test logs.
   case "$status" in
@@ -70,12 +75,13 @@ if (( status != 0 )); then
   printf 'Isolated test not verified: %s (status %d). No success receipt written.\n' "$reason" "$status" >&2
   exit 1
 fi
-python3 - "$work/prepared.json" "$image" <<'PY'
+python3 - "$work/prepared.json" "$image" "$package_scope" <<'PY'
 import json, sys
 r = json.load(open(sys.argv[1]))
 print(json.dumps({
     "revision": r["revision"], "patch_sha256": r["patch_sha256"], "changed_paths": r["changed_paths"],
     "state": "isolated_go_test_passed", "tests_executed": True,
     "network": "none", "image_id": sys.argv[2], "publish_allowed": False,
+    "tested_package": sys.argv[3],
 }))
 PY

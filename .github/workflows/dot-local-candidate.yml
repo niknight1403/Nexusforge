@@ -8,6 +8,7 @@ on:
       - 'scripts/test-dot-stage-go.py'
       - 'scripts/dot-verify-go-candidate.sh'
       - 'scripts/test-isolated-go-runner.sh'
+      - 'scripts/test-real-portfolio-candidate.sh'
       - '.github/workflows/dot-local-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -93,11 +94,18 @@ jobs:
           set -euo pipefail
           export NX_RUNNER_MODEL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-model-go-evidence.json"
           bash scripts/test-model-go-candidate.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - name: Prove a bounded fix on the actual NexusForge portfolio package
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_RUNNER_REAL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-real-go-evidence.json"
+          bash scripts/test-real-portfolio-candidate.sh "$GITHUB_WORKSPACE" "$GITHUB_SHA" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-go-candidate-evidence
           path: |
             ${{ runner.temp }}/nexus-go-evidence.json
             ${{ runner.temp }}/nexus-model-go-evidence.json
+            ${{ runner.temp }}/nexus-real-go-evidence.json
           if-no-files-found: error
           retention-days: 7
