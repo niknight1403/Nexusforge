@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
 
+const width=Number(process.env.DOT_VIEWPORT_WIDTH||390);
+assert.ok(width===320||width===390);
 const { chromium }=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const source=await readFile(new URL('../internal/server/ui.go',import.meta.url),'utf8');
 const shell=/const indexHTML = \`([\s\S]*)\`\s*$/.exec(source)?.[1];
@@ -47,7 +50,7 @@ let browser;
 try{
  browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),
   args:['--disable-background-networking']});
- const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true});
  const outside=[],errors=[];
  await context.route('**/*',route=>{
   if(new URL(route.request().url()).origin===origin)return route.continue();
@@ -70,7 +73,7 @@ try{
  await el('token').fill('browser-fixture');await el('dotLoad').click();
  await status('dotPortfolioStatus','5 sichtbare');
  const choose=(name)=>page.getByRole('button',{name:'Für DOT auswählen: '+name});
- assert.deepEqual(await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),[390,390]);
+ assert.deepEqual(await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),[width,width]);
  for(const name of names.slice(0,3))await choose(name).click();
  assert.equal(await choose(names[3]).isDisabled(),true);
  await el('dotNext').click();
@@ -90,6 +93,52 @@ try{
  assert.equal(await first.getByRole('textbox',{name:'Spec-Kit-Spezifikation'}).inputValue(),'# SPEC fixture');
  assert.equal(await first.getByRole('textbox',{name:'Spec-Kit-Aufgaben'}).inputValue(),'# TASKS fixture');
  assert.equal(await page.evaluate(()=>globalThis.dotXss),undefined);
+ const receiptPanel=first.locator('details').filter({hasText:'Lokalen Go-Prüfbeleg prüfen'});
+ await receiptPanel.locator('summary').click();
+ const receipt={source_repository:names[0],revision,source_scope:'actual_project_checkout',
+  state:'isolated_go_test_passed',tested_package:'./internal/portfolio',tests_executed:true,network:'none',
+  publish_allowed:false,baseline_nonzero:true,source_checkout_unchanged:true,
+  edit_origin:'recorded_local_model_response',live_inference_in_ci:false,patch_sha256:'c'.repeat(64),
+  response_sha256:'d'.repeat(64),changed_paths:['internal/portfolio/classification.go']};
+ const loadReceipt=async(payload,override)=>{
+  const buffer=Buffer.from(JSON.stringify(payload));
+  await receiptPanel.getByLabel('Prüfbeleg (JSON)').setInputFiles({name:'runner.json',mimeType:'application/json',buffer});
+  await receiptPanel.getByLabel('Erwartete SHA-256').fill(override||createHash('sha256').update(buffer).digest('hex'));
+ };
+ const receiptStatus=value=>waitForText(receiptPanel.getByRole('status'),value);
+ const verify=receiptPanel.getByRole('button',{name:'Lokal prüfen'});
+ const requestCount=seen.length;
+ await page.evaluate(()=>{
+  const digest=crypto.subtle.digest.bind(crypto.subtle);
+  crypto.subtle.digest=async(...args)=>{
+   if(globalThis.dotHoldDigest){
+    globalThis.dotHoldDigest=false;
+    await new Promise(resolve=>{globalThis.dotReleaseDigest=resolve});
+   }
+   return digest(...args);
+  };
+ });
+ await loadReceipt(receipt);await page.evaluate(()=>{globalThis.dotHoldDigest=true});await verify.click();
+ await receiptStatus('Prüfe Datei lokal');
+ const digestDeadline=Date.now()+5000;
+ while(!await page.evaluate(()=>typeof globalThis.dotReleaseDigest==='function')){
+  assert.ok(Date.now()<digestDeadline,'digest did not start');await new Promise(r=>setTimeout(r,25));
+ }
+ await receiptPanel.getByRole('button',{name:'Prüfung abbrechen'}).click();
+ await page.evaluate(()=>globalThis.dotReleaseDigest());
+ await receiptStatus('Prüfung abgebrochen');
+ await loadReceipt(receipt);await verify.click();await receiptStatus('Datei und Projektstand stimmen überein');
+ assert.deepEqual(await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),[width,width]);
+ await loadReceipt(receipt,'e'.repeat(64));await verify.click();await receiptStatus('SHA-256 stimmt nicht');
+ await loadReceipt({...receipt,source_repository:names[1]});await verify.click();await receiptStatus('nicht zu diesem Projekt');
+ await loadReceipt({...receipt,revision:'b'.repeat(40)});await verify.click();await receiptStatus('nicht zu diesem Projekt');
+ await loadReceipt({...receipt,network:'bridge'});await verify.click();await receiptStatus('Kein vollständiger Beleg');
+ assert.equal(seen.length,requestCount);
+ await loadReceipt(receipt);await verify.click();await receiptStatus('Datei und Projektstand stimmen überein');
+ await el('closeDot').click();await el('openDot').click();
+ assert.equal(await receiptPanel.getByRole('status').textContent(),'');
+ assert.equal(await receiptPanel.getByLabel('Erwartete SHA-256').inputValue(),'');
+ assert.equal(await receiptPanel.getByLabel('Prüfbeleg (JSON)').inputValue(),'');
  delayed=true;
  const requestStarted=new Promise(ok=>{started=ok});
  await el('dotWorkspace').click();await requestStarted;
@@ -107,7 +156,7 @@ try{
  assert.equal(await el('dotPanel').isHidden(),true);
  assert.equal(await el('openDot').evaluate(n=>n===document.activeElement),true);
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
- console.log('PASS DOT UI at 390px: 401/429, selection and pagination, cleanup dry-run, snapshots/spec handoff, privacy on token changes; local fixtures only');
+ console.log('PASS DOT UI at '+width+'px: selection, snapshots, local receipt integrity, cancellation, and privacy; local fixtures only');
 }finally{
  release?.();await browser?.close();
  await new Promise(ok=>server.close(ok));

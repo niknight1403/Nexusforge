@@ -25,6 +25,7 @@ const indexHTML = `<!doctype html>
 #dotPanel h2:focus,#dotPanel summary:focus-visible,#openDot:focus-visible{outline:2px solid #f9a8d4;outline-offset:3px}
 #dotPanel details{margin:10px 0}#dotPanel summary{min-height:44px;display:list-item;padding-top:8px;box-sizing:border-box;cursor:pointer}
 #dotPanel code,#dotPanel .dotList{overflow-wrap:anywhere}#dotPanel textarea{min-height:110px}
+#dotPanel input[type=file]{min-width:0;max-width:100%;box-sizing:border-box}
 #dotSelection li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;overflow-wrap:anywhere}
 #dotSelection li button{margin:0 0 4px}#dotPanel .dotMeta{color:#f9a8d4}
 
@@ -217,7 +218,7 @@ $('cancelChat').onclick=()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;$('scanResult').setAttribute('aria-busy','false')}
-function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects();orbitPrepareState()}
+function selectTab(tab){if(tab!=='dot'&&!$('dotPanel').hidden)dotClearLocalReceipts();if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects();orbitPrepareState()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
@@ -1140,6 +1141,7 @@ const dotStrings=value=>Array.isArray(value)?value.filter(dotText):[];
 const dotNumber=value=>Number.isSafeInteger(value)&&value>=0?String(value):'unbekannt';
 const dotWarnings=(container,warnings)=>{for(const value of dotStrings(warnings))container.append(dotNode('p',value,'small'))};
 function dotInvalidateAction(){
+ dotClearLocalReceipts();dotLocalReceipts.clear();
  dotState.action?.abort();dotState.action=null;
  $('dotResult').replaceChildren();$('dotResult').removeAttribute('aria-busy');$('dotActionStatus').textContent='';
 }
@@ -1259,6 +1261,81 @@ function dotCopyBlock(out,label,text){
   catch{field.focus();field.select();state.textContent='Automatisches Kopieren nicht verfügbar. Text ist zur manuellen Kopie markiert.'}};
  out.append(field,copy,state);
 }
+// Only inspect a user-selected receipt. This does not start a runner, send bytes,
+// store a key, or attest to authorship: the expected digest must come from a trusted source.
+const dotLocalReceipts=new Set();
+function dotClearLocalReceipts(){
+ for(const reset of dotLocalReceipts)reset();
+}
+function dotLocalReceiptView(record){
+ const panel=dotNode('details','');
+ panel.append(dotNode('summary','Lokalen Go-Prüfbeleg prüfen'));
+ panel.append(dotNode('p','Nur JSON aus dem lokalen Runner. Projekt und Commit müssen zu diesem Snapshot passen. SHA-256 aus vertrauenswürdiger Quelle verwenden. Keine Übertragung, Codeausführung oder Veröffentlichung.','small'));
+ const file=document.createElement('input');file.type='file';file.accept='.json,application/json';
+ const hash=document.createElement('input');hash.type='text';hash.maxLength=64;
+ hash.autocomplete='off';hash.spellcheck=false;hash.autocapitalize='none';
+ const fileLabel=dotNode('label','Prüfbeleg (JSON)');fileLabel.append(file);
+ const hashLabel=dotNode('label','Erwartete SHA-256');hashLabel.append(hash);
+ const check=dotNode('button','Lokal prüfen'),stop=dotNode('button','Prüfung abbrechen','dotAlt');
+ const status=dotNode('p','','small');status.setAttribute('role','status');
+ check.type=stop.type='button';stop.hidden=true;
+ const buttons=dotNode('div','','dotOps');buttons.append(check,stop);
+ panel.append(fileLabel,hashLabel,buttons,status);
+ let sequence=0,reader=null;
+ function reset(message='',clear=false){
+  sequence++;
+  if(reader?.readyState===FileReader.LOADING)reader.abort();
+  reader=null;
+  if(clear){file.value='';hash.value=''}
+  check.disabled=false;stop.hidden=true;panel.removeAttribute('aria-busy');status.textContent=message;
+ }
+ const clear=()=>reset('',true);
+ dotLocalReceipts.add(clear);
+ file.onchange=hash.oninput=()=>reset();
+ stop.onclick=()=>{reset('Prüfung abgebrochen.',true);check.focus()};
+ check.onclick=async()=>{
+  reset();
+  const expected=hash.value.trim().toLowerCase(),selected=file.files[0],job=sequence;
+  if(!selected||!selected.size||selected.size>16384||!/^[a-f0-9]{64}$/.test(expected)){
+   status.textContent='JSON bis 16 KiB und eine gültige SHA-256 angeben.';return;
+  }
+  if(!globalThis.crypto?.subtle){
+   status.textContent='Lokale Prüfsummen benötigen HTTPS oder eine lokale sichere Verbindung.';return;
+  }
+  check.disabled=true;stop.hidden=false;panel.setAttribute('aria-busy','true');
+  status.textContent='Prüfe Datei lokal …';
+  const current=()=>job===sequence&&panel.isConnected&&!$('dotPanel').hidden;
+  try{
+   const data=await new Promise((resolve,reject)=>{
+    reader=new FileReader();reader.onload=()=>resolve(reader.result);
+    reader.onerror=reader.onabort=()=>reject(Error('Lesen der Datei beendet.'));
+    reader.readAsArrayBuffer(selected);
+   });
+   if(!current())return;
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+   if(!current())return;
+   if(digest!==expected)throw Error('SHA-256 stimmt nicht überein.');
+   let receipt;
+   try{receipt=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data))}
+   catch{throw Error('Ungültiger JSON-Prüfbeleg.')}
+   if(!dotRepoID(receipt?.source_repository)||receipt.source_repository.toLowerCase()!==record.repository.toLowerCase()||receipt.revision!==record.revision)
+    throw Error('Prüfbeleg gehört nicht zu diesem Projekt und Commit.');
+   const sha=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+   const paths=receipt.changed_paths;
+   if(receipt.source_scope!=='actual_project_checkout'||receipt.state!=='isolated_go_test_passed'
+      ||receipt.tested_package!=='./internal/portfolio'||receipt.network!=='none'||receipt.publish_allowed!==false
+      ||receipt.tests_executed!==true||receipt.baseline_nonzero!==true||receipt.source_checkout_unchanged!==true
+      ||receipt.edit_origin!=='recorded_local_model_response'||receipt.live_inference_in_ci!==false
+      ||!sha(receipt.patch_sha256)||!sha(receipt.response_sha256)
+      ||!Array.isArray(paths)||!paths.length||paths.length>10||new Set(paths).size!==paths.length
+      ||!paths.every(p=>typeof p==='string'&&/^internal\/portfolio\/[A-Za-z0-9_]+\.go$/.test(p)))
+    throw Error('Kein vollständiger Beleg für den isolierten Go-Pakettest.');
+   status.textContent='Datei und Projektstand stimmen überein. Laut Beleg: Go-Pakettest ohne Netzwerk bestanden. Aufgezeichnete Modellantwort, keine Live-Ausführung. Keine Release-Freigabe.';
+  }catch(e){if(current())status.textContent=e.message||'Prüfbeleg nicht lesbar.'}
+  finally{if(current()){reader=null;check.disabled=false;stop.hidden=true;panel.removeAttribute('aria-busy')}}
+ };
+ return panel;
+}
 function dotWorkspaceView(result,data,selection){
  if(data?.mode!=='read-only-snapshot'||!Array.isArray(data.repositories)||data.repositories.length!==selection.length||
   !data.repositories.every(r=>dotRepoID(r?.repository)&&selection.some(v=>v.toLowerCase()===r.repository.toLowerCase())
@@ -1275,7 +1352,7 @@ function dotWorkspaceView(result,data,selection){
    detail.append(dotNode('p','Die Anzeige ist begrenzt; weitere Dateien dürfen nicht als geprüft gelten.','small'));
   const list=dotNode('ul','','dotList');
   for(const f of record.files.slice(0,250)){if(dotText(f?.path))list.append(dotNode('li',f.path+' · '+dotNumber(f.size)+' Bytes','small'))}
-  detail.append(list);card.append(detail);
+  detail.append(list);card.append(detail,dotLocalReceiptView(record));
   for(const suggestion of record.suggestions){
    const item=dotNode('details','');item.append(dotNode('summary',[suggestion.kind,suggestion.title].filter(dotText).join(' · ')));
    dotDetailValues(item,'Nachweise',suggestion.evidence);
@@ -1291,7 +1368,7 @@ async function dotAction(kind){
  if(dotState.action||!dotState.selected.size)return;
  const ctrl=new AbortController(),generation=accessGeneration,status=$('dotActionStatus'),result=$('dotResult');
  const selection=[...dotState.selected.values()];dotState.action=ctrl;dotRefreshSelection();
- result.replaceChildren();result.setAttribute('aria-busy','true');
+ dotClearLocalReceipts();dotLocalReceipts.clear();result.replaceChildren();result.setAttribute('aria-busy','true');
  status.textContent=kind==='plan'?'Erstelle lesende Vorschau …':'Lade revisionsgebundene Dateiübersicht …';
  try{
   const path=kind==='plan'?'/api/dot/cleanup/plan':'/api/dot/workspace';

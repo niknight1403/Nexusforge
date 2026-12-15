@@ -6,6 +6,7 @@ on:
       - 'internal/ecosystem/change*.go'
       - 'scripts/dot_stage_go.py'
       - 'scripts/test-dot-stage-go.py'
+      - 'internal/server/ui.go'
       - 'scripts/dot-verify-go-candidate.sh'
       - 'scripts/test-isolated-go-runner.sh'
       - 'scripts/test-real-portfolio-candidate.sh'
