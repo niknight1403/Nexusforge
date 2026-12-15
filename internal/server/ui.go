@@ -1282,7 +1282,9 @@ function dotLocalReceiptView(record){
   for(const [id,title] of [['portfolio-replay','Repository-Klassifizierung'],['portfolio-template-replay','Vorlagen prüfen']]){
    const option=dotNode('option',title);option.value=id;choice.append(option);
   }
-  const choiceLabel=dotNode('label','Lokaler Prüfauftrag');choiceLabel.append(choice);panel.append(choiceLabel);
+  choice.id='dot-replay-operation';
+  const choiceLabel=dotNode('label','Lokaler Prüfauftrag');choiceLabel.htmlFor=choice.id;
+  panel.append(choiceLabel,choice);
   const prepare=dotNode('button','Lokalen Prüfauftrag speichern','dotAlt');
   prepared=dotNode('p','','small');prepared.setAttribute('aria-live','polite');
   prepare.type='button';

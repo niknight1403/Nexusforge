@@ -148,7 +148,9 @@ try{
   await tap(verify);
   await receiptStatus('SHA-256 stimmt nicht');
   if(templateBytes){
-   const choice=receiptPanel.getByLabel('Lokaler Prüfauftrag',{exact:true});
+   const choice=receiptPanel.getByRole('combobox',{name:'Lokaler Prüfauftrag',exact:true});
+   assert.equal(await choice.count(),1);
+   assert.equal(await choice.isVisible(),true);
    await choice.selectOption('portfolio-template-replay');
    assert.equal(await receiptPanel.getByLabel('Erwartete SHA-256').inputValue(),'');
    assert.equal(await receiptPanel.getByLabel('Prüfbeleg (JSON)').inputValue(),'');
