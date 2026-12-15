@@ -107,7 +107,8 @@ def install_controls(root, replay):
     status = StringVar(master=root)
     result = StringVar(master=root)
     ttk.Label(panel, textvariable=status, wraplength=480).pack(anchor="w", pady=8)
-    ttk.Entry(panel, textvariable=result, state="readonly", width=67).pack(fill="x")
+    digest_entry = ttk.Entry(panel, textvariable=result, state="readonly", width=67)
+    digest_entry.pack(fill="x")
     buttons = ttk.Frame(panel)
     buttons.pack(anchor="w", pady=8)
     start = ttk.Button(buttons, text="Offline-Test starten", command=replay.start)
@@ -146,7 +147,7 @@ def install_controls(root, replay):
             root.after(100, tick)
 
     tick()
-    return start, stop, request_close
+    return start, stop, digest_entry
 
 
 if __name__ == "__main__":

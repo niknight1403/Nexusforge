@@ -157,7 +157,7 @@ jobs:
           test -z "$(find "$scratch" -mindepth 1 -maxdepth 1 -print -quit)"
           git diff --exit-code
           echo 'PASS local replay cancelled the actual Docker child and left no receipt or workspace.'
-      - name: Test real desktop Start and Stop against the isolated replay
+      - name: Test real desktop Start, Stop and completion against the isolated replay
         shell: bash
         run: |
           set -euo pipefail
@@ -167,9 +167,13 @@ jobs:
           fi
           scratch="$(mktemp -d "$RUNNER_TEMP/nexus-tk-cancel.XXXXXX")"
           trap 'rmdir -- "$scratch" || true' EXIT
-          xvfb-run -a /usr/bin/python3 -B scripts/test-dot-replay-tk-docker.py \
+          xvfb-run -a /usr/bin/python3 -B scripts/test-dot-replay-tk-docker.py stop \
             "$GITHUB_WORKSPACE" "$RUNNER_TEMP/nexus-replay-request.json" "$RUNNER_TEMP/nexus-change" \
             "$(cat "$RUNNER_TEMP/nexus-go-image")" "$scratch" "$RUNNER_TEMP/nexus-tk-cancelled-evidence.json"
+          xvfb-run -a /usr/bin/python3 -B scripts/test-dot-replay-tk-docker.py complete \
+            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/nexus-replay-request.json" "$RUNNER_TEMP/nexus-change" \
+            "$(cat "$RUNNER_TEMP/nexus-go-image")" "$scratch" "$RUNNER_TEMP/nexus-tk-success-evidence.json"
+          cmp "$RUNNER_TEMP/nexus-real-go-evidence.json" "$RUNNER_TEMP/nexus-tk-success-evidence.json"
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-go-candidate-evidence
@@ -177,6 +181,7 @@ jobs:
             ${{ runner.temp }}/nexus-go-evidence.json
             ${{ runner.temp }}/nexus-model-go-evidence.json
             ${{ runner.temp }}/nexus-real-go-evidence.json
+            ${{ runner.temp }}/nexus-tk-success-evidence.json
           if-no-files-found: error
           retention-days: 7
       - name: Verify the actual runner receipt in the mobile DOT view
@@ -187,7 +192,7 @@ jobs:
           npm install --prefix "$browser_dir" --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000 playwright@1.58.2
           chrome="$(command -v google-chrome || command -v google-chrome-stable)"
           test -x "$chrome"
-          receipt="$RUNNER_TEMP/nexus-real-go-evidence.json"
+          receipt="$RUNNER_TEMP/nexus-tk-success-evidence.json"
           export NX_DOT_REAL_RECEIPT="$receipt"
           export NX_DOT_REAL_REVISION="$GITHUB_SHA"
           export NX_DOT_REAL_RECEIPT_SHA256="$(sha256sum "$receipt" | cut -d' ' -f1)"
