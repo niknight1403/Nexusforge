@@ -207,6 +207,26 @@ bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay \
 
 Alternativ kannst du im NexusForge-DOT-Snapshot **Lokalen Prüfauftrag speichern** wählen und den Commit-Parameter oben durch `--request /pfad/zum/nexusforge-pruefauftrag.json` ersetzen. Die Datei enthält ausschließlich Projekt, Commit und die fest vorgegebene Replay-Operation; sie führt nichts aus. Der lokale Aufruf bleibt ausdrücklich erforderlich.
 
+Für denselben festen Replay gibt es auf einem Linux-Desktop mit Python/Tk
+ein lokales Start-/Stopp-Fenster. Es öffnet keinen Server und führt nichts
+aus, bis du auf **Offline-Test starten** klickst:
+
+```bash
+python3 scripts/dot-replay-desktop.py \
+  --checkout /pfad/zum/nexusforge-checkout \
+  --request /pfad/zum/nexusforge-pruefauftrag.json \
+  --trusted-binary /pfad/zum/nexus-change \
+  --local-go-image sha256:<lokale-image-id> \
+  --new-receipt /pfad/ausserhalb-des-checkouts/ergebnis.json
+```
+
+Die Voraussetzungen und Schutzgrenzen sind dieselben wie bei der CLI.
+**Stoppen** (oder das Fenster schließen) wartet auf das Ende des zuständigen
+lokalen Prozesses. Nach Erfolg zeigt das Fenster die SHA-256-Prüfsumme des
+geschriebenen Belegs. Das Fenster läuft weder im gehosteten DOT noch in der
+Android-App.
+
+
 Der Beleg wird nur nach beiden Tests geschrieben: Die Regression muss
 ohne Änderung scheitern und mit dem Vorschlag bestehen. Das Skript
 überschreibt keine Dateien. Ein laufender lokaler Replay kann mit Strg+C abgebrochen werden; dabei wird der Docker-Test beendet und kein Erfolgsbeleg geschrieben. Für die lokale Browserprüfung in **Portfolio

@@ -11,6 +11,8 @@ on:
       - 'scripts/dot-verify-go-candidate.sh'
       - 'scripts/test-isolated-go-runner.sh'
       - 'scripts/dot-replay-portfolio.sh'
+      - 'scripts/dot-replay-desktop.py'
+      - 'scripts/test-dot-replay-desktop.py'
       - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
       - '.github/workflows/dot-local-candidate.yml'
   workflow_dispatch:
@@ -30,6 +32,8 @@ jobs:
           cache: false
       - name: Verify the bounded Git snapshot with real temporary repositories
         run: python3 -B scripts/test-dot-stage-go.py
+      - name: Verify the desktop replay process controls
+        run: python3 -B scripts/test-dot-replay-desktop.py
       - name: Build a local scratch image from the runner toolchain
         shell: bash
         run: |
