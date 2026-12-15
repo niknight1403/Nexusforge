@@ -20,11 +20,22 @@ docker --host "$endpoint" image inspect "$image" >/dev/null
 script_dir="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 work="$(mktemp -d)"
 name="nexus-go-$(basename "$work" | tr -cd A-Za-z0-9)"
+run_pid=
 cleanup() {
+  if [[ -n "$run_pid" ]]; then
+    kill -TERM "$run_pid" 2>/dev/null || true
+    wait "$run_pid" 2>/dev/null || true
+  fi
   timeout 8s docker --host "$endpoint" rm -f "$name" >/dev/null 2>&1 || true
   rm -rf -- "$work"
 }
+cancel() {
+  printf 'Isolated test cancelled. No success receipt written.\n' >&2
+  exit "$1"
+}
 trap cleanup EXIT
+trap 'cancel 130' INT
+trap 'cancel 143' TERM
 mkdir -m 755 "$work/stage"
 umask 022
 "$candidate_tool" -checkout "$source_dir" < "$manifest" > "$work/prepared.json"
@@ -54,14 +65,17 @@ timeout 15s python3 -B "$script_dir/dot_stage_go.py" "$source_dir" "$revision" "
 # No inherited environment, project credentials, home directory or Docker
 # socket enter the guest. Logs from candidate code are never published.
 status=0
-timeout 120s docker --host "$endpoint" run --name "$name" --rm --pull=never --init \
+timeout --kill-after=5s 120s docker --host "$endpoint" run --name "$name" --rm --pull=never --init \
   --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
   --user 65532:65532 --pids-limit 96 --memory 768m --cpus 1 --log-driver none \
   --tmpfs /tmp:rw,nosuid,nodev,exec,size=256m --workdir /work \
   --mount "type=bind,src=$work/stage,dst=/work,readonly,bind-propagation=rprivate,bind-recursive=readonly" \
   -e HOME=/tmp -e TMPDIR=/tmp -e GOCACHE=/tmp/go-cache -e GOPATH=/tmp/go \
   -e GOENV=off -e GOTOOLCHAIN=local -e GOPROXY=off -e GOSUMDB=off -e CGO_ENABLED=0 \
-  --entrypoint /go/bin/go "$image" test -p=2 -timeout=40s "$package_scope" >/dev/null 2>&1 || status=$?
+  --entrypoint /go/bin/go "$image" test -p=2 -timeout=40s "$package_scope" >/dev/null 2>&1 &
+run_pid=$!
+wait "$run_pid" || status=$?
+run_pid=
 if (( status != 0 )); then
   # Only fixed categories and numeric status; never emit Docker or test logs.
   case "$status" in

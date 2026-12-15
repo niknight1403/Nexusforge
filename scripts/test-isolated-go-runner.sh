@@ -5,7 +5,15 @@ tool="$(realpath "$1")"
 image="$2"
 root="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 work="$(mktemp -d)"
-trap 'rm -rf -- "$work"' EXIT
+runner_pid=
+cleanup() {
+  if [[ -n "$runner_pid" ]]; then
+    kill -TERM "$runner_pid" 2>/dev/null || true
+    wait "$runner_pid" 2>/dev/null || true
+  fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
 cd "$work"
 git init -q --template=
 printf 'module fixture.test/isolated\n\ngo 1.23\n' > go.mod
@@ -18,9 +26,11 @@ import (
   "net"
   "os"
   "testing"
+  "time"
 )
 
 func TestVerifiedInContainer(t *testing.T) {
+  if Value() == 4 { time.Sleep(30*time.Second) }
   if Value() != 2 { t.Fatal("candidate did not fix the fixture") }
   for _, path := range []string{"/var/run/docker.sock", "/work/.git", "/work/fixture-secret.txt"} {
     if _, err := os.Lstat(path); !os.IsNotExist(err) { t.Fatalf("unexpected exposure: %s", path) }
@@ -50,6 +60,33 @@ if bash "$root/dot-verify-go-candidate.sh" "$work" rejected.json "$tool" "$image
 fi
 test ! -s invalid-receipt.json
 grep -Fxq 'Isolated test not verified: go_test_or_build_failed (status 1). No success receipt written.' invalid-diagnostic.txt
+# Cancel a real running container. Scope discovery to this fixture's unique scratch mount.
+mkdir "$work/cancel-tmp"
+printf '{"revision":"%s","edits":[{"path":"sample.go","before":"return 1","after":"return 4"}]}\n' "$rev" > cancel.json
+TMPDIR="$work/cancel-tmp" bash "$root/dot-verify-go-candidate.sh" "$work" cancel.json "$tool" "$image" > cancelled-receipt.json 2> cancelled-diagnostic.txt &
+runner_pid=$!
+container=
+deadline=$((SECONDS+25))
+while (( SECONDS < deadline )) && kill -0 "$runner_pid" 2>/dev/null; do
+  while read -r candidate; do
+    [[ -n "$candidate" ]] || continue
+    mount="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/work"}}{{println .Source}}{{end}}{{end}}' "$candidate" 2>/dev/null || true)"
+    case "$mount" in "$work"/cancel-tmp/*/stage) container="$candidate"; break ;; esac
+  done < <(docker ps --filter 'name=nexus-go-' --format '{{.Names}}')
+  [[ -z "$container" ]] || break
+  sleep .2
+done
+[[ -n "$container" ]]
+kill -TERM "$runner_pid"
+cancel_status=0
+wait "$runner_pid" || cancel_status=$?
+runner_pid=
+test "$cancel_status" -eq 143
+test ! -s cancelled-receipt.json
+grep -Fxq 'Isolated test cancelled. No success receipt written.' cancelled-diagnostic.txt
+test -z "$(docker ps -a --filter "name=^/${container}$" --format '{{.Names}}')"
+test -z "$(find "$work/cancel-tmp" -mindepth 1 -maxdepth 1 -print -quit)"
+echo 'PASS running isolated Docker candidate was cancelled; no container, scratch copy or success receipt remains.'
 git diff --exit-code
 echo 'PASS real Docker Go candidate test and negative control; source checkout unchanged'
 if [[ -n "${NX_RUNNER_EVIDENCE_OUT:-}" ]]; then cp verified.json "$NX_RUNNER_EVIDENCE_OUT"; fi
