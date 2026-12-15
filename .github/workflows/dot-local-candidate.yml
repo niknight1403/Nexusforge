@@ -205,4 +205,6 @@ jobs:
           export NX_DOT_REAL_RECEIPT="$receipt"
           export NX_DOT_REAL_REVISION="$GITHUB_SHA"
           export NX_DOT_REAL_RECEIPT_SHA256="$(sha256sum "$receipt" | cut -d' ' -f1)"
+          export NX_DOT_TEMPLATE_RECEIPT="$RUNNER_TEMP/nexus-template-model-evidence.json"
+          export NX_DOT_TEMPLATE_SHA256="$(sha256sum "$NX_DOT_TEMPLATE_RECEIPT" | cut -d' ' -f1)"
           CHROMIUM_EXECUTABLE="$chrome" PLAYWRIGHT_MODULE="$browser_dir/node_modules/playwright" DOT_VIEWPORT_WIDTH=320 node scripts/test-dot-ui.mjs

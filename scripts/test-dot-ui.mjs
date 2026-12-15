@@ -24,6 +24,14 @@ if(realReceipt){
  assert.equal(realReceipt.revision,process.env.NX_DOT_REAL_REVISION);
  assert.equal(createHash('sha256').update(realReceiptBytes).digest('hex'),process.env.NX_DOT_REAL_RECEIPT_SHA256);
 }
+const templateBytes=process.env.NX_DOT_TEMPLATE_RECEIPT?await readFile(process.env.NX_DOT_TEMPLATE_RECEIPT):null;
+if(templateBytes){
+ assert.ok(realReceipt);
+ const template=JSON.parse(templateBytes);
+ assert.equal(template.revision,realReceipt.revision);
+ assert.equal(template.operation,'portfolio-template-replay');
+ assert.equal(createHash('sha256').update(templateBytes).digest('hex'),process.env.NX_DOT_TEMPLATE_SHA256);
+}
 const names=[realReceipt?.source_repository||'fixture/alpha','fixture/beta','fixture/gamma','fixture/delta','fixture/epsilon'];
 const revision=realReceipt?.revision||'a'.repeat(40);
 const malicious='<img src=x onerror="globalThis.dotXss=true">';
@@ -113,7 +121,7 @@ try{
   state:'isolated_go_test_passed',tested_package:'./internal/portfolio',tests_executed:true,network:'none',
   publish_allowed:false,baseline_nonzero:true,source_checkout_unchanged:true,
   edit_origin:'recorded_local_model_response',live_inference_in_ci:false,patch_sha256:'c'.repeat(64),
-  response_sha256:'d'.repeat(64),changed_paths:['internal/portfolio/classification.go']};
+  response_sha256:'2bd3928304505b5fa27a3ddb189d1b2aac3998932c8a240590d3703440430339',changed_paths:['internal/portfolio/classification.go','internal/portfolio/classification_test.go']};
  const loadReceipt=async(payload,override)=>{
   const buffer=Buffer.isBuffer(payload)?payload:Buffer.from(JSON.stringify(payload));
   await receiptPanel.getByLabel('Prüfbeleg (JSON)').setInputFiles({name:'runner.json',mimeType:'application/json',buffer});
@@ -139,6 +147,31 @@ try{
   await loadReceipt(alteredBytes,process.env.NX_DOT_REAL_RECEIPT_SHA256);
   await tap(verify);
   await receiptStatus('SHA-256 stimmt nicht');
+  if(templateBytes){
+   const choice=receiptPanel.getByLabel('Lokaler Prüfauftrag',{exact:true});
+   await choice.selectOption('portfolio-template-replay');
+   assert.equal(await receiptPanel.getByLabel('Erwartete SHA-256').inputValue(),'');
+   assert.equal(await receiptPanel.getByLabel('Prüfbeleg (JSON)').inputValue(),'');
+   const templateDownloadEvent=page.waitForEvent('download');
+   await tap(receiptPanel.getByRole('button',{name:'Lokalen Prüfauftrag speichern'}));
+   const templateDownload=await templateDownloadEvent;
+   assert.equal(templateDownload.suggestedFilename(),'nexusforge-vorlagen-pruefauftrag.json');
+   assert.deepEqual(JSON.parse(await readFile(await templateDownload.path(),'utf8')),{
+    schema:'nexusforge-local-replay/v1',operation:'portfolio-template-replay',
+    source_repository:'niknight1403/Nexusforge',revision,
+   });
+   await loadReceipt(realReceiptBytes,process.env.NX_DOT_REAL_RECEIPT_SHA256);
+   await tap(verify);
+   await receiptStatus('nicht zum ausgewählten Auftrag');
+   await loadReceipt(templateBytes,process.env.NX_DOT_TEMPLATE_SHA256);
+   await tap(verify);
+   await receiptStatus('Datei und Projektstand stimmen überein');
+   await choice.selectOption('portfolio-replay');
+   await loadReceipt(templateBytes,process.env.NX_DOT_TEMPLATE_SHA256);
+   await tap(verify);
+   await receiptStatus('nicht zum ausgewählten Auftrag');
+   console.log('PASS 320px DOT switches the two fixed requests and rejects cross-typed real Docker receipts.');
+  }
   console.log('PASS actual Docker-produced NexusForge receipt: exact revision, exact bytes and tamper rejection; browser transport local fixture only');
  }
  await page.evaluate(()=>{

@@ -21,7 +21,7 @@ const indexHTML = `<!doctype html>
 <html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>NexusForge</title>
 <style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}body{background:#06080d;color:#f8fafc;padding-bottom:90px} .panel{background:#101624;border-color:#263448} button{background:#00f0ff;color:#06080d;font-weight:650} button:focus-visible,input:focus-visible,#scanHeading:focus{outline:2px solid #8b5cf6;outline-offset:3px} .repo{padding:14px;border:1px solid #273449;border-radius:12px;margin:9px 0;background:#0b0f19;overflow-wrap:anywhere} .repo strong{color:#67e8f9} .repo p{font-size:13px;margin:7px 0} .tabs{position:sticky;bottom:0;background:#101624;display:flex;gap:8px;padding:12px;border:1px solid #263448;border-radius:12px;z-index:2} .tabs button{flex:1;margin:0} [hidden]{display:none!important} #inventoryStatus,#scanStatus{overflow-wrap:anywhere} pre{white-space:pre-wrap;overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#networkCanvas{width:100%;height:auto;min-height:260px;background:#04050a;border:1px solid #263448;border-radius:12px;touch-action:pan-y}#networkCanvas text{fill:#e2e8f0;font-size:10px;pointer-events:none}#networkCanvas g[role=button]{cursor:pointer}#networkCanvas g[role=button]:focus{outline:none}#networkCanvas g[role=button]:focus circle{stroke:#fff;stroke-width:3}.networkControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.networkControls button{margin:0}.networkControls select{font:inherit;background:#101624;color:#f8fafc;padding:10px;max-width:100%}.tabs button[aria-pressed=true]{box-shadow:inset 0 -3px #8b5cf6}.networkLegend{font-size:12px;color:#94a3b8} #matchForm label{display:block;margin:10px 0}#matchForm select{display:block;width:100%;padding:12px;background:#0b0f19;color:#f8fafc;border:1px solid #475569;border-radius:8px;font:inherit}.tabs{flex-wrap:wrap}.tabs button{min-width:65px}
 #dotPanel{background:#090b12;border-color:#26394b}#dotPanel button,#openDot{min-height:44px}
-#dotPanel .dotAlt{background:#f9a8d4}#dotPanel .dotOps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#dotPanel .dotReplayChoice{display:block;width:100%;margin-top:5px;min-height:44px;font:inherit;color:#f8fafc;background:#0d1423;border:1px solid #65748a;border-radius:8px;padding:8px}#dotPanel .dotAlt{background:#f9a8d4}#dotPanel .dotOps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #dotPanel h2:focus,#dotPanel summary:focus-visible,#openDot:focus-visible{outline:2px solid #f9a8d4;outline-offset:3px}
 #dotPanel details{margin:10px 0}#dotPanel summary{min-height:44px;display:list-item;padding-top:8px;box-sizing:border-box;cursor:pointer}
 #dotPanel code,#dotPanel .dotList{overflow-wrap:anywhere}#dotPanel textarea{min-height:110px}
@@ -1272,15 +1272,27 @@ function dotLocalReceiptView(record){
  const panel=dotNode('details','');
  panel.append(dotNode('summary','Lokalen Go-Prüfbeleg prüfen'));
  panel.append(dotNode('p','Nur JSON aus dem lokalen Runner. Projekt und Commit müssen zu diesem Snapshot passen. SHA-256 aus vertrauenswürdiger Quelle verwenden. Keine Übertragung, Codeausführung oder Veröffentlichung.','small'));
+ const operations={
+  'portfolio-replay':['classification','2bd3928304505b5fa27a3ddb189d1b2aac3998932c8a240590d3703440430339'],
+  'portfolio-template-replay':['templates','fa23640d75adcc9ed649bea73c3575cc95f1d499f8baf1f3d5e4acae6705a49f'],
+ };
+ let choice=null,prepared=null;
  if(record.repository.toLowerCase()==='niknight1403/nexusforge'){
+  choice=dotNode('select','','dotReplayChoice');
+  for(const [id,title] of [['portfolio-replay','Repository-Klassifizierung'],['portfolio-template-replay','Vorlagen prüfen']]){
+   const option=dotNode('option',title);option.value=id;choice.append(option);
+  }
+  const choiceLabel=dotNode('label','Lokaler Prüfauftrag');choiceLabel.append(choice);panel.append(choiceLabel);
   const prepare=dotNode('button','Lokalen Prüfauftrag speichern','dotAlt');
-  const prepared=dotNode('p','','small');prepared.setAttribute('aria-live','polite');
+  prepared=dotNode('p','','small');prepared.setAttribute('aria-live','polite');
   prepare.type='button';
   prepare.onclick=()=>{
-   const request={schema:'nexusforge-local-replay/v1',operation:'portfolio-replay',
+   if(!Object.hasOwn(operations,choice.value))return;
+   const request={schema:'nexusforge-local-replay/v1',operation:choice.value,
     source_repository:'niknight1403/Nexusforge',revision:record.revision};
    const url=URL.createObjectURL(new Blob([JSON.stringify(request)+'\n'],{type:'application/json'}));
-   const a=document.createElement('a');a.href=url;a.download='nexusforge-pruefauftrag.json';
+   const a=document.createElement('a');a.href=url;
+   a.download=choice.value==='portfolio-template-replay'?'nexusforge-vorlagen-pruefauftrag.json':'nexusforge-pruefauftrag.json';
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
    prepared.textContent='Auftrag zum Speichern übergeben. Auf dem lokalen Computer ausdrücklich starten; die App führt nichts aus.';
   };
@@ -1304,13 +1316,14 @@ function dotLocalReceiptView(record){
   if(clear){file.value='';hash.value=''}
   check.disabled=false;stop.hidden=true;panel.removeAttribute('aria-busy');status.textContent=message;
  }
- const clear=()=>reset('',true);
+ const clear=()=>{if(choice){choice.value='portfolio-replay';prepared.textContent=''}reset('',true)};
+ if(choice)choice.onchange=()=>{prepared.textContent='';reset('',true)};
  dotLocalReceipts.add(clear);
  file.onchange=hash.oninput=()=>reset();
  stop.onclick=()=>{reset('Prüfung abgebrochen.',true);check.focus()};
  check.onclick=async()=>{
   reset();
-  const expected=hash.value.trim().toLowerCase(),selected=file.files[0],job=sequence;
+  const expected=hash.value.trim().toLowerCase(),selected=file.files[0],job=sequence,operation=choice?.value;
   if(!selected||!selected.size||selected.size>16384||!/^[a-f0-9]{64}$/.test(expected)){
    status.textContent='JSON bis 16 KiB und eine gültige SHA-256 angeben.';return;
   }
@@ -1345,6 +1358,14 @@ function dotLocalReceiptView(record){
       ||!Array.isArray(paths)||!paths.length||paths.length>10||new Set(paths).size!==paths.length
       ||!paths.every(p=>typeof p==='string'&&/^internal\/portfolio\/[A-Za-z0-9_]+\.go$/.test(p)))
     throw Error('Kein vollständiger Beleg für den isolierten Go-Pakettest.');
+   if(operation){
+    const definition=Object.hasOwn(operations,operation)&&operations[operation];
+    const submitted=Object.hasOwn(receipt,'operation')?receipt.operation:'portfolio-replay';
+    if(!definition||submitted!==operation||receipt.response_sha256!==definition[1]||paths.length!==2
+       ||!paths.includes('internal/portfolio/'+definition[0]+'.go')
+       ||!paths.includes('internal/portfolio/'+definition[0]+'_test.go'))
+     throw Error('Prüfbeleg passt nicht zum ausgewählten Auftrag.');
+   }
    status.textContent='Datei und Projektstand stimmen überein. Laut Beleg: Go-Pakettest ohne Netzwerk bestanden. Aufgezeichnete Modellantwort, keine Live-Ausführung. Keine Release-Freigabe.';
   }catch(e){if(current())status.textContent=e.message||'Prüfbeleg nicht lesbar.'}
   finally{if(current()){reader=null;check.disabled=false;stop.hidden=true;panel.removeAttribute('aria-busy')}}

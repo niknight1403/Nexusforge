@@ -211,8 +211,8 @@ Für die Vorlagenprüfung kann die ausdrücklich freigegebene lokale
 Auftragsdatei stattdessen `operation: "portfolio-template-replay"` verwenden.
 Die Datei bleibt an dasselbe NexusForge-Repository und den exakten Commit
 gebunden. Sie wählt nur zwischen zwei fest hinterlegten Modellvorschlägen;
-zusätzliche Anweisungen oder Befehle werden abgewiesen. Der Browser exportiert
-und akzeptiert derzeit nur den bisherigen Klassifizierungs-Replay.
+zusätzliche Anweisungen oder Befehle werden abgewiesen. Im mobilen DOT-Snapshot kannst du beide Aufträge explizit auswählen.
+Ein Beleg einer anderen Auftragsart wird auch bei korrektem SHA-256 abgewiesen.
 
 
 Für denselben festen Replay gibt es auf einem Linux-Desktop mit Python/Tk
