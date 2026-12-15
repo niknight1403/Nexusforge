@@ -15,6 +15,5 @@
         <item name="android:textColorPrimary">@color/atlas_ink</item>
         <item name="android:textColorSecondary">@color/atlas_muted</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>
