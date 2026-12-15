@@ -9,7 +9,7 @@ on:
       - 'internal/server/ui.go'
       - 'scripts/dot-verify-go-candidate.sh'
       - 'scripts/test-isolated-go-runner.sh'
-      - 'scripts/test-real-portfolio-candidate.sh'
+      - 'scripts/dot-replay-portfolio.sh'
       - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
       - '.github/workflows/dot-local-candidate.yml'
   workflow_dispatch:
@@ -100,8 +100,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export NX_RUNNER_REAL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-real-go-evidence.json"
-          bash scripts/test-real-portfolio-candidate.sh "$GITHUB_WORKSPACE" "$GITHUB_SHA" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+          receipt="$RUNNER_TEMP/nexus-real-go-evidence.json"
+          replay=(bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay "$GITHUB_WORKSPACE" "$GITHUB_SHA" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")")
+          if bash scripts/dot-replay-portfolio.sh; then exit 1; fi
+          if "${replay[@]}" "$GITHUB_WORKSPACE/.nexus-forbidden-receipt.json"; then exit 1; fi
+          "${replay[@]}" "$receipt"
+          digest="$(sha256sum "$receipt")"
+          if "${replay[@]}" "$receipt"; then exit 1; fi
+          test "$digest" = "$(sha256sum "$receipt")"
+          test "$(stat -c '%a' "$receipt")" = 600
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-go-candidate-evidence

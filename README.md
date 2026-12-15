@@ -190,6 +190,28 @@ scripts/dot-computer.sh diff /pfad/zum/checkout
 
 ### Planung: Mobile IDE mit Termux
 
+### Lokaler, freiwilliger Go-Replay
+
+Der Replay prüft genau den aufgezeichneten Qwen-Vorschlag für das
+NexusForge-Portfolio-Paket am angegebenen sauberen Git-Commit. Er erzeugt
+keine neue Modellantwort und ändert den Checkout nicht. Nutze das Skript
+und das `nexus-change`-Binary aus einer vertrauenswürdigen NexusForge-Revision.
+Voraussetzung ist ein bereits vorhandenes, lokal vorbereitetes Go-Image mit
+unveränderlicher ID. Der Test lädt kein Image und hat keinen Netzwerkzugriff.
+
+```sh
+bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay \
+  /pfad/zum/checkout <voller-commit> /pfad/zu/nexus-change \
+  sha256:<lokale-image-id> /pfad/ausserhalb/des/checkouts/pruefbeleg.json
+```
+
+Der Beleg wird nur nach beiden Tests geschrieben: Die Regression muss
+ohne Änderung scheitern und mit dem Vorschlag bestehen. Das Skript
+überschreibt keine Dateien. Für die lokale Browserprüfung in **Portfolio
+& DOT** müssen Projekt und Snapshot-Commit übereinstimmen. Verwende die
+ausgegebene SHA-256 aus deiner vertrauenswürdigen Laufumgebung.
+Die UI startet den Runner nicht und es wird nichts veröffentlicht.
+
 Der [Masterprompt für NexusForge Mobile IDE](docs/development/NexusForge-Termux-DOT-Masterprompt.md) beschreibt den geplanten DOT-Chat, den lokalen Job-Runner und die Android-/Termux-Abnahme. Die Termux-Anbindung und das manuelle PTY sind damit noch nicht implementiert.
 
 ### Optional: exklusiver Free Route Hunter
