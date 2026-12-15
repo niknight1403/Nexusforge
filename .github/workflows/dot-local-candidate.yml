@@ -5,6 +5,7 @@ on:
       - 'cmd/nexus-change/**'
       - 'internal/ecosystem/change*.go'
       - 'scripts/dot_stage_go.py'
+      - 'scripts/test-dot-stage-go.py'
       - 'scripts/dot-verify-go-candidate.sh'
       - 'scripts/test-isolated-go-runner.sh'
       - '.github/workflows/dot-local-candidate.yml'
@@ -23,6 +24,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Verify the bounded Git snapshot with real temporary repositories
+        run: python3 -B scripts/test-dot-stage-go.py
       - name: Build a local scratch image from the runner toolchain
         shell: bash
         run: |

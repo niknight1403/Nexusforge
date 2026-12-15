@@ -33,28 +33,61 @@ def paths(tree):
             raise ValueError("nonregular Go source")
 
 
+def read_bounded(cmd, env, limit):
+    with subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as git:
+        raw = git.stdout.read(limit + 1)
+        if len(raw) > limit:
+            git.kill()
+            raise ValueError("Git output exceeded its limit")
+        if git.wait() != 0:
+            raise ValueError("snapshot unavailable")
+    return raw
+
+
+def selected_paths(tree_records):
+    selected = []
+    for record in tree_records.split(b"\x00"):
+        if not record:
+            continue
+        meta, name = record.split(b"\t", 1)
+        try:
+            path = name.decode("ascii")
+        except UnicodeDecodeError:
+            continue
+        parts = path.split("/")
+        if not all(SEGMENT.fullmatch(p) for p in parts):
+            continue
+        if PRIVATE.search(path) or {"vendor", "node_modules", "testdata"}.intersection(parts):
+            continue
+        if PurePosixPath(path).suffix != ".go" and path not in ("go.mod", "go.sum"):
+            continue
+        mode, kind, _ = meta.split()
+        if mode != b"100644" or kind != b"blob":
+            raise ValueError("nonregular or executable Go input")
+        selected.append(path)
+    if len(selected) > MAX_FILES or len(set(selected)) != len(selected) or "go.mod" not in selected:
+        raise ValueError("Go snapshot missing or excessive")
+    return selected
+
+
 def stage(src, sha, dest):
     if re.fullmatch(r"[a-f0-9]{40}", sha) is None:
         raise ValueError("exact commit required")
     # Keep only PATH and disable Git configuration inherited from the launcher.
     env = {"PATH": os.environ["PATH"], "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
            "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "", "GIT_TERMINAL_PROMPT": "0"}
-    cmd = ["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", src]
+    cmd = ["git", "--no-replace-objects", "--literal-pathspecs", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-C", src]
     head = subprocess.check_output(cmd + ["rev-parse", "--verify", "HEAD"], env=env, stderr=subprocess.DEVNULL, text=True).strip()
     if head != sha:
         raise ValueError("checkout revision does not match")
-    with subprocess.Popen(cmd + ["archive", "--format=tar", "--prefix=src/", sha], env=env,
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as git:
-        raw = git.stdout.read(MAX_ARCHIVE + 1)
-        if len(raw) > MAX_ARCHIVE:
-            git.kill()
-            raise ValueError("archive limit exceeded")
-        if git.wait() != 0:
-            raise ValueError("snapshot unavailable")
+    metadata = read_bounded(cmd + ["ls-tree", "-r", "-z", "--full-tree", sha], env, 4 << 20)
+    selected = selected_paths(metadata)
+    raw = read_bounded(cmd + ["archive", "--format=tar", "--prefix=src/", sha, "--", *selected],
+                       env, MAX_ARCHIVE)
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as tree:
         manifest = list(paths(tree))
         relative = [str(rel) for _, rel in manifest]
-        if len(manifest) > MAX_FILES or len(set(relative)) != len(relative) or "go.mod" not in relative:
+        if len(set(relative)) != len(relative) or set(relative) != set(selected):
             raise ValueError("Go snapshot missing or excessive")
         for entry, rel in manifest:
             out = dest.joinpath(*rel.parts)
