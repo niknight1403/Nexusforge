@@ -13,6 +13,7 @@ on:
       - 'scripts/dot-replay-portfolio.sh'
       - 'scripts/dot-replay-desktop.py'
       - 'scripts/test-dot-replay-desktop.py'
+      - 'scripts/test-dot-replay-tk-docker.py'
       - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
       - '.github/workflows/dot-local-candidate.yml'
   workflow_dispatch:
@@ -156,6 +157,19 @@ jobs:
           test -z "$(find "$scratch" -mindepth 1 -maxdepth 1 -print -quit)"
           git diff --exit-code
           echo 'PASS local replay cancelled the actual Docker child and left no receipt or workspace.'
+      - name: Test real desktop Start and Stop against the isolated replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null || ! /usr/bin/python3 -c 'import tkinter'; then
+            sudo apt-get -o Acquire::Retries=2 update -qq
+            sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends xvfb xauth python3-tk
+          fi
+          scratch="$(mktemp -d "$RUNNER_TEMP/nexus-tk-cancel.XXXXXX")"
+          trap 'rmdir -- "$scratch" || true' EXIT
+          xvfb-run -a /usr/bin/python3 -B scripts/test-dot-replay-tk-docker.py \
+            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/nexus-replay-request.json" "$RUNNER_TEMP/nexus-change" \
+            "$(cat "$RUNNER_TEMP/nexus-go-image")" "$scratch" "$RUNNER_TEMP/nexus-tk-cancelled-evidence.json"
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-go-candidate-evidence

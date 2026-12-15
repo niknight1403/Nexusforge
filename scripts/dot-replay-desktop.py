@@ -86,20 +86,26 @@ def main(argv=None):
     )
     try:
         import tkinter as tk
-        from tkinter import ttk
     except ImportError as error:
         raise SystemExit("Tk ist nicht verfügbar.") from error
     try:
         root = tk.Tk()
     except tk.TclError as error:
         raise SystemExit("Der lokale Desktop ist nicht verfügbar.") from error
+    install_controls(root, replay)
+    root.mainloop()
+
+
+def install_controls(root, replay):
+    from tkinter import StringVar, ttk
+
     root.title("NexusForge · Lokaler Replay")
     panel = ttk.Frame(root, padding=20)
     panel.pack(fill="both", expand=True)
     ttk.Label(panel, text="NexusForge · Portfolio-Replay").pack(anchor="w")
     ttk.Label(panel, text="Fester Offline-Test. Kein neues Modell, kein Push oder Upload.").pack(anchor="w", pady=6)
-    status = tk.StringVar()
-    result = tk.StringVar()
+    status = StringVar(master=root)
+    result = StringVar(master=root)
     ttk.Label(panel, textvariable=status, wraplength=480).pack(anchor="w", pady=8)
     ttk.Entry(panel, textvariable=result, state="readonly", width=67).pack(fill="x")
     buttons = ttk.Frame(panel)
@@ -140,7 +146,7 @@ def main(argv=None):
             root.after(100, tick)
 
     tick()
-    root.mainloop()
+    return start, stop, request_close
 
 
 if __name__ == "__main__":
