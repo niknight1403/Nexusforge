@@ -102,7 +102,9 @@ jobs:
         run: |
           set -euo pipefail
           receipt="$RUNNER_TEMP/nexus-real-go-evidence.json"
-          replay=(bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay "$GITHUB_WORKSPACE" "$GITHUB_SHA" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")")
+          request="$RUNNER_TEMP/nexus-replay-request.json"
+          python3 -c 'import json,sys; print(json.dumps(dict(schema="nexusforge-local-replay/v1",operation="portfolio-replay",source_repository="niknight1403/Nexusforge",revision=sys.argv[1])))' "$GITHUB_SHA" > "$request"
+          replay=(bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay "$GITHUB_WORKSPACE" --request "$request" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")")
           if bash scripts/dot-replay-portfolio.sh; then exit 1; fi
           if "${replay[@]}" "$GITHUB_WORKSPACE/.nexus-forbidden-receipt.json"; then exit 1; fi
           "${replay[@]}" "$receipt"

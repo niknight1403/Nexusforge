@@ -1,17 +1,54 @@
 #!/usr/bin/env bash
 # Explicit opt-in for one recorded patch in the NexusForge portfolio package.
 set -euo pipefail
-if (( $# != 6 )) || [[ "$1" != --run-local-portfolio-replay ]]; then
-  echo 'Usage: dot-replay-portfolio.sh --run-local-portfolio-replay CHECKOUT COMMIT TRUSTED_NEXUS_CHANGE_BINARY LOCAL_GO_IMAGE_ID NEW_RECEIPT_JSON' >&2
+if (( $# != 6 && $# != 7 )) || [[ "$1" != --run-local-portfolio-replay ]]; then
+  echo 'Usage: dot-replay-portfolio.sh --run-local-portfolio-replay CHECKOUT COMMIT_OR_--request_FILE TRUSTED_NEXUS_CHANGE_BINARY LOCAL_GO_IMAGE_ID NEW_RECEIPT_JSON' >&2
   exit 2
 fi
 shift
 source_dir="$(cd -- "$1" && pwd -P)"
-expected="$2"
-tool="$(realpath "$3")"
-image="$4"
-output="$(realpath -m -- "$5")"
-[[ "$5" == *.json && "$5" != */ && ! -e "$5" && ! -L "$5" && ! -e "$output" && -d "$(dirname -- "$output")" ]] ||
+shift
+if [[ "$1" == --request && $# == 5 ]]; then
+  expected="$(python3 - "$2" <<'PY_REQUEST'
+import json, os, re, stat, sys
+def unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate key")
+        result[key] = value
+    return result
+try:
+    with os.fdopen(os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise ValueError("not a regular file")
+        data = f.read(4097)
+    if not 0 < len(data) <= 4096:
+        raise ValueError("invalid length")
+    req = json.loads(data.decode("utf-8"), object_pairs_hook=unique)
+    if not isinstance(req, dict) or set(req) != {"schema", "operation", "source_repository", "revision"}:
+        raise ValueError("unexpected schema fields")
+    if (req["schema"] != "nexusforge-local-replay/v1" or req["operation"] != "portfolio-replay"
+        or req["source_repository"] != "niknight1403/Nexusforge"
+        or not isinstance(req["revision"], str) or not re.fullmatch(r"[a-f0-9]{40}", req["revision"])):
+        raise ValueError("unexpected operation, project or revision")
+    print(req["revision"])
+except (OSError, ValueError):
+    print("Invalid local replay request.", file=sys.stderr)
+    sys.exit(2)
+PY_REQUEST
+)"
+  shift 2
+elif [[ "$1" != --request && $# == 4 ]]; then
+  expected="$1"
+  shift
+else
+  echo 'Supply either a full commit or --request FILE.' >&2; exit 2
+fi
+tool="$(realpath -- "$1")"
+image="$2"
+output="$(realpath -m -- "$3")"
+[[ "$3" == *.json && "$3" != */ && ! -e "$3" && ! -L "$3" && ! -e "$output" && -d "$(dirname -- "$output")" ]] ||
   { echo 'Choose a new JSON path in an existing directory.' >&2; exit 2; }
 case "$output" in "$source_dir"|"$source_dir"/*) echo 'Choose a receipt path outside the checkout.' >&2; exit 2 ;; esac
 umask 077

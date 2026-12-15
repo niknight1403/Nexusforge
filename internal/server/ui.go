@@ -1272,6 +1272,20 @@ function dotLocalReceiptView(record){
  const panel=dotNode('details','');
  panel.append(dotNode('summary','Lokalen Go-Prüfbeleg prüfen'));
  panel.append(dotNode('p','Nur JSON aus dem lokalen Runner. Projekt und Commit müssen zu diesem Snapshot passen. SHA-256 aus vertrauenswürdiger Quelle verwenden. Keine Übertragung, Codeausführung oder Veröffentlichung.','small'));
+ if(record.repository.toLowerCase()==='niknight1403/nexusforge'){
+  const prepare=dotNode('button','Lokalen Prüfauftrag speichern','dotAlt');
+  const prepared=dotNode('p','','small');prepared.setAttribute('aria-live','polite');
+  prepare.type='button';
+  prepare.onclick=()=>{
+   const request={schema:'nexusforge-local-replay/v1',operation:'portfolio-replay',
+    source_repository:'niknight1403/Nexusforge',revision:record.revision};
+   const url=URL.createObjectURL(new Blob([JSON.stringify(request)+'\n'],{type:'application/json'}));
+   const a=document.createElement('a');a.href=url;a.download='nexusforge-pruefauftrag.json';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   prepared.textContent='Auftrag zum Speichern übergeben. Auf dem lokalen Computer ausdrücklich starten; die App führt nichts aus.';
+  };
+  panel.append(prepare,prepared);
+ }
  const file=document.createElement('input');file.type='file';file.accept='.json,application/json';
  const hash=document.createElement('input');hash.type='text';hash.maxLength=64;
  hash.autocomplete='off';hash.spellcheck=false;hash.autocapitalize='none';

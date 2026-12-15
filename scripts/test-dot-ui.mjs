@@ -123,6 +123,15 @@ try{
  const verify=receiptPanel.getByRole('button',{name:'Lokal prüfen'});
  const requestCount=seen.length;
  if(realReceiptBytes){
+  const downloadEvent=page.waitForEvent('download');
+  await tap(receiptPanel.getByRole('button',{name:'Lokalen Prüfauftrag speichern'}));
+  const download=await downloadEvent;
+  assert.equal(download.suggestedFilename(),'nexusforge-pruefauftrag.json');
+  assert.deepEqual(JSON.parse(await readFile(await download.path(),'utf8')),{
+   schema:'nexusforge-local-replay/v1',operation:'portfolio-replay',
+   source_repository:'niknight1403/Nexusforge',revision,
+  });
+  assert.equal(await el('dotResult').locator('article').nth(1).locator('button').filter({hasText:'Lokalen Prüfauftrag speichern'}).count(),0);
   await loadReceipt(realReceiptBytes,process.env.NX_DOT_REAL_RECEIPT_SHA256);
   await tap(verify);
   await receiptStatus('Datei und Projektstand stimmen überein');

@@ -205,6 +205,8 @@ bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay \
   sha256:<lokale-image-id> /pfad/ausserhalb/des/checkouts/pruefbeleg.json
 ```
 
+Alternativ kannst du im NexusForge-DOT-Snapshot **Lokalen Prüfauftrag speichern** wählen und den Commit-Parameter oben durch `--request /pfad/zum/nexusforge-pruefauftrag.json` ersetzen. Die Datei enthält ausschließlich Projekt, Commit und die fest vorgegebene Replay-Operation; sie führt nichts aus. Der lokale Aufruf bleibt ausdrücklich erforderlich.
+
 Der Beleg wird nur nach beiden Tests geschrieben: Die Regression muss
 ohne Änderung scheitern und mit dem Vorschlag bestehen. Das Skript
 überschreibt keine Dateien. Für die lokale Browserprüfung in **Portfolio
