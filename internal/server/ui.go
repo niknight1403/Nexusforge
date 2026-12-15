@@ -24,16 +24,38 @@ const indexHTML = `<!doctype html>
 .capabilityCompareGroup h5{font-size:1rem;margin:0;color:#67e8f9}
 .capabilityCompareGroup ul{padding-left:22px;margin-bottom:0}
 
-/* NexusForge cockpit: quiet dark surfaces, visible focus, stable mobile grids. */
-:root{color-scheme:dark;--nf-ink:#f3f7ff;--nf-muted:#a8b8d2;--nf-line:#354560;--nf-accent:#6ee7f9;--nf-panel:#101b2c}
-body{max-width:900px;padding:clamp(12px,4vw,36px);padding-bottom:max(24px,env(safe-area-inset-bottom));background:#0a101d;color:var(--nf-ink);line-height:1.55}
-.nfHero{padding:clamp(18px,5vw,36px);margin-bottom:20px;border:1px solid var(--nf-line);border-radius:20px;background:radial-gradient(ellipse at 90% 0%,#1d4b68,transparent 58%),linear-gradient(135deg,#152239,#10182a)}
-.nfHero h1{font-size:clamp(2rem,7vw,3.8rem);letter-spacing:-.055em;line-height:1.05;margin:6px 0 12px}.nfHero p{max-width:48ch;margin:0;color:var(--nf-muted)}.nfHero .nfEyebrow{letter-spacing:.13em;color:var(--nf-accent);font-weight:750;font-size:.73rem}
-.panel,#dotPanel{background:var(--nf-panel);border-color:var(--nf-line);padding:clamp(13px,3vw,24px);margin:14px 0}.panel h2{margin-top:0;font-size:clamp(1.3rem,4vw,1.65rem)}.repo{background:#121f32;border-color:#344760}.msg{background:#1b2c45;border:1px solid #354760}
+/* Orbit Atlas: compact project-first layout, with actual product states. */
+:root{color-scheme:dark;--nf-ink:#f3f7ff;--nf-muted:#afc0d8;--nf-line:#334962;--nf-accent:#5cedfa;--nf-panel:#101e2e}
+body{max-width:900px;padding:clamp(12px,4vw,36px);padding-bottom:max(12px,env(safe-area-inset-bottom));background:#080f1c;color:var(--nf-ink);line-height:1.55}
+.nfHero{display:flex;align-items:center;gap:12px;padding:8px 0 15px;border-bottom:1px solid var(--nf-line);margin-bottom:13px}
+.nfHero svg{flex:none;width:59px;height:53px;color:var(--nf-accent)}
+.nfHero h1{font-size:clamp(1.65rem,6.6vw,2.4rem);letter-spacing:-.04em;line-height:1.05;margin:0 0 4px}
+.nfHero .nfEyebrow{margin:0;letter-spacing:.15em;color:var(--nf-muted);font-weight:750;font-size:.73rem}
+.panel,#dotPanel{background:var(--nf-panel);border-color:var(--nf-line);padding:clamp(13px,3vw,24px);margin:14px 0}.panel h2{margin-top:0;font-size:clamp(1.3rem,4vw,1.65rem)}.msg{background:#1b2c45;border:1px solid #354760}
+.orbitAccess{padding:0 12px;margin:9px 0 11px}.orbitAccess[open]{padding-bottom:10px}.orbitAccess summary{cursor:pointer;min-height:44px;align-content:center;font-weight:650}.orbitAccess[open] summary{margin-bottom:6px}
+#projectHub{background:transparent;border:0;padding:0;margin:9px 0 12px}#projectHub h2{margin:4px 0 6px}
+.orbitSearch{margin-bottom:7px}.orbitSearch input{background:#101f30;border-color:#516984}
+.orbitHubActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:5px}.orbitHubActions button{margin:0;padding:6px;background:#223b50;color:var(--nf-ink)}
+#inventoryStatus,#repoPageStatus{font-size:.84rem;margin:5px 0;color:var(--nf-muted)}
+#repoPageStatus:empty{display:none}
+#repoList{display:grid;gap:8px}.orbitRepo{padding:0!important;margin:0!important;background:#101e2e;border-color:#3a5368}
+.orbitRepo details[open]{background:#0b2836;border-radius:inherit}.orbitRepo:has(details[open]){border-color:var(--nf-accent)}
+.orbitRepo summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 12px;cursor:pointer}
+.orbitRepo summary::-webkit-details-marker{display:none}.orbitRepo summary strong{min-width:0;overflow-wrap:anywhere;flex:1}
+.orbitChevron{width:9px;height:9px;flex:none;border:solid var(--nf-muted);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 5px 5px 0}
+.orbitRepo details[open] .orbitChevron{transform:rotate(225deg);margin-bottom:-4px}
+.orbitRepoBody{padding:0 12px 12px;border-top:1px solid var(--nf-line)}
+.orbitFacts{margin:0 0 9px}.orbitFacts div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid var(--nf-line)}
+.orbitFacts dt{font-weight:650}.orbitFacts dd{margin:0;text-align:right;color:var(--nf-muted);overflow-wrap:anywhere}
+.orbitRepoBody p{margin:7px 0;color:var(--nf-muted)}.orbitRepoBody button{margin:4px 5px 0 0}
 button{background:var(--nf-accent);color:#082036;min-height:44px;max-width:100%;overflow-wrap:anywhere;border-radius:10px}button:hover:not(:disabled){background:#a5f3fc}button:disabled{opacity:.68}input,textarea,select{min-height:44px}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #d6bcff;outline-offset:3px}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:6px;padding:8px;bottom:max(4px,env(safe-area-inset-bottom));background:#142138;border-color:#405572;box-shadow:0 6px 20px #0008}.tabs button{background:#213550;color:var(--nf-ink);min-width:0;padding:7px 4px;font-size:clamp(.72rem,2.7vw,.96rem);line-height:1.15}.tabs button[aria-pressed=true]{background:var(--nf-accent);color:#082036;box-shadow:inset 0 -3px #7148c4}.tabs button:hover:not(:disabled):not([aria-pressed=true]){background:#314968;color:var(--nf-ink)}
-@media(max-width:360px){.panel,#dotPanel{padding:12px}.tabs{gap:4px;padding:6px}.nfHero{border-radius:15px}.networkControls label{max-width:100%}}
-</style></head><body><header class="nfHero"><p class="nfEyebrow"><span aria-hidden="true">◆</span> ENTWICKLUNGSZENTRALE</p><h1>NexusForge</h1><p>Projekte prüfen, Integrationen vergleichen und Entwicklungsaufträge vorbereiten.</p></header><section class="panel"><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status" role="status">Bereit</p><p class="small" id="modelEvidence" role="status"></p><p class="small" id="catalog" role="status">Hunter-Katalog: nicht geprüft</p></section><section class="panel" id="projectHub"><h2>Projekt-Hub</h2><p>Repository Intelligence · Live GitHub</p><button id="openDot" type="button">Portfolio &amp; DOT öffnen</button><button id="syncRepos">Projekte synchronisieren</button><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><label>Projekte suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult" role="region" aria-label="Ergebnisse der Manifest-Analyse" aria-busy="false"></div></section><section id="capabilityPanel" aria-labelledby="capabilityHeading" hidden>
+.orbitDock{position:sticky;bottom:max(4px,env(safe-area-inset-bottom));z-index:6;background:#0a1525;border:1px solid #405572;border-radius:15px;box-shadow:0 6px 20px #0008;padding:6px}
+#orbitPrepare{width:100%;margin:0 0 6px;text-align:center;min-height:48px}
+.orbitDock .tabs{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:5px;padding:0;margin:0;background:transparent;border:0;box-shadow:none}.tabs button{background:#172a42;color:var(--nf-ink);min-width:0;padding:7px 4px;font-size:clamp(.72rem,2.7vw,.96rem);line-height:1.15}.tabs button[aria-pressed=true]{background:var(--nf-accent);color:#082036;box-shadow:inset 0 -3px #3856a6}.tabs button:hover:not(:disabled):not([aria-pressed=true]){background:#314968;color:var(--nf-ink)}
+@media(max-width:360px){.panel,#dotPanel{padding:12px}.orbitAccess{padding:8px}.orbitDock .tabs{gap:4px}.networkControls label{max-width:100%}}
+</style></head><body><header class="nfHero"><svg aria-hidden="true" viewBox="0 0 76 64" fill="none"><ellipse cx="38" cy="32" rx="35" ry="15" transform="rotate(-25 38 32)" stroke="currentColor"/><rect x="22" y="16" width="32" height="32" rx="8" fill="#16364b" stroke="currentColor"/><path d="M32 40V24l12 16V24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="67" cy="14" r="3" fill="currentColor"/></svg><div><h1>NexusForge</h1><p class="nfEyebrow">Orbit Atlas</p></div></header>
+<details class="panel orbitAccess" id="orbitAccess" open><summary>Serververbindung</summary><label>Server-Zugriffstoken (falls eingerichtet)<input id="token" type="password" autocomplete="off"></label><button id="connect">Verbindung prüfen</button><p class="small" id="status" role="status">Bereit</p><p class="small" id="modelEvidence" role="status"></p><p class="small" id="catalog" role="status">Hunter-Katalog: nicht geprüft</p></details>
+<section class="panel" id="projectHub"><label class="orbitSearch">Repository suchen<input id="repoSearch" type="search" placeholder="Name, Sprache, Branch"></label><h2>Projekte</h2><div class="orbitHubActions"><button id="openDot" type="button" aria-label="Portfolio &amp; DOT öffnen">Portfolio &amp; DOT</button><button id="syncRepos" aria-label="Projekte synchronisieren">Synchronisieren</button></div><p id="inventoryStatus" role="status">Noch nicht synchronisiert</p><section id="scanPanel" aria-labelledby="scanHeading" hidden><h3 id="scanHeading" tabindex="-1">Manifest-Analyse</h3><p id="scanStatus" role="status"></p><div id="scanResult" role="region" aria-label="Ergebnisse der Manifest-Analyse" aria-busy="false"></div></section><section id="capabilityPanel" aria-labelledby="capabilityHeading" hidden>
 <h3 id="capabilityHeading" tabindex="-1">Capability-Befunde</h3>
 <p>GitHub-Dateisignale am jeweiligen Commit. Keine geprüften Integrationen. Bis zu 100 Befunde in dieser Sitzung.</p>
 <div class="capabilityFilters">
@@ -64,7 +86,7 @@ button{background:var(--nf-accent);color:#082036;min-height:44px;max-width:100%;
 <div class="dotOps"><button id="dotPlan" type="button" disabled>Aufräumvorschau erstellen</button><button id="dotWorkspace" type="button" disabled>DOT-Snapshots laden</button></div>
 <p id="dotActionStatus" role="status"></p><div id="dotResult"></div>
 </section>
-<nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Hub</button><button id="matchTab" aria-pressed="false">Match</button><button id="networkTab" aria-pressed="false">Netzwerk</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav><script>
+<div class="orbitDock"><button id="orbitPrepare" type="button" hidden>Auftrag vorbereiten <span aria-hidden="true">→</span></button><nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true">Projekte</button><button id="matchTab" aria-pressed="false">Aufträge</button><button id="networkTab" aria-pressed="false">Netzwerk</button><button id="chatTab" aria-pressed="false">KI-Chat</button></nav></div><script>
 const $=id=>document.getElementById(id), messages=[];
 let hunterCatalogRequest=null;
 function resetHunterCatalog(){
@@ -202,10 +224,24 @@ $('cancelChat').onclick=()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;$('scanResult').setAttribute('aria-busy','false')}
-function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects()}
+function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects();orbitPrepareState()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
+let orbitRepoId=null;
+function orbitPrepareState(){
+ const selected=repositories.find(r=>r.id===orbitRepoId);
+ $('orbitPrepare').hidden=$('projectHub').hidden||!selected||selected.archived===true;
+}
+$('orbitPrepare').onclick=()=>{
+ const selected=repositories.find(r=>r.id===orbitRepoId);
+ if(!selected||selected.archived===true||$('projectHub').hidden)return;
+ selectTab('match');clearMatchResults(true);
+ $('matchTarget').value=selected.full_name;
+ if($('matchSource').value===selected.full_name)$('matchSource').value='';
+ $('matchStatus').textContent='Ziel übernommen. Quelle und Bedarf für die Analyse wählen.';
+ $('matchSource').focus();
+};
 function renderRepos(){
  const list=$('repoList');list.replaceChildren();
  const q=$('repoSearch').value.toLowerCase().trim();
@@ -216,15 +252,35 @@ function renderRepos(){
  $('repoPages').hidden=last===0;
  $('repoPrevious').disabled=repoPage===0;$('repoNext').disabled=repoPage===last;
  $('repoPageStatus').textContent=filtered.length?'Projekte '+(offset+1)+'–'+(offset+rows.length)+' von '+filtered.length:'';
+ const current=rows.find(r=>r.id===orbitRepoId)||rows[0];
+ orbitRepoId=current?.id??null;
  for(const r of rows){
-  const card=document.createElement('article');card.className='repo';
+  const card=document.createElement('article');card.className='repo orbitRepo';
+  const details=document.createElement('details');details.name='orbit-repositories';
+  details.open=r.id===orbitRepoId;
+  const toggle=document.createElement('summary');
   const title=document.createElement('strong');title.tabIndex=-1;title.textContent=r.full_name;
-  const meta=document.createElement('p');meta.textContent=[r.language||'Sprache unbekannt',r.default_branch||'Branch unbekannt',r.private?'Privat':'Öffentlich',r.archived?'Archiviert':null,r.fork?'Fork':null].filter(Boolean).join(' · ');
-  const btn=document.createElement('button');btn.textContent='Manifest analysieren';btn.onclick=()=>scanRepo(r);
+  const chevron=document.createElement('span');chevron.className='orbitChevron';chevron.setAttribute('aria-hidden','true');
+  toggle.append(title,chevron);
+  const body=document.createElement('div');body.className='orbitRepoBody';
+  const meta=document.createElement('p');meta.textContent=[r.language||'Sprache unbekannt',r.private?'Privat':'Öffentlich',r.archived?'Archiviert':null,r.fork?'Fork':null].filter(Boolean).join(' · ');
+  const facts=document.createElement('dl');facts.className='orbitFacts';
+  for(const [key,value] of [['Quell-Branch',r.default_branch||'Unbekannt'],['Patch-Check','Nicht geprüft'],['Live-Runner','Nicht nachgewiesen']]){
+   const line=document.createElement('div'), label=document.createElement('dt'), data=document.createElement('dd');
+   label.textContent=key;data.textContent=value;line.append(label,data);facts.append(line);
+  }
+  const btn=document.createElement('button');btn.type='button';btn.textContent='Manifest analysieren';btn.onclick=()=>scanRepo(r);
   const graph=document.createElement('button');graph.className='capabilityAction';graph.type='button';graph.textContent='Capability-Befunde';graph.setAttribute('aria-label','Capability-Befunde für '+r.full_name);graph.onclick=()=>scanCapabilities(r);
-  card.append(title,meta,btn,graph);list.append(card);
+  details.addEventListener('toggle',()=>{
+   if(!details.isConnected)return;
+   if(details.open)orbitRepoId=r.id;
+   else if(orbitRepoId===r.id)orbitRepoId=null;
+   orbitPrepareState();
+  });
+  body.append(meta,facts,btn,graph);details.append(toggle,body);card.append(details);list.append(card);
  }
  if(!filtered.length){const p=document.createElement('p');p.textContent='Keine passenden Projekte';list.append(p)}
+ orbitPrepareState();
 }
 $('repoSearch').oninput=()=>{repoPage=0;renderRepos()};
 function changeRepoPage(delta){
@@ -249,7 +305,7 @@ function validInventory(d){
  return true;
 }
 function replaceInventory(next,keepSaved=false){
- cancelScan();resetCapabilities();repositories=next;selectedRepo=null;networkPage=0;repoPage=0;
+ cancelScan();resetCapabilities();repositories=next;selectedRepo=null;orbitRepoId=null;networkPage=0;repoPage=0;
  clearMatchResults(keepSaved);refreshMatchProjects();refreshNetworkLanguages();renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';
 }
@@ -1260,7 +1316,7 @@ if($('token').value)refreshHunterCatalog();
 setInterval(refreshHunterCatalog,300000);
 $('token').addEventListener('input',()=>{
  resetHunterCatalog();
- sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();resetCapabilities();repositories=[];selectedRepo=null;repoPage=0;messages.length=0;
+ sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();resetCapabilities();repositories=[];selectedRepo=null;orbitRepoId=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
  $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
  clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';

@@ -608,6 +608,26 @@ try {
   await clickApi('syncRepos','/api/ecosystem/repositories',200);
   await statusText('inventoryStatus','201 Repositories');
   console.log('PASS Chromium localhost: inventory keeps rows on transient errors, clears them on GitHub credential rejection, and recovers (HTTP fixtures)');
+  // The Orbit Atlas list opens only the selected real repository and
+  // prepares the existing Match form without submitting a job.
+  const orbitRows=el('repoList').locator('article');
+  assert.equal(await orbitRows.locator('details[open]').count(),1);
+  const orbitSecond=orbitRows.nth(1);
+  const orbitTarget=await orbitSecond.locator('strong').textContent();
+  await orbitSecond.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await orbitRows.locator('details[open]').count(),1);
+  await orbitSecond.getByText('Nicht nachgewiesen',{exact:true}).waitFor();
+  const orbitDraft=el('orbitPrepare');
+  const orbitSize=await orbitDraft.boundingBox();
+  assert.ok(orbitSize && orbitSize.height>=48,'Orbit CTA remains thumb-size');
+  const orbitRequests=candidateRequests;
+  await orbitDraft.click();
+  assert.equal(await el('matchTarget').inputValue(),orbitTarget);
+  assert.equal(await el('matchSource').evaluate(e=>e===document.activeElement),true);
+  assert.equal(candidateRequests,orbitRequests);
+  await el('hubTab').click();
+  console.log('PASS Orbit Atlas: accordion keyboard selection, honest status and read-only job preparation');
   await statusText('repoPageStatus','Projekte 1–50 von 201');
   for(let i=0;i<4;i++)await el('repoNext').click();
   await statusText('repoPageStatus','Projekte 201–201 von 201');
