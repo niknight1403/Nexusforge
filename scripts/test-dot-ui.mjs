@@ -59,6 +59,10 @@ try{
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  page.setDefaultTimeout(5000);
  const el=id=>page.locator('#'+id);
+ const tap=async(locator)=>{
+  await locator.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  await locator.tap();
+ };
  // Die UI versendet strenge CSP (`script-src` ohne `unsafe-eval`).
  // Playwrights waitForFunction wertet Prädikate im Seitenkontext aus und
  // scheidet unter dieser CSP aus; der Side-Status wird daher vom Knoten
@@ -66,7 +70,7 @@ try{
  const waitForText=async(locator,value,timeoutMs=5000)=>{const deadline=Date.now()+timeoutMs;let last='';while(Date.now()<deadline){last=await locator.textContent();if(last.includes(value))return;await new Promise(resolve=>setTimeout(resolve,100))}throw new Error(`Status "${value}" nicht erreicht; zuletzt: ${JSON.stringify(last)}`)};
  const status=(id,t)=>waitForText(el(id),t);
  await page.goto(origin);
- await el('openDot').click();
+ await tap(el('openDot'));
  assert.equal(await el('dotHeading').evaluate(n=>n===document.activeElement),true);
  await el('dotLoad').click();
  await status('dotPortfolioStatus','Zugriff verweigert');
@@ -84,7 +88,8 @@ try{
  assert.deepEqual(seen[0],['/api/dot/cleanup/plan',{repositories:names.slice(0,3)}]);
  await page.getByRole('heading',{name:'Dry-Run: keine Änderungen'}).waitFor();
  await page.getByText('Audit-Beleg: '+'b'.repeat(64),{exact:true}).waitFor();
- await el('dotWorkspace').click();await status('dotActionStatus','Snapshots bereit');
+ assert.deepEqual(await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),[width,width]);
+ await tap(el('dotWorkspace'));await status('dotActionStatus','Snapshots bereit');
  assert.deepEqual(seen[1],['/api/dot/workspace',{repositories:names.slice(0,3)}]);
  const first=el('dotResult').locator('article').first();
  await first.getByText('Dateibaum (1 Dateipfade)').click();
@@ -94,7 +99,7 @@ try{
  assert.equal(await first.getByRole('textbox',{name:'Spec-Kit-Aufgaben'}).inputValue(),'# TASKS fixture');
  assert.equal(await page.evaluate(()=>globalThis.dotXss),undefined);
  const receiptPanel=first.locator('details').filter({hasText:'Lokalen Go-Prüfbeleg prüfen'});
- await receiptPanel.locator('summary').click();
+ await tap(receiptPanel.locator('summary'));
  const receipt={source_repository:names[0],revision,source_scope:'actual_project_checkout',
   state:'isolated_go_test_passed',tested_package:'./internal/portfolio',tests_executed:true,network:'none',
   publish_allowed:false,baseline_nonzero:true,source_checkout_unchanged:true,
@@ -118,30 +123,30 @@ try{
    return digest(...args);
   };
  });
- await loadReceipt(receipt);await page.evaluate(()=>{globalThis.dotHoldDigest=true});await verify.click();
+ await loadReceipt(receipt);await page.evaluate(()=>{globalThis.dotHoldDigest=true});await tap(verify);
  await receiptStatus('Prüfe Datei lokal');
  const digestDeadline=Date.now()+5000;
  while(!await page.evaluate(()=>typeof globalThis.dotReleaseDigest==='function')){
   assert.ok(Date.now()<digestDeadline,'digest did not start');await new Promise(r=>setTimeout(r,25));
  }
- await receiptPanel.getByRole('button',{name:'Prüfung abbrechen'}).click();
+ await tap(receiptPanel.getByRole('button',{name:'Prüfung abbrechen'}));
  await page.evaluate(()=>globalThis.dotReleaseDigest());
  await receiptStatus('Prüfung abgebrochen');
- await loadReceipt(receipt);await verify.click();await receiptStatus('Datei und Projektstand stimmen überein');
+ await loadReceipt(receipt);await tap(verify);await receiptStatus('Datei und Projektstand stimmen überein');
  assert.deepEqual(await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]),[width,width]);
- await loadReceipt(receipt,'e'.repeat(64));await verify.click();await receiptStatus('SHA-256 stimmt nicht');
- await loadReceipt({...receipt,source_repository:names[1]});await verify.click();await receiptStatus('nicht zu diesem Projekt');
- await loadReceipt({...receipt,revision:'b'.repeat(40)});await verify.click();await receiptStatus('nicht zu diesem Projekt');
- await loadReceipt({...receipt,network:'bridge'});await verify.click();await receiptStatus('Kein vollständiger Beleg');
+ await loadReceipt(receipt,'e'.repeat(64));await tap(verify);await receiptStatus('SHA-256 stimmt nicht');
+ await loadReceipt({...receipt,source_repository:names[1]});await tap(verify);await receiptStatus('nicht zu diesem Projekt');
+ await loadReceipt({...receipt,revision:'b'.repeat(40)});await tap(verify);await receiptStatus('nicht zu diesem Projekt');
+ await loadReceipt({...receipt,network:'bridge'});await tap(verify);await receiptStatus('Kein vollständiger Beleg');
  assert.equal(seen.length,requestCount);
- await loadReceipt(receipt);await verify.click();await receiptStatus('Datei und Projektstand stimmen überein');
- await el('closeDot').click();await el('openDot').click();
+ await loadReceipt(receipt);await tap(verify);await receiptStatus('Datei und Projektstand stimmen überein');
+ await tap(el('closeDot'));await tap(el('openDot'));
  assert.equal(await receiptPanel.getByRole('status').textContent(),'');
  assert.equal(await receiptPanel.getByLabel('Erwartete SHA-256').inputValue(),'');
  assert.equal(await receiptPanel.getByLabel('Prüfbeleg (JSON)').inputValue(),'');
  delayed=true;
  const requestStarted=new Promise(ok=>{started=ok});
- await el('dotWorkspace').click();await requestStarted;
+ await tap(el('dotWorkspace'));await requestStarted;
  await el('token').fill('changed-fixture');
  release();
  await status('dotPortfolioStatus','Zugriff geändert');
@@ -152,7 +157,7 @@ try{
  assert.equal(await el('dotResult').getAttribute('aria-busy'),null);
  denied=true;await el('token').fill('browser-fixture');await el('dotLoad').click();
  await status('dotPortfolioStatus','Kontingent erreicht');
- await el('closeDot').click();
+ await tap(el('closeDot'));
  assert.equal(await el('dotPanel').isHidden(),true);
  assert.equal(await el('openDot').evaluate(n=>n===document.activeElement),true);
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);

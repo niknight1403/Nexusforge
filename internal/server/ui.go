@@ -25,6 +25,7 @@ const indexHTML = `<!doctype html>
 #dotPanel h2:focus,#dotPanel summary:focus-visible,#openDot:focus-visible{outline:2px solid #f9a8d4;outline-offset:3px}
 #dotPanel details{margin:10px 0}#dotPanel summary{min-height:44px;display:list-item;padding-top:8px;box-sizing:border-box;cursor:pointer}
 #dotPanel code,#dotPanel .dotList{overflow-wrap:anywhere}#dotPanel textarea{min-height:110px}
+#dotResult{min-width:0;overflow-wrap:anywhere}
 #dotPanel input[type=file]{min-width:0;max-width:100%;box-sizing:border-box}
 #dotSelection li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;overflow-wrap:anywhere}
 #dotSelection li button{margin:0 0 4px}#dotPanel .dotMeta{color:#f9a8d4}
