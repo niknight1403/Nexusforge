@@ -54,7 +54,30 @@ case "$output" in "$source_dir"|"$source_dir"/*) echo 'Choose a receipt path out
 umask 077
 root="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 work="$(mktemp -d)"
-trap 'rm -rf -- "$work"' EXIT
+exec 3>&2
+child=
+cleanup() {
+  if [[ -n "$child" ]]; then
+    kill -TERM "$child" 2>/dev/null || true
+    wait "$child" 2>/dev/null || true
+  fi
+  rm -rf -- "$work"
+}
+stop_replay() {
+  printf 'Local portfolio replay cancelled. No success receipt written.\n' >&3
+  exit "$1"
+}
+trap cleanup EXIT
+trap 'stop_replay 130' INT
+trap 'stop_replay 143' TERM
+run_candidate() {
+  local status=0
+  bash "$root/dot-verify-go-candidate.sh" "$source_dir" "$1" "$tool" "$image" portfolio 3>&- &
+  child=$!
+  wait "$child" || status=$?
+  child=
+  return "$status"
+}
 [[ "$expected" =~ ^[a-f0-9]{40}$ && "$image" =~ ^sha256:[a-f0-9]{64}$ && -x "$tool" ]] ||
   { echo 'Expected a full commit, a trusted executable and an immutable local image ID.' >&2; exit 2; }
 test "$(git -C "$source_dir" rev-parse --show-toplevel)" = "$source_dir"
@@ -89,13 +112,13 @@ test_edit = {"path": tests, "before": before_test, "after": before_test + '\n if
 (work / "baseline.json").write_text(json.dumps({"revision":revision,"edits":[test_edit]}))
 (work / "candidate.json").write_text(json.dumps({"revision":revision,"edits":[{"path":source,"before":before,"after":after},test_edit]}))
 PY
-if bash "$root/dot-verify-go-candidate.sh" "$source_dir" "$work/baseline.json" "$tool" "$image" portfolio > "$work/baseline-result.json" 2> "$work/baseline-diagnostic"; then
+if run_candidate "$work/baseline.json" > "$work/baseline-result.json" 2> "$work/baseline-diagnostic"; then
   echo "Regression must fail without the candidate." >&2
   exit 1
 fi
 test ! -s "$work/baseline-result.json"
 grep -Fxq 'Isolated test not verified: go_test_or_build_failed (status 1). No success receipt written.' "$work/baseline-diagnostic"
-bash "$root/dot-verify-go-candidate.sh" "$source_dir" "$work/candidate.json" "$tool" "$image" portfolio > "$work/result.json"
+run_candidate "$work/candidate.json" > "$work/result.json"
 test -z "$(git -C "$source_dir" status --porcelain --untracked-files=no)"
 python3 - "$work/result.json" "$expected" "$output" <<'PY'
 import hashlib, json, os, pathlib, sys, tempfile

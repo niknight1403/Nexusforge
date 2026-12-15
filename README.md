@@ -209,7 +209,7 @@ Alternativ kannst du im NexusForge-DOT-Snapshot **Lokalen Prüfauftrag speichern
 
 Der Beleg wird nur nach beiden Tests geschrieben: Die Regression muss
 ohne Änderung scheitern und mit dem Vorschlag bestehen. Das Skript
-überschreibt keine Dateien. Für die lokale Browserprüfung in **Portfolio
+überschreibt keine Dateien. Ein laufender lokaler Replay kann mit Strg+C abgebrochen werden; dabei wird der Docker-Test beendet und kein Erfolgsbeleg geschrieben. Für die lokale Browserprüfung in **Portfolio
 & DOT** müssen Projekt und Snapshot-Commit übereinstimmen. Verwende die
 ausgegebene SHA-256 aus deiner vertrauenswürdigen Laufumgebung.
 Die UI startet den Runner nicht und es wird nichts veröffentlicht.
