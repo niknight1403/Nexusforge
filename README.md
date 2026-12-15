@@ -207,6 +207,14 @@ bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay \
 
 Alternativ kannst du im NexusForge-DOT-Snapshot **Lokalen Prüfauftrag speichern** wählen und den Commit-Parameter oben durch `--request /pfad/zum/nexusforge-pruefauftrag.json` ersetzen. Die Datei enthält ausschließlich Projekt, Commit und die fest vorgegebene Replay-Operation; sie führt nichts aus. Der lokale Aufruf bleibt ausdrücklich erforderlich.
 
+Für die Vorlagenprüfung kann die ausdrücklich freigegebene lokale
+Auftragsdatei stattdessen `operation: "portfolio-template-replay"` verwenden.
+Die Datei bleibt an dasselbe NexusForge-Repository und den exakten Commit
+gebunden. Sie wählt nur zwischen zwei fest hinterlegten Modellvorschlägen;
+zusätzliche Anweisungen oder Befehle werden abgewiesen. Der Browser exportiert
+und akzeptiert derzeit nur den bisherigen Klassifizierungs-Replay.
+
+
 Für denselben festen Replay gibt es auf einem Linux-Desktop mit Python/Tk
 ein lokales Start-/Stopp-Fenster. Es öffnet keinen Server und führt nichts
 aus, bis du auf **Offline-Test starten** klickst:

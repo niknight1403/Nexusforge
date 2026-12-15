@@ -8,8 +8,9 @@ fi
 shift
 source_dir="$(cd -- "$1" && pwd -P)"
 shift
+operation=portfolio-replay
 if [[ "$1" == --request && $# == 5 ]]; then
-  expected="$(python3 - "$2" <<'PY_REQUEST'
+  descriptor="$(python3 - "$2" <<'PY_REQUEST'
 import json, os, re, stat, sys
 def unique(pairs):
     result = {}
@@ -28,16 +29,17 @@ try:
     req = json.loads(data.decode("utf-8"), object_pairs_hook=unique)
     if not isinstance(req, dict) or set(req) != {"schema", "operation", "source_repository", "revision"}:
         raise ValueError("unexpected schema fields")
-    if (req["schema"] != "nexusforge-local-replay/v1" or req["operation"] != "portfolio-replay"
+    if (req["schema"] != "nexusforge-local-replay/v1" or req["operation"] not in ("portfolio-replay", "portfolio-template-replay")
         or req["source_repository"] != "niknight1403/Nexusforge"
         or not isinstance(req["revision"], str) or not re.fullmatch(r"[a-f0-9]{40}", req["revision"])):
         raise ValueError("unexpected operation, project or revision")
-    print(req["revision"])
+    print(req["revision"], req["operation"])
 except (OSError, ValueError):
     print("Invalid local replay request.", file=sys.stderr)
     sys.exit(2)
 PY_REQUEST
 )"
+  read -r expected operation <<< "$descriptor"
   shift 2
 elif [[ "$1" != --request && $# == 4 ]]; then
   expected="$1"
@@ -84,6 +86,8 @@ test "$(git -C "$source_dir" rev-parse --show-toplevel)" = "$source_dir"
 test "$(git -C "$source_dir" rev-parse HEAD)" = "$expected" ||
   { echo 'Checkout commit does not match the authorized revision.' >&2; exit 2; }
 test -z "$(git -C "$source_dir" status --porcelain --untracked-files=no)"
+case "$operation" in
+  portfolio-replay)
 python3 - "$source_dir" "$expected" "$work" "$root/fixtures/local-qwen-nexus-portfolio-response.txt" <<'PY'
 import hashlib, json, pathlib, re, subprocess, sys
 checkout, revision, work = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
@@ -112,6 +116,47 @@ test_edit = {"path": tests, "before": before_test, "after": before_test + '\n if
 (work / "baseline.json").write_text(json.dumps({"revision":revision,"edits":[test_edit]}))
 (work / "candidate.json").write_text(json.dumps({"revision":revision,"edits":[{"path":source,"before":before,"after":after},test_edit]}))
 PY
+
+    ;;
+  portfolio-template-replay)
+python3 -B - "$source_dir" "$expected" "$work" "$root/fixtures/local-qwen-nexus-template-response.txt" <<'PY'
+import hashlib, json, pathlib, re, subprocess, sys
+root, revision, work, fixture = sys.argv[1:]
+def blob(name):
+    oid = subprocess.check_output(["git", "-C", root, "rev-parse", f"{revision}:{name}"], text=True, timeout=5).strip()
+    size = int(subprocess.check_output(["git", "-C", root, "cat-file", "-s", oid], timeout=5))
+    assert 0 < size < 4096
+    return subprocess.check_output(["git", "-C", root, "cat-file", "blob", oid], timeout=5).decode("utf-8")
+assert blob("go.mod").splitlines()[0] == "module github.com/niknight1403/Nexusforge"
+source, tests = "internal/portfolio/templates.go", "internal/portfolio/templates_test.go"
+before = blob(source)
+assert before.count('content==""') == 1 and before.count(' "sort"') == 1
+raw = pathlib.Path(fixture).read_bytes()
+assert hashlib.sha256(raw).hexdigest() == "fa23640d75adcc9ed649bea73c3575cc95f1d499f8baf1f3d5e4acae6705a49f"
+match = re.fullmatch(rb'(strings\.(?:TrimSpace|ToLower|ToUpper|Clone)\(content\)=="")\n\n> EOF by user\n\n\n', raw)
+assert match is not None, "out-of-scope expression"
+after = before.replace(' "sort"', ' "sort"\n "strings"').replace('content==""', match[1].decode("ascii"))
+old_test = 'if _,err:=PlanTemplates(map[string]bool{},map[string]string{"README.md":""});err==nil{t.Fatal("empty template accepted")}'
+assert blob(tests).count(old_test) == 1
+extra = '''
+ for _, blank := range []string{" ", "\\t\\n", "\\u00a0\\u2003"} {
+  if _, err := PlanTemplates(map[string]bool{}, map[string]string{"README.md": blank}); err == nil {
+   t.Fatalf("blank content accepted: %q", blank)
+  }
+ }
+ original := "  # Introduction \\n\\t"
+ got, err := PlanTemplates(map[string]bool{}, map[string]string{"README.md": original})
+ if err != nil || len(got) != 1 || got[0].Content != original {
+  t.Fatalf("valid formatting changed: %v %v", got, err)
+ }
+'''
+edit = dict(path=tests, before=old_test, after=old_test+extra)
+for name, edits in [("baseline", [edit]), ("candidate", [dict(path=source,before=before,after=after),edit])]:
+    pathlib.Path(work,name+".json").write_text(json.dumps(dict(revision=revision,edits=edits)))
+PY
+    ;;
+  *) exit 2 ;;
+esac
 if run_candidate "$work/baseline.json" > "$work/baseline-result.json" 2> "$work/baseline-diagnostic"; then
   echo "Regression must fail without the candidate." >&2
   exit 1
@@ -120,16 +165,26 @@ test ! -s "$work/baseline-result.json"
 grep -Fxq 'Isolated test not verified: go_test_or_build_failed (status 1). No success receipt written.' "$work/baseline-diagnostic"
 run_candidate "$work/candidate.json" > "$work/result.json"
 test -z "$(git -C "$source_dir" status --porcelain --untracked-files=no)"
-python3 - "$work/result.json" "$expected" "$output" <<'PY'
+python3 - "$work/result.json" "$expected" "$output" "$operation" <<'PY'
 import hashlib, json, os, pathlib, sys, tempfile
 r = json.loads(pathlib.Path(sys.argv[1]).read_text())
 assert r["revision"] == sys.argv[2] and r["tested_package"] == "./internal/portfolio"
-assert set(r["changed_paths"]) == {"internal/portfolio/classification.go","internal/portfolio/classification_test.go"}
+operation=sys.argv[4]
+files, response_sha256 = {
+    "portfolio-replay": ("classification", "2bd3928304505b5fa27a3ddb189d1b2aac3998932c8a240590d3703440430339"),
+    "portfolio-template-replay": ("templates", "fa23640d75adcc9ed649bea73c3575cc95f1d499f8baf1f3d5e4acae6705a49f"),
+}[operation]
+assert set(r["changed_paths"]) == {f"internal/portfolio/{files}.go",f"internal/portfolio/{files}_test.go"}
 assert r["tests_executed"] is True and r["publish_allowed"] is False and r["network"] == "none"
 r.update({"source_repository": "niknight1403/Nexusforge", "source_scope": "actual_project_checkout",
           "baseline_nonzero": True, "source_checkout_unchanged": True, "edit_origin": "recorded_local_model_response",
           "model": "Qwen2.5-Coder-0.5B-Instruct-GGUF", "inference_runtime": "llama.cpp b13304 CPU",
-          "response_sha256": "2bd3928304505b5fa27a3ddb189d1b2aac3998932c8a240590d3703440430339", "live_inference_in_ci": False})
+          "response_sha256": response_sha256, "live_inference_in_ci": False})
+if operation == "portfolio-template-replay":
+    r.update(operation=operation,
+             prompt_sha256="efcd1818c952dbeb74dd86199df9f063b502221b6024d74eba38c710b8d0ec95",
+             grammar_sha256="2813d9fa7752f3463569ae0fa21920de6a49d550ecb4e8f96bfd4b8f501e09a8",
+             model_sha256="1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32")
 output = pathlib.Path(sys.argv[3])
 data = (json.dumps(r, sort_keys=True) + "\n").encode()
 fd, temp = tempfile.mkstemp(prefix=".nexus-replay-", dir=output.parent)
