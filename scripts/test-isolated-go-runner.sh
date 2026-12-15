@@ -36,7 +36,7 @@ git add .
 git -c user.name=Fixture -c user.email=fixture@example.test commit -qm fixture
 rev="$(git rev-parse HEAD)"
 printf '{"revision":"%s","edits":[{"path":"sample.go","before":"return 1","after":"return 2"}]}\n' "$rev" > candidate.json
-NX_FIXTURE_PRIVATE=outside-container "$root/dot-verify-go-candidate.sh" "$work" candidate.json "$tool" "$image" > verified.json
+NX_FIXTURE_PRIVATE=outside-container bash "$root/dot-verify-go-candidate.sh" "$work" candidate.json "$tool" "$image" > verified.json
 python3 - "$rev" "$image" <<'PY'
 import json, sys
 r = json.load(open("verified.json"))
@@ -45,7 +45,7 @@ assert r["state"] == "isolated_go_test_passed" and r["tests_executed"] is True
 assert r["network"] == "none" and r["publish_allowed"] is False
 PY
 printf '{"revision":"%s","edits":[{"path":"sample.go","before":"return 1","after":"return 3"}]}\n' "$rev" > rejected.json
-if "$root/dot-verify-go-candidate.sh" "$work" rejected.json "$tool" "$image" > invalid-receipt.json; then
+if bash "$root/dot-verify-go-candidate.sh" "$work" rejected.json "$tool" "$image" > invalid-receipt.json; then
   echo 'Broken candidate unexpectedly passed.' >&2; exit 1
 fi
 test ! -s invalid-receipt.json
