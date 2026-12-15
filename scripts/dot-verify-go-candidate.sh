@@ -52,7 +52,7 @@ status=0
 timeout 120s docker --host "$endpoint" run --name "$name" --rm --pull=never --init \
   --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
   --user 65532:65532 --pids-limit 96 --memory 768m --cpus 1 --log-driver none \
-  --tmpfs /tmp:rw,nosuid,nodev,size=256m --workdir /work \
+  --tmpfs /tmp:rw,nosuid,nodev,exec,size=256m --workdir /work \
   --mount "type=bind,src=$work/stage,dst=/work,readonly,bind-propagation=rprivate,bind-recursive=readonly" \
   -e HOME=/tmp -e TMPDIR=/tmp -e GOCACHE=/tmp/go-cache -e GOPATH=/tmp/go \
   -e GOENV=off -e GOTOOLCHAIN=local -e GOPROXY=off -e GOSUMDB=off -e CGO_ENABLED=0 \
