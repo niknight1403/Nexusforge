@@ -9,6 +9,7 @@ on:
       - 'scripts/dot-verify-go-candidate.sh'
       - 'scripts/test-isolated-go-runner.sh'
       - 'scripts/test-real-portfolio-candidate.sh'
+      - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
       - '.github/workflows/dot-local-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -94,7 +95,7 @@ jobs:
           set -euo pipefail
           export NX_RUNNER_MODEL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-model-go-evidence.json"
           bash scripts/test-model-go-candidate.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
-      - name: Prove a bounded fix on the actual NexusForge portfolio package
+      - name: Replay a local model proposal on the actual NexusForge portfolio package
         shell: bash
         run: |
           set -euo pipefail

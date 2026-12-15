@@ -78,3 +78,13 @@ nicht-Go-Testdaten. Der Runner lädt nichts selbst nach. Die CI baut ihr
 Scratch-Image aus der dort installierten Go-Toolchain. Nur bei bestandenem
 Container-Test entsteht ein Beleg; er erlaubt keine Veröffentlichung.
 Kein Browser-Terminal, Modellaufruf oder automatisches Plugin-Setup.
+
+### Modellnachweis am echten NexusForge-Checkout
+
+Der schmale Portfolio-Test nimmt eine tatsächlich lokal auf CPU erzeugte und
+per SHA-256 gebundene Qwen-Antwort für eine einzelne Go-Bedingung entgegen.
+Der Compiler und die Regressionstests laufen im bestehenden Netzwerk-losen
+Docker-Profil; die Negativkontrolle läuft ohne Modelländerung. Das Modell
+läuft nicht in CI. Der Test verändert weder Checkout noch Remote-Branch und
+erteilt keine Freigabe. Andere Projektarten und frei konfigurierbare Befehle
+sind nicht Bestandteil dieses Nachweises.
