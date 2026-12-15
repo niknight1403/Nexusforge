@@ -15,8 +15,17 @@ const [atlasCSS, atlasSVG] = await Promise.all(['atlas.css', 'atlas.svg'].map(
  file => readFile(new URL('../internal/server/ui/' + file, import.meta.url), 'utf8')
 ));
 const html=shell.replace('/* ATLAS_STYLE */',()=>atlasCSS).replace('<!-- ATLAS_ART -->',()=>atlasSVG);
-const names=['fixture/alpha','fixture/beta','fixture/gamma','fixture/delta','fixture/epsilon'];
-const revision='a'.repeat(40);
+const receiptPath=process.env.NX_DOT_REAL_RECEIPT;
+const realReceiptBytes=receiptPath?await readFile(receiptPath):null;
+const realReceipt=realReceiptBytes?JSON.parse(realReceiptBytes.toString('utf8')):null;
+if(realReceipt){
+ assert.equal(realReceipt.source_repository,'niknight1403/Nexusforge');
+ assert.match(process.env.NX_DOT_REAL_REVISION||'',/^[a-f0-9]{40}$/);
+ assert.equal(realReceipt.revision,process.env.NX_DOT_REAL_REVISION);
+ assert.equal(createHash('sha256').update(realReceiptBytes).digest('hex'),process.env.NX_DOT_REAL_RECEIPT_SHA256);
+}
+const names=[realReceipt?.source_repository||'fixture/alpha','fixture/beta','fixture/gamma','fixture/delta','fixture/epsilon'];
+const revision=realReceipt?.revision||'a'.repeat(40);
 const malicious='<img src=x onerror="globalThis.dotXss=true">';
 let delayed=false,denied=false,release,started,seen=[];
 const server=createServer(async(req,res)=>{
@@ -106,13 +115,23 @@ try{
   edit_origin:'recorded_local_model_response',live_inference_in_ci:false,patch_sha256:'c'.repeat(64),
   response_sha256:'d'.repeat(64),changed_paths:['internal/portfolio/classification.go']};
  const loadReceipt=async(payload,override)=>{
-  const buffer=Buffer.from(JSON.stringify(payload));
+  const buffer=Buffer.isBuffer(payload)?payload:Buffer.from(JSON.stringify(payload));
   await receiptPanel.getByLabel('Prüfbeleg (JSON)').setInputFiles({name:'runner.json',mimeType:'application/json',buffer});
   await receiptPanel.getByLabel('Erwartete SHA-256').fill(override||createHash('sha256').update(buffer).digest('hex'));
  };
  const receiptStatus=value=>waitForText(receiptPanel.getByRole('status'),value);
  const verify=receiptPanel.getByRole('button',{name:'Lokal prüfen'});
  const requestCount=seen.length;
+ if(realReceiptBytes){
+  await loadReceipt(realReceiptBytes,process.env.NX_DOT_REAL_RECEIPT_SHA256);
+  await tap(verify);
+  await receiptStatus('Datei und Projektstand stimmen überein');
+  const alteredBytes=Buffer.concat([realReceiptBytes,Buffer.from(' ')]);
+  await loadReceipt(alteredBytes,process.env.NX_DOT_REAL_RECEIPT_SHA256);
+  await tap(verify);
+  await receiptStatus('SHA-256 stimmt nicht');
+  console.log('PASS actual Docker-produced NexusForge receipt: exact revision, exact bytes and tamper rejection; browser transport local fixture only');
+ }
  await page.evaluate(()=>{
   const digest=crypto.subtle.digest.bind(crypto.subtle);
   crypto.subtle.digest=async(...args)=>{

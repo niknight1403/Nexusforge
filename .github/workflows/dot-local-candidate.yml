@@ -7,6 +7,7 @@ on:
       - 'scripts/dot_stage_go.py'
       - 'scripts/test-dot-stage-go.py'
       - 'internal/server/ui.go'
+      - 'scripts/test-dot-ui.mjs'
       - 'scripts/dot-verify-go-candidate.sh'
       - 'scripts/test-isolated-go-runner.sh'
       - 'scripts/dot-replay-portfolio.sh'
@@ -18,7 +19,7 @@ permissions:
 jobs:
   verify-candidate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -118,3 +119,16 @@ jobs:
             ${{ runner.temp }}/nexus-real-go-evidence.json
           if-no-files-found: error
           retention-days: 7
+      - name: Verify the actual runner receipt in the mobile DOT view
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_dir="$RUNNER_TEMP/nexusforge-runner-browser"
+          npm install --prefix "$browser_dir" --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000 playwright@1.58.2
+          chrome="$(command -v google-chrome || command -v google-chrome-stable)"
+          test -x "$chrome"
+          receipt="$RUNNER_TEMP/nexus-real-go-evidence.json"
+          export NX_DOT_REAL_RECEIPT="$receipt"
+          export NX_DOT_REAL_REVISION="$GITHUB_SHA"
+          export NX_DOT_REAL_RECEIPT_SHA256="$(sha256sum "$receipt" | cut -d' ' -f1)"
+          CHROMIUM_EXECUTABLE="$chrome" PLAYWRIGHT_MODULE="$browser_dir/node_modules/playwright" DOT_VIEWPORT_WIDTH=320 node scripts/test-dot-ui.mjs
