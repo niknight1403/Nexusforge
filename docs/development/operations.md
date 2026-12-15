@@ -42,3 +42,28 @@ scripts/sprint-gate.sh --browser
 ```
 
 Ohne Overrides lädt das Skript das lokal auflösbare Modul `playwright` und benutzt dessen bereits installierten Standardbrowser. Es lädt keine Werkzeuge nach. Nur `browser=pass` bescheinigt den angeforderten Browser-Lauf. Der Test verwendet einen temporären Datensatz, einen frischen Sitzungstoken und ausschließlich Loopback; er sendet keine Chatnachricht und ruft weder GitHub noch einen Modellanbieter auf.
+
+## Lokaler Änderungskandidat
+
+`go run ./cmd/nexus-change -checkout /pfad/zum/eigenen/checkout < edits.json`
+erzeugt einen prüfbaren Patch, ohne den Original-Checkout zu verändern.
+`edits.json` enthält den vollständigen Git-Hash als `revision` und zwischen
+einem und vier konkreten Textersetzungen in `edits` (jeweils `path`,
+`before`, `after`). Beispiel:
+
+```json
+{
+  "revision": "0123456789abcdef0123456789abcdef01234567",
+  "edits": [{"path":"main.go","before":"return 1","after":"return 2"}]
+}
+```
+
+Der Befehl liest getrackte Bytes des angegebenen Commits, keine
+uncommitteten Arbeitsdateien. Er akzeptiert nur kleine, reguläre
+Quell-/Textdateien; doppelte Treffer, Symlinks, geschützte Pfade und
+veraltete Revisionen werden abgelehnt. Er führt keine Tests, Hooks,
+Installationen, LLM- oder GitHub-Aktionen aus. Der JSON-Beleg enthält
+`candidate_unverified`, den Patch und dessen SHA-256. Der Patch kann
+Quelltext enthalten und bleibt privat. Vor einer Übernahme muss der Patch
+separat geprüft und in einer freigegebenen isolierten Umgebung getestet
+werden. Diese CLI ist kein freigeschalteter autonomer Server-Runner.

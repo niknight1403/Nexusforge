@@ -40,3 +40,8 @@ The nexus-scan CLI also supports a separately versioned private GitHub batch
 export using explicit repository or owner selection and the read-only inventory.
 Remote partial coverage stays visible and failed scans preserve existing output.
 The original local checkout export and single-repository API contracts remain.
+
+The Orbit Atlas interface embeds its static artwork and CSS in the Go binary.
+Android uses matching native colors and launcher artwork but loads the current
+interface from its configured server. Installing a new APK alone does not
+update the server-supplied interface.

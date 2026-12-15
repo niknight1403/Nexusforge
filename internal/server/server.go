@@ -71,7 +71,7 @@ func (a *API) Handler() http.Handler {
  mux.HandleFunc("GET /api/ping", a.dotProtected(func(w http.ResponseWriter, r *http.Request){
   reply(w, http.StatusOK, map[string]string{"status":"pong"})
  }))
- mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request){ if r.URL.Path != "/" { http.NotFound(w,r);return }; w.Header().Set("Content-Type","text/html; charset=utf-8"); w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"); io.WriteString(w, indexHTML) })
+ mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request){ if r.URL.Path != "/" { http.NotFound(w,r);return }; w.Header().Set("Content-Type","text/html; charset=utf-8"); w.Header().Set("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"); io.WriteString(w, renderedIndexHTML) })
  mux.HandleFunc("GET /api/providers", a.protected(func(w http.ResponseWriter, r *http.Request){
   reply(w,200,map[string]any{
    "providers":a.Router.Names(),

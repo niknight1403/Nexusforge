@@ -3,9 +3,12 @@ package dev.nexusforge.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceError;
@@ -75,28 +78,55 @@ public class MainActivity extends Activity {
                 && uri.getUserInfo() == null;
     }
 
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private Button atlasButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextColor(getColor(R.color.atlas_ink));
+        button.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.atlas_raised)));
+        button.setMinHeight(dp(48));
+        return button;
+    }
+
     private void launch() {
         if (web != null) { web.destroy(); web = null; }
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setBackgroundColor(getColor(R.color.atlas_canvas));
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            layout.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets edges = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                return insets;
+            });
+            getWindow().setDecorFitsSystemWindows(false);
+        }
 
         LinearLayout toolbar = new LinearLayout(this);
-        Button settings = new Button(this);
-        settings.setText("Server wechseln");
+        toolbar.setBackgroundColor(getColor(R.color.atlas_surface));
+        toolbar.setPadding(dp(8), dp(2), dp(8), dp(2));
+        Button settings = atlasButton("Server wechseln");
         settings.setOnClickListener(v -> configure());
         toolbar.addView(settings, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Button retry = new Button(this);
-        retry.setText("Neu laden");
+        Button retry = atlasButton("Neu laden");
         retry.setOnClickListener(v -> { if (web != null) web.reload(); });
         toolbar.addView(retry, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         layout.addView(toolbar);
 
         status = new TextView(this);
-        status.setPadding(16, 8, 16, 8);
+        status.setPadding(dp(16), dp(6), dp(16), dp(6));
+        status.setTextColor(getColor(R.color.atlas_muted));
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setText("Verbinde mit NexusForge …");
         layout.addView(status);
 
         web = new WebView(this);
+        web.setBackgroundColor(getColor(R.color.atlas_canvas));
         WebSettings options = web.getSettings();
         options.setJavaScriptEnabled(true);
         options.setDomStorageEnabled(true);
