@@ -628,6 +628,62 @@ try {
   assert.equal(candidateRequests,orbitRequests);
   await el('hubTab').click();
   console.log('PASS Orbit Atlas: accordion keyboard selection, honest status and read-only job preparation');
+  // The actual Go response must contain the vector and stylesheet. These
+  // checks cover layout mechanics, not the appearance of an Android WebView.
+  assert.equal(await page.locator('.atlasArt').getAttribute('aria-hidden'),'true');
+  assert.equal(await page.locator('.atlasArt path').count() >= 12,true);
+  const dockButtons=page.locator('.tabs button');
+  for (const [width,height,rootSize] of [[320,760,16],[390,844,16],[844,390,16],[320,760,24]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(size => { document.documentElement.style.fontSize=size+'px'; },rootSize);
+    const geometry=await page.evaluate(() => ({
+      width:innerWidth, scroll:document.documentElement.scrollWidth,
+      nav:[...document.querySelectorAll('.tabs button')].map(e=>{
+        const r=e.getBoundingClientRect();return [r.width,r.height,e.clientWidth,e.scrollWidth];
+      })
+    }));
+    assert.equal(geometry.scroll,geometry.width,`Orbit layout at ${width}px, ${rootSize}px text`);
+    for(const [w,h,client,scroll] of geometry.nav){
+      assert.ok(w>=48 && h>=48,'navigation controls are at least 48×48 CSS px');
+      assert.ok(scroll<=client,'navigation labels wrap without overflow');
+    }
+    await dockButtons.first().focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await dockButtons.nth(1).evaluate(e=>e===document.activeElement && getComputedStyle(e).outlineStyle==='solid'),true);
+  }
+  await page.evaluate(()=>{document.documentElement.style.fontSize=''});
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await page.locator('.atlasArt').evaluate(e=>getComputedStyle(e).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  function luminance(rgb) {
+    return rgb.match(/\d+/g).slice(0,3).map(Number).map(c=>c/255)
+      .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+      .reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0);
+  }
+  for(const [fg,bg] of await page.evaluate(()=>{
+    const pair=(fg,bg)=>[getComputedStyle(document.querySelector(fg)).color,getComputedStyle(document.querySelector(bg)).backgroundColor];
+    return [
+      pair('.tabs [aria-pressed=true]','.tabs [aria-pressed=true]'),
+      pair('.tabs [aria-pressed=false]','.orbitDock'),
+      pair('.orbitRepo details[open] .atlasRepoMeta','.orbitRepo details[open]'),
+      pair('#orbitPrepare','#orbitPrepare'),
+    ];
+  })){
+    const [dark,light]=[luminance(fg),luminance(bg)].sort((a,b)=>a-b);
+    assert.ok((light+.05)/(dark+.05)>=4.5,`contrast ${fg} on ${bg}`);
+  }
+  if(process.env.ATLAS_SCREENSHOT){
+    const access=el('orbitAccess');
+    const wasOpen=await access.evaluate(e=>e.open);
+    if(wasOpen)await access.locator('summary').click();
+    const firstProject=el('repoList').locator('summary').first();
+    if(!await firstProject.evaluate(e=>e.parentElement.open))await firstProject.click();
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:process.env.ATLAS_SCREENSHOT,animations:'disabled'});
+    if(wasOpen)await access.locator('summary').click();
+  }
+  console.log('PASS Orbit Atlas visual gates: 320px, 390px, landscape, enlarged text, focus, touch targets, contrast and reduced motion');
   await statusText('repoPageStatus','Projekte 1–50 von 201');
   for(let i=0;i<4;i++)await el('repoNext').click();
   await statusText('repoPageStatus','Projekte 201–201 von 201');
