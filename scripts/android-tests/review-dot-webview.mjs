@@ -21,7 +21,7 @@ for (let i=0; i<30 && !target; i++) {
 assert.ok(target?.id && /^[a-zA-Z0-9_-]+$/.test(target.id), 'real loopback Android WebView absent');
 const ws = new WebSocket('ws://127.0.0.1:'+port+'/devtools/page/'+target.id);
 let serial = 0;
-const pending = new Map(), requests = [], errors = [];
+const pending = new Map(), requests = [], errors = [], logFlags = new Set();
 ws.addEventListener('message', ({data}) => {
     const m=JSON.parse(data);
     if (m.id) {
@@ -30,7 +30,15 @@ ws.addEventListener('message', ({data}) => {
         pending.delete(m.id);
         m.error ? cb.reject(new Error(m.error.message)) : cb.resolve(m.result);
     } else if (m.method==='Network.requestWillBeSent') requests.push(m.params.request.url);
-    else if (m.method==='Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.text);
+    else if (m.method==='Runtime.exceptionThrown') {
+        const d=m.params.exceptionDetails;
+        const name=d.exception?.className;
+        errors.push({name: /^[a-zA-Z]+Error$/.test(name||'') ? name : 'RuntimeException',
+            line:d.lineNumber,column:d.columnNumber});
+    } else if (m.method==='Log.entryAdded') {
+        const e=m.params.entry;
+        if(e.source==='security' && /content security policy/i.test(e.text)) logFlags.add('csp');
+    }
 });
 await new Promise((resolve,reject) => {
     const timer=setTimeout(()=>reject(new Error('WebView DevTools open timed out')),5000);
@@ -63,9 +71,11 @@ const submit = () => run("Array.from(document.querySelector('#dotResult textarea
 try {
     await send('Network.enable');
     await send('Runtime.enable');
+    await send('Log.enable');
     await send('Page.navigate',{url:origin+'/dot-fixture'});
     await wait("location.pathname==='/dot-fixture' && !!document.getElementById('openDot')");
     assert.equal(await run('isSecureContext && !!crypto.subtle'),true);
+    await wait("document.readyState==='complete' && ['openDot','dotLoad','dotWorkspace'].every(id=>typeof document.getElementById(id)?.onclick==='function')");
     await click('openDot');
     await value('#token','android-dot-fixture');
     await click('dotLoad');
@@ -103,6 +113,19 @@ try {
     console.log('PASS Android TLS WebView verifies pasted DOT JSON locally and rejects modified bytes.');
     await send('Page.navigate',{url:origin+'/'});
     await wait("location.pathname==='/' && document.getElementById('result')?.textContent==='PICKER_READY'");
+} catch (error) {
+    const state=await run(`(() => ({
+        ready:document.readyState,
+        handlers:['openDot','dotLoad','dotWorkspace'].map(id=>typeof document.getElementById(id)?.onclick==='function'),
+        floatingScripts:document.scripts.length,
+        sessionStorageAvailable:(()=>{try{return !!sessionStorage}catch{return false}})(),
+        portfolioBusy:document.getElementById('dotPortfolio')?.getAttribute('aria-busy')==='true',
+        repositoryButtons:document.querySelectorAll('#dotPortfolio button[data-dot-repo]').length,
+    }))()`).catch(()=>null);
+    const diagnostic={state,errors,logFlags:[...logFlags],portfolioRequested:requests.some(u=>u.startsWith(origin+'/api/dot/portfolio'))};
+    await writeFile(join(evidence,'dot-webview-diagnostic.json'),JSON.stringify(diagnostic,null,2)+'\n');
+    console.error('DOT WebView diagnostic:',JSON.stringify(diagnostic));
+    throw error;
 } finally {
     ws.close();
 }
