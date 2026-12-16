@@ -1321,39 +1321,46 @@ function dotLocalReceiptView(record){
  const hash=document.createElement('input');hash.type='text';hash.maxLength=64;
  hash.autocomplete='off';hash.spellcheck=false;hash.autocapitalize='none';
  const fileLabel=dotNode('label','Prüfbeleg (JSON)');fileLabel.append(file);
+ const paste=document.createElement('textarea');paste.maxLength=16384;paste.rows=3;
+ paste.autocomplete='off';paste.spellcheck=false;paste.autocapitalize='none';
+ const pasteLabel=dotNode('label','JSON-Text statt Datei');pasteLabel.append(paste);
+ const pasteHelp=dotNode('p','Falls sich der Dateidialog nicht bedienen lässt: vollständigen JSON-Text unverändert einfügen, einschließlich abschließendem Zeilenumbruch.','small');
  const hashLabel=dotNode('label','Erwartete SHA-256');hashLabel.append(hash);
  const check=dotNode('button','Lokal prüfen'),stop=dotNode('button','Prüfung abbrechen','dotAlt');
  const status=dotNode('p','','small');status.setAttribute('role','status');
  check.type=stop.type='button';stop.hidden=true;
  const buttons=dotNode('div','','dotOps');buttons.append(check,stop);
- panel.append(fileLabel,hashLabel,buttons,status);
+ panel.append(fileLabel,pasteLabel,pasteHelp,hashLabel,buttons,status);
  let sequence=0,reader=null;
  function reset(message='',clear=false){
   sequence++;
   if(reader?.readyState===FileReader.LOADING)reader.abort();
   reader=null;
-  if(clear){file.value='';hash.value=''}
+  if(clear){file.value='';paste.value='';hash.value=''}
   check.disabled=false;stop.hidden=true;panel.removeAttribute('aria-busy');status.textContent=message;
  }
  const clear=()=>{if(choice){choice.value='portfolio-replay';prepared.textContent=''}reset('',true)};
  if(choice)choice.onchange=()=>{prepared.textContent='';reset('',true)};
  dotLocalReceipts.add(clear);
- file.onchange=hash.oninput=()=>reset();
+ file.onchange=paste.oninput=hash.oninput=()=>reset();
  stop.onclick=()=>{reset('Prüfung abgebrochen.',true);check.focus()};
  check.onclick=async()=>{
   reset();
   const expected=hash.value.trim().toLowerCase(),selected=file.files[0],job=sequence,operation=choice?.value;
-  if(!selected||!selected.size||selected.size>16384||!/^[a-f0-9]{64}$/.test(expected)){
+  if(selected&&paste.value){status.textContent='Entweder eine Datei wählen oder JSON-Text einfügen.';return}
+  const typed=paste.value?new TextEncoder().encode(paste.value):null;
+  const bytes=selected?.size??typed?.byteLength??0;
+  if(!bytes||bytes>16384||!/^[a-f0-9]{64}$/.test(expected)){
    status.textContent='JSON bis 16 KiB und eine gültige SHA-256 angeben.';return;
   }
   if(!globalThis.crypto?.subtle){
    status.textContent='Lokale Prüfsummen benötigen HTTPS oder eine lokale sichere Verbindung.';return;
   }
   check.disabled=true;stop.hidden=false;panel.setAttribute('aria-busy','true');
-  status.textContent='Prüfe Datei lokal …';
+  status.textContent=selected?'Prüfe Datei lokal …':'Prüfe JSON-Text lokal …';
   const current=()=>job===sequence&&panel.isConnected&&!$('dotPanel').hidden;
   try{
-   const data=await new Promise((resolve,reject)=>{
+   const data=typed??await new Promise((resolve,reject)=>{
     reader=new FileReader();reader.onload=()=>resolve(reader.result);
     reader.onerror=reader.onabort=()=>reject(Error('Lesen der Datei beendet.'));
     reader.readAsArrayBuffer(selected);
