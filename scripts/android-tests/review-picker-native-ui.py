@@ -83,18 +83,28 @@ def document_row(root, filename):
     raise RuntimeError(f"No native selectable row for {filename}")
 
 
+def root_title(root, title):
+    for bar in root.iter("node"):
+        if (documents(bar) and bar.get("resource-id") == bar.get("package") + ":id/toolbar"
+                and any(n.get("text", "").casefold() == title.casefold()
+                        for n in bar.iter("node"))):
+            return bar
+    return None
+
+
 def select(step, filename, result):
     open_picker(step)
-    # A previous choice may already have selected Downloads. Otherwise choose it
-    # from the real DocumentsUI root drawer, not via a mocked Activity result.
-    try:
-        wait_node(f"{step}-recent", lambda n: documents(n) and n.get("text") == filename, 6)
-    except RuntimeError:
+    # Use the real local Downloads provider instead of the aggregate Recent
+    # list. On API 30 the Recent list kept the dialog open despite row taps.
+    if root_title(hierarchy(f"{step}-root-before"), "Downloads") is None:
         drawer = wait_node(f"{step}-drawer", lambda n: documents(n)
                            and n.get("content-desc") in ("Show roots", "Open navigation drawer"), 10)
         tap(drawer)
-        tap(wait_node(f"{step}-downloads", lambda n: documents(n) and n.get("text") == "Downloads"))
-        wait_node(f"{step}-file", lambda n: documents(n) and n.get("text") == filename)
+        tap(wait_node(f"{step}-downloads", lambda n: documents(n)
+                      and n.get("text", "").casefold() == "downloads"))
+    wait_node(f"{step}-file", lambda n: documents(n) and n.get("text") == filename)
+    if root_title(hierarchy(f"{step}-root-final"), "Downloads") is None:
+        raise RuntimeError("The Android picker is not at the Downloads root")
     row = document_row(hierarchy(f"{step}-row"), filename)
     print(f"Native row {step}: {row.get('bounds')}", flush=True)
     (EVIDENCE / f"{step}-before-tap.png").write_bytes(adb("exec-out", "screencap", "-p"))
@@ -103,6 +113,8 @@ def select(step, filename, result):
         wait_node(f"{step}-result", exact(result, APP))
     except RuntimeError:
         (EVIDENCE / f"{step}-after-tap.png").write_bytes(adb("exec-out", "screencap", "-p"))
+        (EVIDENCE / f"{step}-documents.log").write_bytes(
+            adb("logcat", "-d", "-t", "200", "DocumentsUI:V", "*:S"))
         raise
 
 
