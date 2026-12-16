@@ -7,7 +7,7 @@ import time
 import xml.etree.ElementTree as ET
 
 DEVICE = "emulator-5564"
-APP = "dev.nexusforge.app"
+APP = "dev.nexusforge.app.pickerfixture"
 EVIDENCE = Path(sys.argv[1])
 
 

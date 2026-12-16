@@ -36,7 +36,7 @@ if ! sdkmanager emulator "$image" </dev/null > "$evidence/sdk.log" 2>&1; then
 fi
 avdmanager create avd --name nx-picker-ci --package "$image" --force <<< "no" > "$evidence/avd.log" 2>&1
 emulator -avd nx-picker-ci -port 5564 -no-window -no-audio -no-snapshot \
-  -no-boot-anim -writable-system -gpu swiftshader_indirect > "$evidence/emulator.log" 2>&1 &
+  -no-boot-anim -gpu swiftshader_indirect > "$evidence/emulator.log" 2>&1 &
 emu_pid=$!
 boot() {
   local stage="$1" attempt state prop
@@ -69,15 +69,6 @@ boot() {
 boot initial
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 30
-adb root
-timeout 30 adb wait-for-device
-adb disable-verity > "$evidence/verity.log" 2>&1
-adb reboot
-boot after-verity-reboot
-adb root
-timeout 30 adb wait-for-device
-adb remount > "$evidence/remount.log" 2>&1
-
 # Separate one-run CA and server leaf. Neither private key enters evidence/APK.
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=NexusForge CI ephemeral CA' \
   -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
@@ -87,18 +78,52 @@ openssl req -new -newkey rsa:2048 -nodes -subj '/CN=127.0.0.1' \
 printf 'subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\n' > "$work/leaf.ext"
 openssl x509 -req -days 1 -in "$work/leaf.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" \
   -CAcreateserial -extfile "$work/leaf.ext" -out "$work/leaf.pem" 2>/dev/null
-hash="$(openssl x509 -in "$work/ca.pem" -subject_hash_old -noout)"
-[[ "$hash" =~ ^[0-9a-f]{8}$ ]]
-cert="/system/etc/security/cacerts/$hash.0"
-adb shell test ! -e "$cert"
-adb push "$work/ca.pem" "$cert" >/dev/null
-adb shell chmod 0644 "$cert"
-adb shell restorecon "$cert"
-adb shell test -r "$cert"
-# Restart Android so the isolated trust store is read before WebView starts.
-adb reboot
-boot after-ca-reboot
-adb shell test -r "$cert"
+# Build an explicitly separate fixture variant from this exact Git tree.
+# The transient manifest and CA do not touch the checkout, ordinary APK, or AVD.
+mkdir "$work/fixture-project"
+git archive HEAD android-app | tar -xf - -C "$work/fixture-project"
+project="$work/fixture-project/android-app"
+debug="$project/app/src/debug"
+test ! -e "$debug"
+mkdir -p "$debug/res/xml" "$debug/res/raw"
+cp "$work/ca.pem" "$debug/res/raw/nx_picker_ca.pem"
+cat > "$debug/AndroidManifest.xml" <<'XML'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/nx_picker_network" android:label="NexusForge Picker Fixture"
+                 xmlns:tools="http://schemas.android.com/tools" tools:replace="android:label"/>
+</manifest>
+XML
+cat > "$debug/res/xml/nx_picker_network.xml" <<'XML'
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false"/>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <trust-anchors><certificates src="@raw/nx_picker_ca"/></trust-anchors>
+    </domain-config>
+</network-security-config>
+XML
+cat >> "$project/app/build.gradle" <<'GRADLE'
+
+android { buildTypes { debug { applicationIdSuffix '.pickerfixture' } } }
+GRADLE
+(cd "$project" && gradle --no-daemon assembleDebug) > "$evidence/fixture-gradle.log" 2>&1 || {
+  tail -80 "$evidence/fixture-gradle.log" >&2
+  exit 1
+}
+fixture_apk="$project/app/build/outputs/apk/debug/app-debug.apk"
+test -s "$fixture_apk"
+aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+"$aapt" dump badging "$fixture_apk" > "$evidence/fixture-package.txt"
+grep -q "^package: name='dev.nexusforge.app.pickerfixture'" "$evidence/fixture-package.txt"
+"$aapt" dump badging "$apk" > "$evidence/standard-package.txt"
+grep -q "^package: name='dev.nexusforge.app'" "$evidence/standard-package.txt"
+python3 -B - "$apk" "$fixture_apk" <<'PY'
+import sys
+import zipfile
+original, fixture = (zipfile.ZipFile(p) for p in sys.argv[1:])
+assert not any("nx_picker_ca" in n for n in original.namelist())
+assert any("nx_picker_ca" in n for n in fixture.namelist())
+PY
 adb shell settings put global airplane_mode_on 1
 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null
 adb shell svc wifi disable
@@ -119,12 +144,16 @@ for name in proof-match.json proof-mismatch.json; do
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
     -d "file:///sdcard/Download/$name" >/dev/null
 done
-sha256sum "$apk" | cut -d' ' -f1 > "$evidence/apk-sha256.txt"
+sha256sum "$apk" | cut -d' ' -f1 > "$evidence/standard-apk-sha256.txt"
+sha256sum "$fixture_apk" | cut -d' ' -f1 > "$evidence/fixture-apk-sha256.txt"
+printf '%s\n' 'Temporary debug fixture with app-local loopback CA; not the standard APK.' > "$evidence/scope.txt"
 printf '%s\n' "$GITHUB_SHA" > "$evidence/testmerge-revision.txt"
 adb install "$apk" | tee "$evidence/install.txt"
 grep -Fx Success "$evidence/install.txt"
-adb shell am start -W -n dev.nexusforge.app/.MainActivity > "$evidence/start.txt"
+adb install "$fixture_apk" | tee "$evidence/fixture-install.txt"
+grep -Fx Success "$evidence/fixture-install.txt"
+adb shell am start -W -n dev.nexusforge.app.pickerfixture/dev.nexusforge.app.MainActivity > "$evidence/start.txt"
 python3 -B "$scriptdir/review-picker-native-ui.py" "$evidence"
 adb logcat -d -b crash > "$evidence/crash.txt"
-! grep -F 'Process: dev.nexusforge.app,' "$evidence/crash.txt"
-echo 'PASS native Android picker: TLS fixture, matching bytes, wrong digest and cancellation.'
+! grep -F 'Process: dev.nexusforge.app.pickerfixture,' "$evidence/crash.txt"
+echo 'PASS native Android picker fixture: TLS fixture, matching bytes, wrong digest and cancellation.'
