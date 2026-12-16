@@ -160,11 +160,11 @@ for name in proof-match.json proof-mismatch.json; do
     --bind "_display_name:s:$name" --bind mime_type:s:application/json \
     --bind relative_path:s:Download/ --bind is_pending:i:1
   query() {
-    adb shell -T content query --uri "$downloads" \
+    adb shell -T content query --uri "$1" \
       --projection '_id:_display_name:mime_type:is_pending' \
       --where "\"_display_name='$name'\"" | tr -d '\r'
   }
-  row="$(query)"
+  row="$(query "$downloads?includePending=1")"
   expected='^Row: 0 _id=([0-9]+), _display_name=([^,]+), mime_type=application/json, is_pending=1$'
   [[ "$row" =~ $expected && "${BASH_REMATCH[2]}" == "$name" ]] || {
     printf 'No unique pending application/json record: %s\n' "$row" >&2
@@ -173,7 +173,7 @@ for name in proof-match.json proof-mismatch.json; do
   uri="$downloads/${BASH_REMATCH[1]}"
   adb shell -T content write --uri "$uri" < "$work/seed/$name"
   adb shell -T content update --uri "$uri" --bind is_pending:i:0
-  reported="$(query)"
+  reported="$(query "$downloads")"
   test "$reported" = "${row%, is_pending=1}, is_pending=0"
   adb exec-out content read --uri "$uri" > "$work/readback.json"
   cmp "$work/seed/$name" "$work/readback.json"
