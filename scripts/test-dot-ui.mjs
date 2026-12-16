@@ -32,6 +32,12 @@ if(templateBytes){
  assert.equal(template.operation,'portfolio-template-replay');
  assert.equal(createHash('sha256').update(templateBytes).digest('hex'),process.env.NX_DOT_TEMPLATE_SHA256);
 }
+const freshReviewBytes=process.env.NX_DOT_FRESH_REVIEW?await readFile(process.env.NX_DOT_FRESH_REVIEW):null;
+if(freshReviewBytes){
+ assert.ok(templateBytes&&realReceipt);
+ assert.equal(JSON.parse(freshReviewBytes).revision,realReceipt.revision);
+ assert.equal(createHash('sha256').update(freshReviewBytes).digest('hex'),process.env.NX_DOT_FRESH_REVIEW_SHA256);
+}
 const names=[realReceipt?.source_repository||'fixture/alpha','fixture/beta','fixture/gamma','fixture/delta','fixture/epsilon'];
 const revision=realReceipt?.revision||'a'.repeat(40);
 const malicious='<img src=x onerror="globalThis.dotXss=true">';
@@ -168,6 +174,32 @@ try{
    await loadReceipt(templateBytes,process.env.NX_DOT_TEMPLATE_SHA256);
    await tap(verify);
    await receiptStatus('Datei und Projektstand stimmen überein');
+   if(freshReviewBytes){
+    const countBefore=seen.length;
+    await loadReceipt(freshReviewBytes,process.env.NX_DOT_FRESH_REVIEW_SHA256);
+    await tap(verify);
+    await receiptStatus('Vorlagen-Prüfbericht (nur lesend)');
+    await receiptStatus('Modellvorschlag: strings.TrimSpace(content)==""');
+    await receiptStatus('Herkunft nicht bestätigt');
+    await receiptStatus('Keine Release-Freigabe');
+    const changed=Buffer.concat([freshReviewBytes,Buffer.from(' ')]);
+    await loadReceipt(changed,process.env.NX_DOT_FRESH_REVIEW_SHA256);
+    await tap(verify);
+    await receiptStatus('SHA-256 stimmt nicht');
+    for(const override of [{revision:'0'.repeat(40)},{publish_allowed:true},{expression:'<img src=x>'}]){
+     const changed=Buffer.from(JSON.stringify({...JSON.parse(freshReviewBytes),...override}));
+     await loadReceipt(changed,createHash('sha256').update(changed).digest('hex'));
+     await tap(verify);
+     await receiptStatus(override.revision?'gehört nicht zu diesem Projekt und Commit':'Ungültiger Vorlagen-Prüfbericht');
+    }
+    await choice.selectOption('portfolio-replay');
+    await loadReceipt(freshReviewBytes,process.env.NX_DOT_FRESH_REVIEW_SHA256);
+    await tap(verify);
+    await receiptStatus('passt nicht zum ausgewählten Auftrag');
+    assert.equal(seen.length,countBefore,'review import must not issue server requests');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    console.log('PASS 320px DOT reads the actual fresh review locally and rejects wrong bytes, revision, flags and request type.');
+   }
    await choice.selectOption('portfolio-replay');
    await loadReceipt(templateBytes,process.env.NX_DOT_TEMPLATE_SHA256);
    await tap(verify);

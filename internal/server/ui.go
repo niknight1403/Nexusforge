@@ -1268,10 +1268,27 @@ const dotLocalReceipts=new Set();
 function dotClearLocalReceipts(){
  for(const reset of dotLocalReceipts)reset();
 }
+function dotTemplateReviewSummary(report,record,operation){
+ const keys=['applied','digest_chain_matched','expression','lineage_sha256','patch_sha256','producer_identity_verified',
+  'publish_allowed','reported_test','repository','revision','schema'];
+ if(operation!=='portfolio-template-replay')
+  throw Error('Vorlagen-Prüfbericht passt nicht zum ausgewählten Auftrag.');
+ if(report.repository!=='niknight1403/Nexusforge'||record.repository.toLowerCase()!=='niknight1403/nexusforge'
+    ||report.revision!==record.revision)
+  throw Error('Vorlagen-Prüfbericht gehört nicht zu diesem Projekt und Commit.');
+ const sha=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+ if(Object.keys(report).sort().join(',')!==keys.join(',')||report.digest_chain_matched!==true||
+    report.producer_identity_verified!==false||report.applied!==false||report.publish_allowed!==false||
+    report.reported_test!=='isolated_go_test_passed'||!sha(report.patch_sha256)||!sha(report.lineage_sha256)||
+    typeof report.expression!=='string'||!/^strings\.(?:TrimSpace|ToLower|ToUpper|Clone)\(content\)==""$/.test(report.expression))
+  throw Error('Ungültiger Vorlagen-Prüfbericht.');
+ return 'Vorlagen-Prüfbericht (nur lesend). Laut Bericht: isolierter Go-Test bestanden. Modellvorschlag: '+report.expression+
+  '. Herkunft nicht bestätigt. Kein Code ausgeführt oder angewendet. Keine Release-Freigabe.';
+}
 function dotLocalReceiptView(record){
  const panel=dotNode('details','');
  panel.append(dotNode('summary','Lokalen Go-Prüfbeleg prüfen'));
- panel.append(dotNode('p','Nur JSON aus dem lokalen Runner. Projekt und Commit müssen zu diesem Snapshot passen. SHA-256 aus vertrauenswürdiger Quelle verwenden. Keine Übertragung, Codeausführung oder Veröffentlichung.','small'));
+ panel.append(dotNode('p','JSON-Prüfbeleg oder Vorlagen-Prüfbericht. Projekt und Commit müssen zu diesem Snapshot passen. SHA-256 aus vertrauenswürdiger Quelle verwenden. Keine Übertragung, Codeausführung oder Veröffentlichung.','small'));
  const operations={
   'portfolio-replay':['classification','2bd3928304505b5fa27a3ddb189d1b2aac3998932c8a240590d3703440430339'],
   'portfolio-template-replay':['templates','fa23640d75adcc9ed649bea73c3575cc95f1d499f8baf1f3d5e4acae6705a49f'],
@@ -1348,6 +1365,10 @@ function dotLocalReceiptView(record){
    let receipt;
    try{receipt=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data))}
    catch{throw Error('Ungültiger JSON-Prüfbeleg.')}
+   if(receipt?.schema==='nexusforge-template-review/v1'){
+    status.textContent=dotTemplateReviewSummary(receipt,record,operation);
+    return;
+   }
    if(!dotRepoID(receipt?.source_repository)||receipt.source_repository.toLowerCase()!==record.repository.toLowerCase()||receipt.revision!==record.revision)
     throw Error('Prüfbeleg gehört nicht zu diesem Projekt und Commit.');
    const sha=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
