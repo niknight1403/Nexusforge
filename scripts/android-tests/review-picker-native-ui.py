@@ -92,6 +92,11 @@ def root_title(root, title):
     return None
 
 
+def list_view_toggle(n):
+    return (documents(n) and n.get("resource-id") == n.get("package") + ":id/sub_menu_list"
+            and n.get("enabled") == "true" and n.get("clickable") == "true")
+
+
 def select(step, filename, result):
     open_picker(step)
     # Use the real local Downloads provider instead of the aggregate Recent
@@ -105,8 +110,21 @@ def select(step, filename, result):
     wait_node(f"{step}-file", lambda n: documents(n) and n.get("text") == filename)
     if root_title(hierarchy(f"{step}-root-final"), "Downloads") is None:
         raise RuntimeError("The Android picker is not at the Downloads root")
-    row = document_row(hierarchy(f"{step}-row"), filename)
-    print(f"Native row {step}: {row.get('bounds')}", flush=True)
+    # The observed Downloads grid row has no click action and a preview
+    # subcontrol. Deliberately use the native list layout instead.
+    downloads = hierarchy(f"{step}-display-before")
+    toggle = next((n for n in downloads.iter("node") if list_view_toggle(n)), None)
+    if toggle is not None:
+        tap(toggle)
+    wait_node(f"{step}-list", lambda n: documents(n)
+              and n.get("resource-id") == n.get("package") + ":id/sub_menu_grid", 12)
+    listed = hierarchy(f"{step}-row")
+    row = document_row(listed, filename)
+    # Verify an ordinary, fully visible wide row before tapping its center.
+    points = [int(x) for x in re.findall(r"\d+", row.get("bounds", ""))]
+    if len(points) != 4 or points[2] - points[0] < 2 * (points[3] - points[1]):
+        raise RuntimeError("The Android picker did not switch to full-width list rows")
+    print(f"Native Downloads list row {step}: {row.get('bounds')}", flush=True)
     (EVIDENCE / f"{step}-before-tap.png").write_bytes(adb("exec-out", "screencap", "-p"))
     tap(row)
     try:
@@ -114,7 +132,10 @@ def select(step, filename, result):
     except RuntimeError:
         (EVIDENCE / f"{step}-after-tap.png").write_bytes(adb("exec-out", "screencap", "-p"))
         (EVIDENCE / f"{step}-documents.log").write_bytes(
-            adb("logcat", "-d", "-t", "200", "DocumentsUI:V", "*:S"))
+            adb("logcat", "-d", "-t", "400", "DocumentsUI:V", "ActivityTaskManager:I",
+                "chromium:W", "*:S"))
+        (EVIDENCE / f"{step}-activities.txt").write_bytes(
+            adb("shell", "dumpsys", "activity", "activities"))
         raise
 
 
