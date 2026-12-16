@@ -16,6 +16,7 @@ HTML = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NexusForge picker smoke</title>
 <h1>NexusForge picker smoke</h1>
+<label for="file">NEXUS_PICK_JSON</label>
 <input type="file" id="file" accept=".json,application/json" aria-label="Select JSON evidence">
 <p role="status" id="result">PICKER_READY</p>
 <script src="/picker.js"></script></html>

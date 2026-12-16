@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Run only against the newly created disposable AOSP emulator in hosted CI.
+set -euo pipefail
+test "${GITHUB_ACTIONS:-}" = true
+test "$#" = 2
+apk="$(realpath "$1")"
+evidence="$(realpath "$2")"
+scriptdir="$(cd "$(dirname "$0")" && pwd)"
+export ANDROID_SERIAL=emulator-5564
+export ANDROID_AVD_HOME
+ANDROID_AVD_HOME="$(mktemp -d)"
+work="$(mktemp -d)"
+emu_pid=""
+server_pid=""
+cleanup() {
+  if [[ -n "$emu_pid" ]]; then
+    kill "$emu_pid" 2>/dev/null || true
+    wait "$emu_pid" 2>/dev/null || true
+  fi
+  if [[ -n "$server_pid" ]]; then
+    kill "$server_pid" 2>/dev/null || true
+    wait "$server_pid" 2>/dev/null || true
+  fi
+  rm -rf "$work" "$ANDROID_AVD_HOME"
+}
+trap cleanup EXIT
+test -s "$apk"
+test -d "$evidence"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+test -z "$(adb devices | sed '1d; /^$/d')"
+adb start-server
+image='system-images;android-28;default;x86_64'
+sdkmanager emulator "$image" > "$evidence/sdk.log" 2>&1
+avdmanager create avd --name nx-picker-ci --package "$image" --force <<< "no" > "$evidence/avd.log" 2>&1
+emulator -avd nx-picker-ci -port 5564 -no-window -no-audio -no-snapshot \
+  -no-boot-anim -writable-system -gpu swiftshader_indirect > "$evidence/emulator.log" 2>&1 &
+emu_pid=$!
+boot() {
+  timeout 100 adb wait-for-device
+  for _ in {1..100}; do
+    if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then return; fi
+    sleep 2
+  done
+  return 1
+}
+boot
+test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 28
+adb root
+timeout 30 adb wait-for-device
+adb disable-verity > "$evidence/verity.log" 2>&1
+adb reboot
+boot
+adb root
+timeout 30 adb wait-for-device
+adb remount > "$evidence/remount.log" 2>&1
+
+# Separate one-run CA and server leaf. Neither private key enters evidence/APK.
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=NexusForge CI ephemeral CA' \
+  -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+  -keyout "$work/ca.key" -out "$work/ca.pem" 2>/dev/null
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=127.0.0.1' \
+  -keyout "$work/leaf.key" -out "$work/leaf.csr" 2>/dev/null
+printf 'subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\n' > "$work/leaf.ext"
+openssl x509 -req -days 1 -in "$work/leaf.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" \
+  -CAcreateserial -extfile "$work/leaf.ext" -out "$work/leaf.pem" 2>/dev/null
+hash="$(openssl x509 -in "$work/ca.pem" -subject_hash_old -noout)"
+[[ "$hash" =~ ^[0-9a-f]{8}$ ]]
+cert="/system/etc/security/cacerts/$hash.0"
+adb shell test ! -e "$cert"
+adb push "$work/ca.pem" "$cert" >/dev/null
+adb shell chmod 0644 "$cert"
+adb shell restorecon "$cert"
+adb shell test -r "$cert"
+# Restart Android so the isolated trust store is read before WebView starts.
+adb reboot
+boot
+adb shell test -r "$cert"
+adb shell settings put global airplane_mode_on 1
+adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null
+adb shell svc wifi disable
+adb shell svc data disable
+adb shell input keyevent 82
+python3 -B "$scriptdir/review-picker-https-fixture.py" --cert "$work/leaf.pem" \
+  --key "$work/leaf.key" --seed-directory "$work/seed" --port 19443 \
+  > "$work/url" 2> "$evidence/fixture-http.log" &
+server_pid=$!
+for _ in {1..50}; do [[ -s "$work/url" ]] && break; sleep .1; done
+test "$(head -n1 "$work/url")" = https://127.0.0.1:19443
+curl --noproxy '*' -fsS --cacert "$work/ca.pem" --max-time 5 https://127.0.0.1:19443/ > /dev/null
+adb reverse tcp:19443 tcp:19443
+adb shell mkdir -p /sdcard/Download
+for name in proof-match.json proof-mismatch.json; do
+  adb push "$work/seed/$name" "/sdcard/Download/$name"
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d "file:///sdcard/Download/$name" >/dev/null
+done
+sha256sum "$apk" | cut -d' ' -f1 > "$evidence/apk-sha256.txt"
+printf '%s\n' "$GITHUB_SHA" > "$evidence/testmerge-revision.txt"
+adb install "$apk" | tee "$evidence/install.txt"
+grep -Fx Success "$evidence/install.txt"
+adb shell am start -W -n dev.nexusforge.app/.MainActivity > "$evidence/start.txt"
+python3 -B "$scriptdir/review-picker-native-ui.py" "$evidence"
+adb logcat -d -b crash > "$evidence/crash.txt"
+! grep -F 'Process: dev.nexusforge.app,' "$evidence/crash.txt"
+echo 'PASS native Android picker: TLS fixture, matching bytes, wrong digest and cancellation.'
