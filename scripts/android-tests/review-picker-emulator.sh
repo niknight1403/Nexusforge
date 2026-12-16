@@ -39,21 +39,41 @@ emulator -avd nx-picker-ci -port 5564 -no-window -no-audio -no-snapshot \
   -no-boot-anim -writable-system -gpu swiftshader_indirect > "$evidence/emulator.log" 2>&1 &
 emu_pid=$!
 boot() {
-  timeout 100 adb wait-for-device
-  for _ in {1..100}; do
-    if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then return; fi
+  local stage="$1" attempt state prop
+  printf 'BOOT_STAGE=%s\n' "$stage" | tee -a "$evidence/boot.log"
+  for attempt in {1..55}; do
+    if ! kill -0 "$emu_pid" 2>/dev/null; then
+      printf 'Emulator exited at %s\n' "$stage" >&2
+      return 1
+    fi
+    state="$(timeout 4 adb get-state 2>/dev/null || true)"
+    prop=""
+    if [[ "$state" == device ]]; then
+      prop="$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+      if [[ "$prop" == 1 ]]; then
+        printf '%s ready\n' "$stage" | tee -a "$evidence/boot.log"
+        return
+      fi
+    fi
+    printf '%02d state=%s boot=%s\n' "$attempt" "${state:-absent}" "${prop:-unset}" >> "$evidence/boot.log"
+    # The disposable runner was checked to have no other ADB devices.
+    # After an offline reboot force the ADB server to re-establish transport.
+    if [[ "$state" != device ]] && (( attempt == 6 || attempt == 16 )); then
+      timeout 6 adb reconnect offline >> "$evidence/boot.log" 2>&1 || true
+    fi
     sleep 2
   done
+  tail -15 "$evidence/boot.log" >&2
   return 1
 }
-boot
+boot initial
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 30
 adb root
 timeout 30 adb wait-for-device
 adb disable-verity > "$evidence/verity.log" 2>&1
 adb reboot
-boot
+boot after-verity-reboot
 adb root
 timeout 30 adb wait-for-device
 adb remount > "$evidence/remount.log" 2>&1
@@ -77,7 +97,7 @@ adb shell restorecon "$cert"
 adb shell test -r "$cert"
 # Restart Android so the isolated trust store is read before WebView starts.
 adb reboot
-boot
+boot after-ca-reboot
 adb shell test -r "$cert"
 adb shell settings put global airplane_mode_on 1
 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null
