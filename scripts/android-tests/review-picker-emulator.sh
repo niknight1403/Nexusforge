@@ -29,8 +29,11 @@ test -d "$evidence"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 test -z "$(adb devices | sed '1d; /^$/d')"
 adb start-server
-image='system-images;android-28;default;x86_64'
-sdkmanager emulator "$image" > "$evidence/sdk.log" 2>&1
+image='system-images;android-30;google_apis;x86_64'
+if ! sdkmanager emulator "$image" </dev/null > "$evidence/sdk.log" 2>&1; then
+  grep -E 'Skipping following packages|licenses or those|Warning:|Error:' "$evidence/sdk.log" | tail -15 >&2 || true
+  exit 1
+fi
 avdmanager create avd --name nx-picker-ci --package "$image" --force <<< "no" > "$evidence/avd.log" 2>&1
 emulator -avd nx-picker-ci -port 5564 -no-window -no-audio -no-snapshot \
   -no-boot-anim -writable-system -gpu swiftshader_indirect > "$evidence/emulator.log" 2>&1 &
@@ -45,7 +48,7 @@ boot() {
 }
 boot
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
-test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 28
+test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 30
 adb root
 timeout 30 adb wait-for-device
 adb disable-verity > "$evidence/verity.log" 2>&1
@@ -80,6 +83,7 @@ adb shell settings put global airplane_mode_on 1
 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null
 adb shell svc wifi disable
 adb shell svc data disable
+test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb shell input keyevent 82
 python3 -B "$scriptdir/review-picker-https-fixture.py" --cert "$work/leaf.pem" \
   --key "$work/leaf.key" --seed-directory "$work/seed" --port 19443 \
