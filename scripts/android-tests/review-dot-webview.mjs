@@ -105,10 +105,11 @@ try {
     assert.deepEqual(requests.slice(before),[],'JSON review must not request the network');
     assert.ok(requests.every(url=>url.startsWith(origin+'/')),'non-loopback WebView request');
     assert.deepEqual(errors,[]);
+    const platformAPIs=await run('({replaceChildren:typeof Element.prototype.replaceChildren==="function",objectHasOwn:typeof Object.hasOwn==="function"})');
     const viewport=await run('({width:innerWidth, scroll:document.documentElement.scrollWidth})');
     await writeFile(join(evidence,'dot-webview.json'),JSON.stringify({
         scope:'Android API 30 WebView fixture; actual DOT code and synthetic snapshot/report; no physical device',
-        secureContext:true, accepted, rejected, expected, viewport, networkDuringReview:0, requests,
+        secureContext:true, accepted, rejected, expected, viewport, platformAPIs, networkDuringReview:0, requests,
     },null,2)+'\n');
     console.log('PASS Android TLS WebView verifies pasted DOT JSON locally and rejects modified bytes.');
     await send('Page.navigate',{url:origin+'/'});
@@ -118,6 +119,8 @@ try {
         ready:document.readyState,
         handlers:['openDot','dotLoad','dotWorkspace'].map(id=>typeof document.getElementById(id)?.onclick==='function'),
         floatingScripts:document.scripts.length,
+        replaceChildren:typeof Element.prototype.replaceChildren==='function',
+        objectHasOwn:typeof Object.hasOwn==='function',
         sessionStorageAvailable:(()=>{try{return !!sessionStorage}catch{return false}})(),
         portfolioBusy:document.getElementById('dotPortfolio')?.getAttribute('aria-busy')==='true',
         repositoryButtons:document.querySelectorAll('#dotPortfolio button[data-dot-repo]').length,
