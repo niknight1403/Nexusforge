@@ -1,8 +1,18 @@
 #!/usr/bin/env bash
 # Explicit opt-in for one recorded patch in the NexusForge portfolio package.
 set -euo pipefail
+unset PYTHONOPTIMIZE
+proposal=
+proposal_sha=
+# The trailing opt-in is accepted only with the fixed template request.
+if (( $# == 10 )) && [[ "${8}" == --proposal ]]; then
+  proposal="${9}"
+  proposal_sha="${10}"
+  [[ -n "$proposal" && "$proposal_sha" =~ ^[a-f0-9]{64}$ ]] || exit 2
+  set -- "${@:1:7}"
+fi
 if (( $# != 6 && $# != 7 )) || [[ "$1" != --run-local-portfolio-replay ]]; then
-  echo 'Usage: dot-replay-portfolio.sh --run-local-portfolio-replay CHECKOUT COMMIT_OR_--request_FILE TRUSTED_NEXUS_CHANGE_BINARY LOCAL_GO_IMAGE_ID NEW_RECEIPT_JSON' >&2
+  echo 'Usage: dot-replay-portfolio.sh --run-local-portfolio-replay CHECKOUT COMMIT_OR_--request_FILE TRUSTED_NEXUS_CHANGE_BINARY LOCAL_GO_IMAGE_ID NEW_RECEIPT_JSON [--proposal FILE EXPECTED_SHA256]' >&2
   exit 2
 fi
 shift
@@ -86,6 +96,13 @@ test "$(git -C "$source_dir" rev-parse --show-toplevel)" = "$source_dir"
 test "$(git -C "$source_dir" rev-parse HEAD)" = "$expected" ||
   { echo 'Checkout commit does not match the authorized revision.' >&2; exit 2; }
 test -z "$(git -C "$source_dir" status --porcelain --untracked-files=no)"
+proposal_expression=
+proposal_response_sha=
+if [[ -n "$proposal" ]]; then
+  [[ "$operation" == portfolio-template-replay ]] || exit 2
+  verified="$(python3 -B "$root/dot-validate-template-proposal.py" "$proposal" "$proposal_sha" "$source_dir" "$expected")"
+  read -r proposal_expression proposal_response_sha <<< "$verified"
+fi
 case "$operation" in
   portfolio-replay)
 python3 - "$source_dir" "$expected" "$work" "$root/fixtures/local-qwen-nexus-portfolio-response.txt" <<'PY'
@@ -119,9 +136,9 @@ PY
 
     ;;
   portfolio-template-replay)
-python3 -B - "$source_dir" "$expected" "$work" "$root/fixtures/local-qwen-nexus-template-response.txt" <<'PY'
+python3 -B - "$source_dir" "$expected" "$work" "$root/fixtures/local-qwen-nexus-template-response.txt" "$proposal_expression" <<'PY'
 import hashlib, json, pathlib, re, subprocess, sys
-root, revision, work, fixture = sys.argv[1:]
+root, revision, work, fixture, supplied = sys.argv[1:]
 def blob(name):
     oid = subprocess.check_output(["git", "-C", root, "rev-parse", f"{revision}:{name}"], text=True, timeout=5).strip()
     size = int(subprocess.check_output(["git", "-C", root, "cat-file", "-s", oid], timeout=5))
@@ -131,11 +148,14 @@ assert blob("go.mod").splitlines()[0] == "module github.com/niknight1403/Nexusfo
 source, tests = "internal/portfolio/templates.go", "internal/portfolio/templates_test.go"
 before = blob(source)
 assert before.count('content==""') == 1 and before.count(' "sort"') == 1
-raw = pathlib.Path(fixture).read_bytes()
-assert hashlib.sha256(raw).hexdigest() == "fa23640d75adcc9ed649bea73c3575cc95f1d499f8baf1f3d5e4acae6705a49f"
-match = re.fullmatch(rb'(strings\.(?:TrimSpace|ToLower|ToUpper|Clone)\(content\)=="")\n\n> EOF by user\n\n\n', raw)
-assert match is not None, "out-of-scope expression"
-after = before.replace(' "sort"', ' "sort"\n "strings"').replace('content==""', match[1].decode("ascii"))
+if not supplied:
+    raw = pathlib.Path(fixture).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == "fa23640d75adcc9ed649bea73c3575cc95f1d499f8baf1f3d5e4acae6705a49f"
+    match = re.fullmatch(rb'(strings\.(?:TrimSpace|ToLower|ToUpper|Clone)\(content\)=="")\n\n> EOF by user\n\n\n', raw)
+    assert match is not None, "out-of-scope expression"
+    supplied = match[1].decode("ascii")
+assert re.fullmatch(r'strings\.(?:TrimSpace|ToLower|ToUpper|Clone)\(content\)==""', supplied)
+after = before.replace(' "sort"', ' "sort"\n "strings"').replace('content==""', supplied)
 old_test = 'if _,err:=PlanTemplates(map[string]bool{},map[string]string{"README.md":""});err==nil{t.Fatal("empty template accepted")}'
 assert blob(tests).count(old_test) == 1
 extra = '''
@@ -165,7 +185,7 @@ test ! -s "$work/baseline-result.json"
 grep -Fxq 'Isolated test not verified: go_test_or_build_failed (status 1). No success receipt written.' "$work/baseline-diagnostic"
 run_candidate "$work/candidate.json" > "$work/result.json"
 test -z "$(git -C "$source_dir" status --porcelain --untracked-files=no)"
-python3 - "$work/result.json" "$expected" "$output" "$operation" <<'PY'
+python3 - "$work/result.json" "$expected" "$output" "$operation" "$proposal_sha" "$proposal_response_sha" <<'PY'
 import hashlib, json, os, pathlib, sys, tempfile
 r = json.loads(pathlib.Path(sys.argv[1]).read_text())
 assert r["revision"] == sys.argv[2] and r["tested_package"] == "./internal/portfolio"
@@ -185,6 +205,10 @@ if operation == "portfolio-template-replay":
              prompt_sha256="efcd1818c952dbeb74dd86199df9f063b502221b6024d74eba38c710b8d0ec95",
              grammar_sha256="2813d9fa7752f3463569ae0fa21920de6a49d550ecb4e8f96bfd4b8f501e09a8",
              model_sha256="1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32")
+if sys.argv[5]:
+    # Separate from recorded-response receipts accepted by the current DOT UI.
+    r.update(edit_origin="locally_supplied_proposal", input_proposal_sha256=sys.argv[5],
+             response_sha256=sys.argv[6], inference_provenance="supplied_not_attested")
 output = pathlib.Path(sys.argv[3])
 data = (json.dumps(r, sort_keys=True) + "\n").encode()
 fd, temp = tempfile.mkstemp(prefix=".nexus-replay-", dir=output.parent)

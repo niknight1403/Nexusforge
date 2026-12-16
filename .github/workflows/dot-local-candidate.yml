@@ -16,6 +16,8 @@ on:
       - 'scripts/test-dot-replay-tk-docker.py'
       - 'scripts/test-template-model-replay.sh'
       - 'scripts/dot-record-template-proposal.py'
+      - 'scripts/dot-validate-template-proposal.py'
+      - 'scripts/test-supplied-template-proposal.sh'
       - 'scripts/test-dot-record-template-proposal.py'
       - 'scripts/fixtures/local-qwen-nexus-template-*'
       - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
@@ -186,6 +188,12 @@ jobs:
           set -euo pipefail
           export NX_TEMPLATE_EVIDENCE_OUT="$RUNNER_TEMP/nexus-template-model-evidence.json"
           bash scripts/test-template-model-replay.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - name: Test a supplied template proposal in the isolated Go runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_SUPPLIED_PROPOSAL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-supplied-proposal-evidence.json"
+          bash scripts/test-supplied-template-proposal.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-go-candidate-evidence
@@ -195,6 +203,7 @@ jobs:
             ${{ runner.temp }}/nexus-real-go-evidence.json
             ${{ runner.temp }}/nexus-tk-success-evidence.json
             ${{ runner.temp }}/nexus-template-model-evidence.json
+            ${{ runner.temp }}/nexus-supplied-proposal-evidence.json
           if-no-files-found: error
           retention-days: 7
       - name: Verify the actual runner receipt in the mobile DOT view
