@@ -91,6 +91,8 @@ cat > "$debug/AndroidManifest.xml" <<'XML'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:networkSecurityConfig="@xml/nx_picker_network" android:label="NexusForge Picker Fixture"
                  xmlns:tools="http://schemas.android.com/tools" tools:replace="android:label"/>
+    <instrumentation android:name="dev.nexusforge.app.PickerSeedInstrumentation"
+                     android:targetPackage="dev.nexusforge.app.pickerfixture"/>
 </manifest>
 XML
 cat > "$debug/res/xml/nx_picker_network.xml" <<'XML'
@@ -106,6 +108,9 @@ cat >> "$project/app/build.gradle" <<'GRADLE'
 
 android { buildTypes { debug { applicationIdSuffix '.pickerfixture' } } }
 GRADLE
+seed_java="$debug/java/dev/nexusforge/app"
+mkdir -p "$seed_java"
+cp "$scriptdir/PickerSeedInstrumentation.java" "$seed_java/"
 (cd "$project" && gradle --no-daemon assembleDebug) > "$evidence/fixture-gradle.log" 2>&1 || {
   tail -80 "$evidence/fixture-gradle.log" >&2
   exit 1
@@ -123,6 +128,11 @@ import zipfile
 original, fixture = (zipfile.ZipFile(p) for p in sys.argv[1:])
 assert not any("nx_picker_ca" in n for n in original.namelist())
 assert any("nx_picker_ca" in n for n in fixture.namelist())
+def has_seed_runner(apk):
+    return any(b"PickerSeedInstrumentation" in apk.read(n)
+               for n in apk.namelist() if n.startswith("classes") and n.endswith(".dex"))
+assert not has_seed_runner(original)
+assert has_seed_runner(fixture)
 PY
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
@@ -151,35 +161,6 @@ for _ in {1..50}; do [[ -s "$work/url" ]] && break; sleep .1; done
 test "$(head -n1 "$work/url")" = https://127.0.0.1:19443
 curl --noproxy '*' -fsS --cacert "$work/ca.pem" --max-time 5 https://127.0.0.1:19443/ > /dev/null
 adb reverse tcp:19443 tcp:19443
-# Seed actual typed local Downloads documents in the disposable emulator.
-# A raw file plus a broadcast does not prove the picker's provider knows
-# the MIME or serves the expected bytes. Verify both before any UI actions.
-downloads='content://media/external_primary/downloads'
-for name in proof-match.json proof-mismatch.json; do
-  adb shell -T content insert --uri "$downloads" \
-    --bind "_display_name:s:$name" --bind mime_type:s:application/json \
-    --bind relative_path:s:Download/ --bind is_pending:i:1
-  query() {
-    adb shell -T content query --uri "$1" \
-      --projection '_id:_display_name:mime_type:is_pending' \
-      --where "\"_display_name='$name'\"" | tr -d '\r'
-  }
-  row="$(query "$downloads?includePending=1")"
-  expected='^Row: 0 _id=([0-9]+), _display_name=([^,]+), mime_type=application/json, is_pending=1$'
-  [[ "$row" =~ $expected && "${BASH_REMATCH[2]}" == "$name" ]] || {
-    printf 'No unique pending application/json record: %s\n' "$row" >&2
-    exit 1
-  }
-  uri="$downloads/${BASH_REMATCH[1]}"
-  adb shell -T content write --uri "$uri" < "$work/seed/$name"
-  adb shell -T content update --uri "$uri" --bind is_pending:i:0
-  reported="$(query "$downloads")"
-  test "$reported" = "${row%, is_pending=1}, is_pending=0"
-  adb exec-out content read --uri "$uri" > "$work/readback.json"
-  cmp "$work/seed/$name" "$work/readback.json"
-  printf '%s; ' "$reported" >> "$evidence/typed-downloads.txt"
-  sha256sum "$work/readback.json" | awk '{print $1}' >> "$evidence/typed-downloads.txt"
-done
 sha256sum "$apk" | cut -d' ' -f1 > "$evidence/standard-apk-sha256.txt"
 sha256sum "$fixture_apk" | cut -d' ' -f1 > "$evidence/fixture-apk-sha256.txt"
 printf '%s\n' 'Temporary debug fixture with app-local loopback CA; not the standard APK.' > "$evidence/scope.txt"
@@ -188,6 +169,18 @@ adb install "$apk" | tee "$evidence/install.txt"
 grep -Fx Success "$evidence/install.txt"
 adb install "$fixture_apk" | tee "$evidence/fixture-install.txt"
 grep -Fx Success "$evidence/fixture-install.txt"
+# The instrumented fixture app owns these records and uses its own Android
+# ContentResolver identity, not the adb shell provider command.
+match="$(base64 -w0 "$work/seed/proof-match.json")"
+mismatch="$(base64 -w0 "$work/seed/proof-mismatch.json")"
+adb shell am instrument -w -r -e match "$match" -e mismatch "$mismatch" \
+  dev.nexusforge.app.pickerfixture/dev.nexusforge.app.PickerSeedInstrumentation \
+  | tr -d '\r' > "$evidence/typed-downloads.txt"
+grep -Fx 'INSTRUMENTATION_CODE: -1' "$evidence/typed-downloads.txt"
+for name in match mismatch; do
+  expected="$(sha256sum "$work/seed/proof-$name.json" | awk '{print $1}')"
+  grep -Fx "INSTRUMENTATION_RESULT: $name=$expected" "$evidence/typed-downloads.txt"
+done
 adb shell am start -W -n dev.nexusforge.app.pickerfixture/dev.nexusforge.app.MainActivity > "$evidence/start.txt"
 python3 -B "$scriptdir/review-picker-native-ui.py" "$evidence"
 offline after-ui
