@@ -151,11 +151,34 @@ for _ in {1..50}; do [[ -s "$work/url" ]] && break; sleep .1; done
 test "$(head -n1 "$work/url")" = https://127.0.0.1:19443
 curl --noproxy '*' -fsS --cacert "$work/ca.pem" --max-time 5 https://127.0.0.1:19443/ > /dev/null
 adb reverse tcp:19443 tcp:19443
-adb shell mkdir -p /sdcard/Download
+# Seed actual typed local Downloads documents in the disposable emulator.
+# A raw file plus a broadcast does not prove the picker's provider knows
+# the MIME or serves the expected bytes. Verify both before any UI actions.
+downloads='content://media/external_primary/downloads'
 for name in proof-match.json proof-mismatch.json; do
-  adb push "$work/seed/$name" "/sdcard/Download/$name"
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-    -d "file:///sdcard/Download/$name" >/dev/null
+  adb shell -T content insert --uri "$downloads" \
+    --bind "_display_name:s:$name" --bind mime_type:s:application/json \
+    --bind relative_path:s:Download/ --bind is_pending:i:1
+  query() {
+    adb shell -T content query --uri "$downloads" \
+      --projection '_id:_display_name:mime_type:is_pending' \
+      --where "\"_display_name='$name'\"" | tr -d '\r'
+  }
+  row="$(query)"
+  expected='^Row: 0 _id=([0-9]+), _display_name=([^,]+), mime_type=application/json, is_pending=1$'
+  [[ "$row" =~ $expected && "${BASH_REMATCH[2]}" == "$name" ]] || {
+    printf 'No unique pending application/json record: %s\n' "$row" >&2
+    exit 1
+  }
+  uri="$downloads/${BASH_REMATCH[1]}"
+  adb shell -T content write --uri "$uri" < "$work/seed/$name"
+  adb shell -T content update --uri "$uri" --bind is_pending:i:0
+  reported="$(query)"
+  test "$reported" = "${row%, is_pending=1}, is_pending=0"
+  adb exec-out content read --uri "$uri" > "$work/readback.json"
+  cmp "$work/seed/$name" "$work/readback.json"
+  printf '%s; ' "$reported" >> "$evidence/typed-downloads.txt"
+  sha256sum "$work/readback.json" | awk '{print $1}' >> "$evidence/typed-downloads.txt"
 done
 sha256sum "$apk" | cut -d' ' -f1 > "$evidence/standard-apk-sha256.txt"
 sha256sum "$fixture_apk" | cut -d' ' -f1 > "$evidence/fixture-apk-sha256.txt"
