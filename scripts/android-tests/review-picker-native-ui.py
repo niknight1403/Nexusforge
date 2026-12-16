@@ -139,13 +139,16 @@ def select(step, filename, result):
         raise
 
 
-def main():
+def setup():
     field = wait_node("server-form", lambda n: n.get("package") == APP
                       and n.get("class") == "android.widget.EditText")
     tap(field)
     adb("shell", "input", "text", "https://127.0.0.1:19443")
     tap(wait_node("server-submit", server_submit))
     wait_node("tls-content", exact("PICKER_READY", APP))
+
+
+def picker():
     select("match", "proof-match.json", "PICKER_MATCH")
     select("mismatch", "proof-mismatch.json", "PICKER_MISMATCH")
     open_picker("cancel")
@@ -154,4 +157,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) != 3 or sys.argv[2] not in ("--setup-only", "--picker-only"):
+        raise SystemExit("choose one isolated UI stage")
+    (setup if sys.argv[2] == "--setup-only" else picker)()

@@ -6,6 +6,7 @@ test "$#" = 2
 apk="$(realpath "$1")"
 evidence="$(realpath "$2")"
 scriptdir="$(cd "$(dirname "$0")" && pwd)"
+repo_root="$(cd "$scriptdir/../.." && pwd)"
 export ANDROID_SERIAL=emulator-5564
 export ANDROID_AVD_HOME
 ANDROID_AVD_HOME="$(mktemp -d)"
@@ -111,6 +112,16 @@ GRADLE
 seed_java="$debug/java/dev/nexusforge/app"
 mkdir -p "$seed_java"
 cp "$scriptdir/PickerSeedInstrumentation.java" "$seed_java/"
+# Enable DevTools only in the temporary fixture source, never the ordinary APK.
+python3 - "$project/app/src/main/java/dev/nexusforge/app/MainActivity.java" <<'JAVA_PATCH'
+import sys
+from pathlib import Path
+src = Path(sys.argv[1])
+text = src.read_text()
+needle = "        web = new WebView(this);"
+assert text.count(needle) == 1
+src.write_text(text.replace(needle, "        WebView.setWebContentsDebuggingEnabled(true);\n" + needle))
+JAVA_PATCH
 (cd "$project" && gradle --no-daemon assembleDebug) > "$evidence/fixture-gradle.log" 2>&1 || {
   tail -80 "$evidence/fixture-gradle.log" >&2
   exit 1
@@ -154,7 +165,7 @@ offline() {
 offline before-app
 adb shell input keyevent 82
 python3 -B "$scriptdir/review-picker-https-fixture.py" --cert "$work/leaf.pem" \
-  --key "$work/leaf.key" --seed-directory "$work/seed" --port 19443 \
+  --key "$work/leaf.key" --seed-directory "$work/seed" --ui-root "$repo_root/internal/server" --port 19443 \
   > "$work/url" 2> "$evidence/fixture-http.log" &
 server_pid=$!
 for _ in {1..50}; do [[ -s "$work/url" ]] && break; sleep .1; done
@@ -182,8 +193,26 @@ for name in match mismatch; do
   grep -Fx "INSTRUMENTATION_RESULT: $name=$expected" "$evidence/typed-downloads.txt"
 done
 adb shell am start -W -n dev.nexusforge.app.pickerfixture/dev.nexusforge.app.MainActivity > "$evidence/start.txt"
-python3 -B "$scriptdir/review-picker-native-ui.py" "$evidence"
+python3 -B "$scriptdir/review-picker-native-ui.py" "$evidence" --setup-only
+pid="$(adb shell pidof dev.nexusforge.app.pickerfixture | tr -d '\r')"
+[[ "$pid" =~ ^[0-9]+$ ]]
+devtools="$(adb forward tcp:0 "localabstract:webview_devtools_remote_$pid")"
+[[ "$devtools" =~ ^[0-9]+$ ]]
+dot_status=0
+node "$scriptdir/review-dot-webview.mjs" "$devtools" "$evidence" || dot_status=$?
+adb forward --remove "tcp:$devtools"
+if (( dot_status != 0 )); then
+  adb shell am force-stop dev.nexusforge.app.pickerfixture
+  adb shell am start -W -n dev.nexusforge.app.pickerfixture/dev.nexusforge.app.MainActivity >/dev/null
+fi
+offline after-dot-webview
+# Keep the existing, separate native picker assertions mandatory.
+picker_status=0
+python3 -B "$scriptdir/review-picker-native-ui.py" "$evidence" --picker-only || picker_status=$?
 offline after-ui
 adb logcat -d -b crash > "$evidence/crash.txt"
 ! grep -F 'Process: dev.nexusforge.app.pickerfixture,' "$evidence/crash.txt"
-echo 'PASS native Android picker fixture: TLS fixture, matching bytes, wrong digest and cancellation.'
+if (( picker_status == 0 )); then
+  echo 'PASS native Android picker fixture: TLS fixture, matching bytes, wrong digest and cancellation.'
+fi
+test "$dot_status" = 0 && test "$picker_status" = 0
