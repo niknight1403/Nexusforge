@@ -69,6 +69,21 @@ class ReplayTest(unittest.TestCase):
         self.assertIsNone(replay.proc)
         self.assertEqual(self.receipt.read_text(), "unchanged")
 
+    def test_explicit_proposal_requires_separate_digest_without_starting(self):
+        base = ["--checkout", ".", "--request", "request.json", "--trusted-binary", "runner",
+                "--local-go-image", "sha256:" + "1" * 64, "--new-receipt", str(self.receipt)]
+        proposal = self.receipt.with_name("proposal.json")
+        for extra in (["--proposal", str(proposal)], ["--proposal-sha256", "d" * 64],
+                      ["--proposal", str(proposal), "--proposal-sha256", "not-a-digest"]):
+            with self.assertRaises(SystemExit):
+                module.replay_from_args(base + extra)
+        replay, fresh = module.replay_from_args(base + [
+            "--proposal", str(proposal), "--proposal-sha256", "d" * 64])
+        self.assertTrue(fresh)
+        self.assertEqual(replay.argv[-3:], ("--proposal", str(proposal), "d" * 64))
+        self.assertIsNone(replay.proc)
+        self.assertFalse(self.receipt.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

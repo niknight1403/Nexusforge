@@ -215,6 +215,21 @@ jobs:
           set -euo pipefail
           bash scripts/test-fresh-template-inference.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")" \
             "$RUNNER_TEMP/nexus-fresh-proposal.json" "$RUNNER_TEMP/nexus-fresh-test-receipt.json" "$RUNNER_TEMP/nexus-fresh-lineage.json"
+      - name: Start the fresh template proposal from the Linux desktop
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-runner'
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/nexus-tk-fresh.XXXXXX")"
+          trap 'rmdir -- "$scratch" || true' EXIT
+          request="$RUNNER_TEMP/nexus-tk-template-request.json"
+          printf '{"schema":"nexusforge-local-replay/v1","operation":"portfolio-template-replay","source_repository":"niknight1403/Nexusforge","revision":"%s"}\n' "$GITHUB_SHA" > "$request"
+          proposal="$RUNNER_TEMP/nexus-fresh-proposal.json"
+          xvfb-run -a /usr/bin/python3 -B scripts/test-dot-replay-tk-docker.py complete \
+            "$GITHUB_WORKSPACE" "$request" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")" \
+            "$scratch" "$RUNNER_TEMP/nexus-fresh-tk-receipt.json" "$proposal" "$(sha256sum "$proposal" | cut -d' ' -f1)"
+          cmp "$RUNNER_TEMP/nexus-fresh-test-receipt.json" "$RUNNER_TEMP/nexus-fresh-tk-receipt.json"
+          echo 'PASS real Tk Start verified the same fresh proposal in Docker without changing the receipt.'
       - name: Review the actual fresh test evidence without executing it
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-runner'
         shell: bash
@@ -233,6 +248,7 @@ jobs:
             ${{ runner.temp }}/nexus-fresh-test-receipt.json
             ${{ runner.temp }}/nexus-fresh-lineage.json
             ${{ runner.temp }}/nexus-fresh-review.json
+            ${{ runner.temp }}/nexus-fresh-tk-receipt.json
           if-no-files-found: error
           retention-days: 7
       - name: Verify the actual runner receipt in the mobile DOT view

@@ -65,25 +65,36 @@ class Replay:
             self.state = "failed"
 
 
-def main(argv=None):
-    if sys.platform != "linux":
-        raise SystemExit("Das lokale Replay-Fenster benötigt einen Linux-Desktop.")
+def replay_from_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkout", required=True, type=pathlib.Path)
     parser.add_argument("--request", required=True, type=pathlib.Path)
     parser.add_argument("--trusted-binary", required=True, type=pathlib.Path)
     parser.add_argument("--local-go-image", required=True)
     parser.add_argument("--new-receipt", required=True, type=pathlib.Path)
+    parser.add_argument("--proposal", type=pathlib.Path, help="Local template proposal; no model is started.")
+    parser.add_argument("--proposal-sha256", help="Expected SHA-256 from a separate trusted source.")
     args = parser.parse_args(argv)
+    if (args.proposal is None) != (args.proposal_sha256 is None):
+        parser.error("--proposal and --proposal-sha256 must be supplied together.")
+    if args.proposal_sha256 is not None and not re.fullmatch(r"[a-f0-9]{64}", args.proposal_sha256):
+        parser.error("Use a full lowercase SHA-256 for the proposal.")
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", args.local_go_image):
         parser.error("Use an existing immutable local image ID.")
     wrapper = pathlib.Path(__file__).resolve().with_name("dot-replay-portfolio.sh")
     receipt = args.new_receipt.absolute()
-    replay = Replay(
-        ("/bin/bash", str(wrapper), "--run-local-portfolio-replay",
-         str(args.checkout.absolute()), "--request", str(args.request.absolute()),
-         str(args.trusted_binary.absolute()), args.local_go_image, str(receipt)), receipt
-    )
+    command = ["/bin/bash", str(wrapper), "--run-local-portfolio-replay",
+               str(args.checkout.absolute()), "--request", str(args.request.absolute()),
+               str(args.trusted_binary.absolute()), args.local_go_image, str(receipt)]
+    if args.proposal is not None:
+        command.extend(("--proposal", str(args.proposal.absolute()), args.proposal_sha256))
+    return Replay(command, receipt), args.proposal is not None
+
+
+def main(argv=None):
+    if sys.platform != "linux":
+        raise SystemExit("Das lokale Replay-Fenster benötigt einen Linux-Desktop.")
+    replay, includes_proposal = replay_from_args(argv)
     try:
         import tkinter as tk
     except ImportError as error:
@@ -92,18 +103,21 @@ def main(argv=None):
         root = tk.Tk()
     except tk.TclError as error:
         raise SystemExit("Der lokale Desktop ist nicht verfügbar.") from error
-    install_controls(root, replay)
+    install_controls(root, replay, includes_proposal=includes_proposal)
     root.mainloop()
 
 
-def install_controls(root, replay):
+def install_controls(root, replay, *, includes_proposal=False):
     from tkinter import StringVar, ttk
 
     root.title("NexusForge · Lokaler Replay")
     panel = ttk.Frame(root, padding=20)
     panel.pack(fill="both", expand=True)
     ttk.Label(panel, text="NexusForge · Portfolio-Replay").pack(anchor="w")
-    ttk.Label(panel, text="Fester Offline-Test. Kein neues Modell, kein Push oder Upload.").pack(anchor="w", pady=6)
+    explanation = ("Ausgewählter Vorlagenvorschlag. Prüfung erst nach Start. "
+                   "Kein Modellstart, Push oder Upload." if includes_proposal else
+                   "Fester Offline-Test. Kein neues Modell, kein Push oder Upload.")
+    ttk.Label(panel, text=explanation, wraplength=480).pack(anchor="w", pady=6)
     status = StringVar(master=root)
     result = StringVar(master=root)
     ttk.Label(panel, textvariable=status, wraplength=480).pack(anchor="w", pady=8)

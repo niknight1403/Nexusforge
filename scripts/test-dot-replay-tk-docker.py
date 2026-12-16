@@ -9,7 +9,8 @@ import sys
 import time
 import tkinter as tk
 
-mode, source, request, tool, image, scratch, receipt = sys.argv[1:]
+mode, source, request, tool, image, scratch, receipt, *proposal_args = sys.argv[1:]
+assert len(proposal_args) in (0, 2)
 assert mode in ('stop', 'complete')
 scratch, receipt = pathlib.Path(scratch), pathlib.Path(receipt)
 os.environ["TMPDIR"] = str(scratch)
@@ -18,11 +19,12 @@ spec = importlib.util.spec_from_file_location(
 )
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-wrapper = pathlib.Path(__file__).resolve().with_name("dot-replay-portfolio.sh")
-replay = module.Replay(
-    ["/bin/bash", str(wrapper), "--run-local-portfolio-replay", source, "--request",
-     request, tool, image, str(receipt)], receipt
-)
+args = ["--checkout", source, "--request", request, "--trusted-binary", tool,
+        "--local-go-image", image, "--new-receipt", str(receipt)]
+if proposal_args:
+    args.extend(("--proposal", proposal_args[0], "--proposal-sha256", proposal_args[1]))
+replay, includes_proposal = module.replay_from_args(args)
+assert includes_proposal == bool(proposal_args)
 
 
 def docker(*args):
@@ -56,7 +58,7 @@ def owned_running_container():
 
 
 root = tk.Tk()
-start, stop, digest_entry = module.install_controls(root, replay)
+start, stop, digest_entry = module.install_controls(root, replay, includes_proposal=includes_proposal)
 try:
     root.update()
     assert start.winfo_ismapped() and stop.winfo_ismapped()
@@ -84,6 +86,10 @@ try:
         assert evidence["tests_executed"] and evidence["baseline_nonzero"]
         assert evidence["network"] == "none" and evidence["publish_allowed"] is False
         assert evidence["source_checkout_unchanged"] is True
+        if includes_proposal:
+            assert evidence["operation"] == "portfolio-template-replay"
+            assert evidence["input_proposal_sha256"] == proposal_args[1]
+            assert evidence["edit_origin"] == "locally_supplied_proposal"
     assert container not in docker("ps", "-a", "--format", "{{.Names}}")
     assert not list(scratch.iterdir())
     subprocess.run(["git", "-C", source, "diff", "--exit-code"], check=True, timeout=5)
