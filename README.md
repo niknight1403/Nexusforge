@@ -215,6 +215,18 @@ zusätzliche Anweisungen oder Befehle werden abgewiesen. Im mobilen DOT-Snapshot
 Ein Beleg einer anderen Auftragsart wird auch bei korrektem SHA-256 abgewiesen.
 
 
+**Neue Modellantwort für die Vorlagenprüfung:** Das optionale Werkzeug
+`scripts/dot-record-template-proposal.py --record-template` nimmt denselben
+Vorlagen-Prüfauftrag, einen exakten lokalen Checkout, das offizielle CPU-Archiv
+`llama-b13304-bin-ubuntu-x64.tar.gz` und die dazu festgelegte
+Qwen2.5-Coder-0.5B Q4_K_M GGUF entgegen. Gib diese Dateien über `--checkout`,
+`--request`, `--runtime-archive` und `--model` an. `--new-proposal` erwartet
+einen neuen JSON-Pfad außerhalb des Checkouts. Es gibt keinen Modell-API-Aufruf
+und keinen automatischen Download. Die Ausgabe ist ausdrücklich ein
+**ungeprüfter Vorschlag**; sie ändert keine Dateien im Repo, führt keinen Patch
+aus und wird nicht als erfolgreicher Prüfbeleg akzeptiert. Der bestehende
+Replay nutzt weiterhin seine separat aufgezeichnete Modellantwort.
+
 Für denselben festen Replay gibt es auf einem Linux-Desktop mit Python/Tk
 ein lokales Start-/Stopp-Fenster. Es öffnet keinen Server und führt nichts
 aus, bis du auf **Offline-Test starten** klickst:
