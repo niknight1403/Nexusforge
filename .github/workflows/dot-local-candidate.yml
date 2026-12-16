@@ -19,6 +19,7 @@ on:
       - 'scripts/dot-validate-template-proposal.py'
       - 'scripts/test-supplied-template-proposal.sh'
       - 'scripts/test-fresh-template-inference.sh'
+      - 'scripts/dot-review-template-evidence.py'
       - 'scripts/test-dot-record-template-proposal.py'
       - 'scripts/fixtures/local-qwen-nexus-template-*'
       - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
@@ -214,6 +215,15 @@ jobs:
           set -euo pipefail
           bash scripts/test-fresh-template-inference.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")" \
             "$RUNNER_TEMP/nexus-fresh-proposal.json" "$RUNNER_TEMP/nexus-fresh-test-receipt.json" "$RUNNER_TEMP/nexus-fresh-lineage.json"
+      - name: Review the actual fresh test evidence without executing it
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-runner'
+        shell: bash
+        run: |
+          set -euo pipefail
+          lineage="$RUNNER_TEMP/nexus-fresh-lineage.json"
+          args=(--revision "$GITHUB_SHA" --proposal "$RUNNER_TEMP/nexus-fresh-proposal.json" --receipt "$RUNNER_TEMP/nexus-fresh-test-receipt.json" --lineage "$lineage")
+          if python3 -I -B scripts/dot-review-template-evidence.py "${args[@]}" --expected-lineage-sha256 "$(printf '%064d' 0)"; then exit 1; fi
+          python3 -I -B scripts/dot-review-template-evidence.py "${args[@]}" --expected-lineage-sha256 "$(sha256sum "$lineage" | cut -d' ' -f1)" > "$RUNNER_TEMP/nexus-fresh-review.json"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-runner'
         with:
@@ -222,6 +232,7 @@ jobs:
             ${{ runner.temp }}/nexus-fresh-proposal.json
             ${{ runner.temp }}/nexus-fresh-test-receipt.json
             ${{ runner.temp }}/nexus-fresh-lineage.json
+            ${{ runner.temp }}/nexus-fresh-review.json
           if-no-files-found: error
           retention-days: 7
       - name: Verify the actual runner receipt in the mobile DOT view
