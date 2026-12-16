@@ -3,14 +3,25 @@ package dev.nexusforge.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Process;
+import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -22,7 +33,15 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class MainActivity extends Activity {
+    private static final int CHOOSE_REVIEW = 1843;
+    private final ExecutorService documentCheck = Executors.newSingleThreadExecutor();
+    private ValueCallback<Uri[]> reviewCallback;
+    private CancellationSignal reviewCheck;
+    private boolean pickerOpen;
     private WebView web;
     private TextView status;
     private String server;
@@ -46,6 +65,7 @@ public class MainActivity extends Activity {
     }
 
     private void configure() {
+        cancelReviewSelection();
         EditText input = new EditText(this);
         input.setSingleLine(true);
         input.setHint("https://nexusforge.example.com");
@@ -93,6 +113,7 @@ public class MainActivity extends Activity {
     }
 
     private void launch() {
+        cancelReviewSelection();
         if (web != null) { web.destroy(); web = null; }
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -136,6 +157,31 @@ public class MainActivity extends Activity {
         options.setAllowUniversalAccessFromFileURLs(false);
         options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (pickerOpen || reviewCallback != null || view != web || !trustedPage(view)
+                        || params.getMode() != FileChooserParams.MODE_OPEN || params.isCaptureEnabled()
+                        || !ReviewFilePolicy.acceptsJson(params.getAcceptTypes())) return false;
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                reviewCallback = callback;
+                try {
+                    pickerOpen = true;
+                    startActivityForResult(intent, CHOOSE_REVIEW);
+                } catch (ActivityNotFoundException | SecurityException error) {
+                    pickerOpen = false;
+                    cancelReviewSelection();
+                    status.setText("Keine lokale Dateiauswahl verfügbar.");
+                }
+                return true;
+            }
+        });
         final PageLoadState pageLoad = new PageLoadState();
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -147,6 +193,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (view == web) cancelReviewSelection();
                 if (view != web || !isTrusted(Uri.parse(url))) return;
                 pageLoad.started(url);
                 status.setText("Lade " + Uri.parse(server).getHost() + " …");
@@ -178,14 +225,87 @@ public class MainActivity extends Activity {
         web.loadUrl(server);
     }
 
+    private boolean trustedPage(WebView view) {
+        String url = view.getUrl();
+        return url != null && isTrusted(Uri.parse(url));
+    }
+
+    private void cancelReviewSelection() {
+        if (reviewCheck != null) {
+            reviewCheck.cancel();
+            reviewCheck = null;
+        }
+        completeReviewSelection(null);
+    }
+
+    private void completeReviewSelection(Uri uri) {
+        ValueCallback<Uri[]> callback = reviewCallback;
+        reviewCallback = null;
+        if (callback != null) callback.onReceiveValue(uri == null ? null : new Uri[] {uri});
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent result) {
+        super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode != CHOOSE_REVIEW) return;
+        pickerOpen = false;
+        if (reviewCallback == null) return;
+        Uri uri = result == null ? null : result.getData();
+        ClipData clips = result == null ? null : result.getClipData();
+        if (resultCode != RESULT_OK || uri == null || (clips != null &&
+                (clips.getItemCount() != 1 || !uri.equals(clips.getItemAt(0).getUri())))
+                || !"content".equals(uri.getScheme()) || !ReviewFilePolicy.allowsDocument(uri.getAuthority())
+                || checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                != PackageManager.PERMISSION_GRANTED || !DocumentsContract.isDocumentUri(this, uri)
+                || web == null || !trustedPage(web)) {
+            cancelReviewSelection();
+            return;
+        }
+
+        final ValueCallback<Uri[]> original = reviewCallback;
+        final CancellationSignal signal = new CancellationSignal();
+        reviewCheck = signal;
+        final View anchor = status;
+        anchor.postDelayed(() -> {
+            if (reviewCallback != original) return;
+            cancelReviewSelection();
+            status.setText("Datei konnte nicht geprüft werden.");
+        }, 5000L);
+        documentCheck.execute(() -> {
+            boolean valid = false;
+            try (Cursor metadata = getContentResolver().query(uri,
+                    new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE},
+                    null, null, null, signal)) {
+                valid = metadata != null && metadata.moveToFirst() && !metadata.isNull(1)
+                        && ReviewFilePolicy.allowsMetadata(metadata.getString(0), metadata.getLong(1));
+            } catch (RuntimeException ignored) {
+                // Refuse missing, cancelled or unsupported document metadata.
+            }
+            final boolean accepted = valid;
+            runOnUiThread(() -> {
+                if (reviewCallback != original) return;
+                reviewCheck = null;
+                if (accepted && web != null && trustedPage(web)) {
+                    completeReviewSelection(uri);
+                } else {
+                    completeReviewSelection(null);
+                    status.setText("Nur eine lokale JSON-Datei bis 16 KiB ist zulässig.");
+                }
+            });
+        });
+    }
+
     @Override
     public void onBackPressed() {
+        cancelReviewSelection();
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 
     @Override
     protected void onDestroy() {
+        cancelReviewSelection();
+        documentCheck.shutdownNow();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }

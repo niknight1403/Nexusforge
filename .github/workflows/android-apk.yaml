@@ -24,6 +24,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Verify the local Android review-file policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$(mktemp -d)"
+          javac -d "$classes" android-app/app/src/main/java/dev/nexusforge/app/ReviewFilePolicy.java scripts/android-tests/ReviewFilePolicyTest.java
+          java -cp "$classes" dev.nexusforge.app.ReviewFilePolicyTest
       - name: Build and lint debug APK
         working-directory: android-app
         run: gradle --no-daemon --stacktrace assembleDebug lintDebug
