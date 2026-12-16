@@ -124,11 +124,24 @@ original, fixture = (zipfile.ZipFile(p) for p in sys.argv[1:])
 assert not any("nx_picker_ca" in n for n in original.namelist())
 assert any("nx_picker_ca" in n for n in fixture.namelist())
 PY
-adb shell settings put global airplane_mode_on 1
-adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null
+adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
 adb shell svc data disable
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+offline() {
+  local stage="$1" attempt
+  for attempt in {1..15}; do
+    adb shell dumpsys connectivity | tr -d '\r' > "$evidence/connectivity-$stage.txt"
+    if grep -Eq '^ *Active default network: none *$' "$evidence/connectivity-$stage.txt"; then
+      printf 'No default network (%s)\n' "$stage"
+      return
+    fi
+    sleep 1
+  done
+  printf 'Default network still active (%s)\n' "$stage" >&2
+  return 1
+}
+offline before-app
 adb shell input keyevent 82
 python3 -B "$scriptdir/review-picker-https-fixture.py" --cert "$work/leaf.pem" \
   --key "$work/leaf.key" --seed-directory "$work/seed" --port 19443 \
@@ -154,6 +167,7 @@ adb install "$fixture_apk" | tee "$evidence/fixture-install.txt"
 grep -Fx Success "$evidence/fixture-install.txt"
 adb shell am start -W -n dev.nexusforge.app.pickerfixture/dev.nexusforge.app.MainActivity > "$evidence/start.txt"
 python3 -B "$scriptdir/review-picker-native-ui.py" "$evidence"
+offline after-ui
 adb logcat -d -b crash > "$evidence/crash.txt"
 ! grep -F 'Process: dev.nexusforge.app.pickerfixture,' "$evidence/crash.txt"
 echo 'PASS native Android picker fixture: TLS fixture, matching bytes, wrong digest and cancellation.'
