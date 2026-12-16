@@ -15,12 +15,16 @@ def adb(*args, timeout=16):
     return subprocess.check_output(["adb", "-s", DEVICE, *args], timeout=timeout)
 
 
-def xml(step):
+def hierarchy(step):
     remote = "/sdcard/nexus-picker-probe.xml"
     adb("shell", "uiautomator", "dump", remote)
     data = adb("exec-out", "cat", remote)
     (EVIDENCE / f"{step}.xml").write_bytes(data)
-    return list(ET.fromstring(data).iter("node"))
+    return ET.fromstring(data)
+
+
+def xml(step):
+    return list(hierarchy(step).iter("node"))
 
 
 def exact(value, package):
@@ -67,20 +71,39 @@ def open_picker(step):
     return wait_node(f"{step}-native", documents)
 
 
+def document_row(root, filename):
+    # The label in the Android 11 dialog is a non-actionable TextView.
+    # Resolve its enabled DocumentsUI item root, never the Preview control.
+    for row in root.iter("node"):
+        if (documents(row) and row.get("enabled") == "true"
+                and row.get("resource-id") == row.get("package") + ":id/item_root"
+                and any(n.get("resource-id") == "android:id/title" and n.get("text") == filename
+                        for n in row.iter("node"))):
+            return row
+    raise RuntimeError(f"No native selectable row for {filename}")
+
+
 def select(step, filename, result):
     open_picker(step)
     # A previous choice may already have selected Downloads. Otherwise choose it
     # from the real DocumentsUI root drawer, not via a mocked Activity result.
     try:
-        row = wait_node(f"{step}-recent", lambda n: documents(n) and n.get("text") == filename, 6)
+        wait_node(f"{step}-recent", lambda n: documents(n) and n.get("text") == filename, 6)
     except RuntimeError:
         drawer = wait_node(f"{step}-drawer", lambda n: documents(n)
                            and n.get("content-desc") in ("Show roots", "Open navigation drawer"), 10)
         tap(drawer)
         tap(wait_node(f"{step}-downloads", lambda n: documents(n) and n.get("text") == "Downloads"))
-        row = wait_node(f"{step}-file", lambda n: documents(n) and n.get("text") == filename)
+        wait_node(f"{step}-file", lambda n: documents(n) and n.get("text") == filename)
+    row = document_row(hierarchy(f"{step}-row"), filename)
+    print(f"Native row {step}: {row.get('bounds')}", flush=True)
+    (EVIDENCE / f"{step}-before-tap.png").write_bytes(adb("exec-out", "screencap", "-p"))
     tap(row)
-    wait_node(f"{step}-result", exact(result, APP))
+    try:
+        wait_node(f"{step}-result", exact(result, APP))
+    except RuntimeError:
+        (EVIDENCE / f"{step}-after-tap.png").write_bytes(adb("exec-out", "screencap", "-p"))
+        raise
 
 
 def main():
