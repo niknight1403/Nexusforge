@@ -27,6 +27,12 @@ def exact(value, package):
     return lambda n: n.get("package") == package and value in (n.get("text"), n.get("content-desc"))
 
 
+def server_submit(n):
+    return (n.get("package") == APP and n.get("resource-id") == "android:id/button1"
+            and n.get("enabled") == "true" and n.get("clickable") == "true"
+            and n.get("text", "").casefold() == "verbinden")
+
+
 def documents(n):
     return n.get("package", "").endswith(".documentsui")
 
@@ -82,7 +88,7 @@ def main():
                       and n.get("class") == "android.widget.EditText")
     tap(field)
     adb("shell", "input", "text", "https://127.0.0.1:19443")
-    tap(wait_node("server-submit", exact("Verbinden", APP)))
+    tap(wait_node("server-submit", server_submit))
     wait_node("tls-content", exact("PICKER_READY", APP))
     select("match", "proof-match.json", "PICKER_MATCH")
     select("mismatch", "proof-mismatch.json", "PICKER_MISMATCH")
