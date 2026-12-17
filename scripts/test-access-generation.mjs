@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const ui = readFileSync(new URL("../internal/server/ui.go", import.meta.url), "utf8");
+const compatStart = ui.indexOf("function setChildren(");
+const compatEnd = ui.indexOf("let hunterCatalogRequest=", compatStart);
+assert.ok(compatStart >= 0 && compatEnd > compatStart);
 const first = ui.indexOf("async function request(");
 const last = ui.indexOf('// Keep the full', first);
 const resetStart = ui.indexOf("let roadmapSaveRequest=");
@@ -41,7 +44,7 @@ const context = vm.createContext({
   renderNetwork() {}, renderRepos() {},
   fetch: (_path,{signal}) => new Promise(resolve => {signals.push(signal);inflight.push(resolve)}),
 });
-vm.runInContext(ui.slice(chatStart,chatEnd) + ui.slice(inventoryStart,inventoryEnd) + previewState + "\n" + ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(accessStart,accessEnd) + ui.slice(loadStart,loadEnd) + ui.slice(hunterStart,hunterEnd) + ui.slice(firstInput,lastInput), context);
+vm.runInContext(ui.slice(compatStart,compatEnd) + ui.slice(chatStart,chatEnd) + ui.slice(inventoryStart,inventoryEnd) + previewState + "\n" + ui.slice(first,last) + ui.slice(resetStart,resetEnd) + ui.slice(accessStart,accessEnd) + ui.slice(loadStart,loadEnd) + ui.slice(hunterStart,hunterEnd) + ui.slice(firstInput,lastInput), context);
 
 function setToken(token) {
   $("token").value = token;
@@ -89,3 +92,17 @@ await firstSameSession;
 assert.match($("status").textContent,/CURRENT ONLY/);
 assert.doesNotMatch($("status").textContent,/LATE OLD/);
 console.log("PASS: canceled checks cannot overwrite a new access session or a newer check");
+
+const fallback = vm.runInContext(`(() => {
+  const prior={}, node={}, second={};
+  const items=[prior];
+  const parent={get firstChild(){return items[0]}, removeChild(n){if(n!==items.shift())throw Error("wrong child")}, appendChild(n){items.push(n)}};
+  setChildren(parent,node,second);
+  const added=items.length===2 && items[0]===node && items[1]===second;
+  setChildren(parent);
+  return added && items.length===0 &&
+    !hasOwn(Object.create({ operation:true }),"operation") &&
+    hasOwn(Object.assign(Object.create(null),{operation:true}),"operation");
+})()`, context);
+assert.equal(fallback,true);
+console.log("PASS: older DOM fallback and own-property checks preserve their contracts");
