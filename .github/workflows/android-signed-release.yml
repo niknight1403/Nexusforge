@@ -47,8 +47,19 @@ jobs:
           expected=$(keytool -exportcert -keystore "$NX_ANDROID_KEYSTORE" -alias "$NX_ANDROID_KEY_ALIAS" \
             -storepass:env NX_ANDROID_STORE_PASSWORD | sha256sum | cut -d' ' -f1)
           gradle -p android-app --no-daemon assembleRelease lintRelease
-          bash scripts/android/verify-release-apk.sh android-app/app/build/outputs/apk/release/app-release.apk "$expected"
-          # The test-signed APK and key are deliberately never uploaded.
+          mkdir -p "$temp/evidence"
+          cp android-app/app/build/outputs/apk/release/app-release.apk "$temp/evidence/NexusForge-v0.7.1-release.apk"
+          if bash scripts/android/release-evidence.sh "$temp/evidence/NexusForge-v0.7.1-release.apk" "$expected" 0000000000000000000000000000000000000000; then
+            echo 'Evidence unexpectedly accepted the wrong source revision.' >&2
+            exit 1
+          fi
+          test ! -e "$temp/evidence/RELEASE-EVIDENCE.json"
+          bash scripts/android/release-evidence.sh "$temp/evidence/NexusForge-v0.7.1-release.apk" "$expected" "$GITHUB_SHA"
+          (cd "$temp/evidence" && sha256sum -c SHA256SUMS)
+          jq -e --arg revision "$GITHUB_SHA" --arg cert "$expected" \
+            '.source_revision == $revision and .signing_certificate_sha256 == $cert and .version_name == "0.7.1" and .version_code == 8' \
+            "$temp/evidence/RELEASE-EVIDENCE.json" >/dev/null
+          # The test-signed APK, its evidence and key are deliberately never uploaded.
 
   distribution:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
@@ -100,10 +111,10 @@ jobs:
           unset KEYSTORE_DATA
           gradle -p android-app --no-daemon assembleRelease lintRelease
           apk=android-app/app/build/outputs/apk/release/app-release.apk
-          bash scripts/android/verify-release-apk.sh "$apk" "$EXPECTED_CERT"
           mkdir -p dist-android
           cp "$apk" dist-android/NexusForge-v0.7.1-release.apk
-          (cd dist-android && sha256sum NexusForge-v0.7.1-release.apk > SHA256SUMS)
+          bash scripts/android/release-evidence.sh dist-android/NexusForge-v0.7.1-release.apk "$EXPECTED_CERT" "$GITHUB_SHA"
+          (cd dist-android && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: NexusForge-v0.7.1-signed
