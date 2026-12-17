@@ -32,6 +32,16 @@ Provider-Route, prüft die APK-Signatur und verifiziert, dass die App nicht
 debuggbar ist. Resultat: `NexusForge-v0.7.1-release.apk` und `SHA256SUMS`.
 Pull Requests verwenden nur einen kurzlebigen Schlüssel und laden keine APK hoch.
 
+## Backend-Revision vor der Freigabe prüfen
+
+Bei einem Render-Deployment dieses Repositorys gibt `GET /healthz` neben
+`status` den Render-Commit als `deployment_revision` zurück. Das Feld darf
+nur dann als Revisionshinweis dienen, wenn es dem erwarteten vollständigen
+Commit **und** dem aktiven Deployment im Render-Dashboard entspricht. Ein
+fehlendes Feld, ein anderer Commit oder ein bloßes HTTP 200 genügen nicht.
+Das Feld ist keine Binärattestierung und ersetzt weder Anmeldung noch
+Funktions- und Geräteabnahme.
+
 ## Auf dem Gerät abnehmen
 
 Server-Adresse in der App eintragen und Verbindung, Anmeldung, Projekt-Hub, Chat
