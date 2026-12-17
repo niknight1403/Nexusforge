@@ -79,6 +79,13 @@ try{
   if(new URL(route.request().url()).origin===origin)return route.continue();
   outside.push(route.request().url());return route.abort();
  });
+ const legacyDOM=process.env.DOT_LEGACY_DOM==='1';
+ if(legacyDOM) await context.addInitScript(()=>{
+   for(const prototype of [Element.prototype,Document.prototype,DocumentFragment.prototype]){
+     delete prototype.replaceChildren;
+   }
+   delete Object.hasOwn;
+ });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  page.setDefaultTimeout(5000);
  const el=id=>page.locator('#'+id);
@@ -93,6 +100,9 @@ try{
  const waitForText=async(locator,value,timeoutMs=5000)=>{const deadline=Date.now()+timeoutMs;let last='';while(Date.now()<deadline){last=await locator.textContent();if(last.includes(value))return;await new Promise(resolve=>setTimeout(resolve,100))}throw new Error(`Status "${value}" nicht erreicht; zuletzt: ${JSON.stringify(last)}`)};
  const status=(id,t)=>waitForText(el(id),t);
  await page.goto(origin);
+ if(legacyDOM){
+   assert.deepEqual(await page.evaluate(()=>[typeof document.body.replaceChildren,typeof Object.hasOwn]),['undefined','undefined']);
+ }
  await tap(el('openDot'));
  assert.equal(await el('dotHeading').evaluate(n=>n===document.activeElement),true);
  await el('dotLoad').click();
@@ -198,7 +208,7 @@ try{
     await tap(verify);
     await receiptStatus('JSON bis 16 KiB');
     await paste.fill('');
-    console.log('PASS 320px DOT pastes the exact fresh JSON locally and rejects mixed sources, tampering and oversize UTF-8.');
+    console.log('PASS '+width+'px DOT pastes the exact fresh JSON locally and rejects mixed sources, tampering and oversize UTF-8.');
     const changed=Buffer.concat([freshReviewBytes,Buffer.from(' ')]);
     await loadReceipt(changed,process.env.NX_DOT_FRESH_REVIEW_SHA256);
     await tap(verify);
@@ -215,13 +225,13 @@ try{
     await receiptStatus('passt nicht zum ausgewählten Auftrag');
     assert.equal(seen.length,countBefore,'review import must not issue server requests');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-    console.log('PASS 320px DOT reads the actual fresh review locally and rejects wrong bytes, revision, flags and request type.');
+    console.log('PASS '+width+'px DOT reads the actual fresh review locally and rejects wrong bytes, revision, flags and request type.');
    }
    await choice.selectOption('portfolio-replay');
    await loadReceipt(templateBytes,process.env.NX_DOT_TEMPLATE_SHA256);
    await tap(verify);
    await receiptStatus('nicht zum ausgewählten Auftrag');
-   console.log('PASS 320px DOT switches the two fixed requests and rejects cross-typed real Docker receipts.');
+   console.log('PASS '+width+'px DOT switches the two fixed requests and rejects cross-typed real Docker receipts.');
   }
   console.log('PASS actual Docker-produced NexusForge receipt: exact revision, exact bytes and tamper rejection; browser transport local fixture only');
  }
@@ -274,6 +284,7 @@ try{
  assert.equal(await el('openDot').evaluate(n=>n===document.activeElement),true);
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log('PASS DOT UI at '+width+'px: selection, snapshots, local receipt integrity, cancellation, and privacy; local fixtures only');
+ if(legacyDOM)console.log('PASS legacy DOM compatibility exercised without replaceChildren and Object.hasOwn');
 }finally{
  release?.();await browser?.close();
  await new Promise(ok=>server.close(ok));
