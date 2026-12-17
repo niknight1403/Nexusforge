@@ -10,6 +10,16 @@ on:
       - 'scripts/test-isolated-go-runner.sh'
       - 'scripts/dot-replay-portfolio.sh'
       - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
+      - 'scripts/dot-record-template-proposal.py'
+      - 'scripts/dot-review-template-evidence.py'
+      - 'scripts/dot-validate-template-proposal.py'
+      - 'scripts/test-fresh-template-inference.sh'
+      - 'scripts/test-dot-record-template-proposal.py'
+      - 'scripts/test-supplied-template-proposal.sh'
+      - 'scripts/test-template-model-replay.sh'
+      - 'scripts/fixtures/local-qwen-nexus-template-grammar.gbnf'
+      - 'scripts/fixtures/local-qwen-nexus-template-prompt.txt'
+      - 'scripts/fixtures/local-qwen-nexus-template-response.txt'
       - '.github/workflows/dot-local-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -28,6 +38,8 @@ jobs:
           cache: false
       - name: Verify the bounded Git snapshot with real temporary repositories
         run: python3 -B scripts/test-dot-stage-go.py
+      - name: Verify the local proposal input and output bounds
+        run: python3 -B scripts/test-dot-record-template-proposal.py
       - name: Build a local scratch image from the runner toolchain
         shell: bash
         run: |
@@ -144,12 +156,53 @@ jobs:
           test -z "$(find "$scratch" -mindepth 1 -maxdepth 1 -print -quit)"
           git diff --exit-code
           echo 'PASS local replay cancelled the actual Docker child and left no receipt or workspace.'
+      - name: Replay a second actual portfolio model proposal in isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_TEMPLATE_EVIDENCE_OUT="$RUNNER_TEMP/nexus-template-model-evidence.json"
+          bash scripts/test-template-model-replay.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - name: Test a supplied template proposal in the isolated Go runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_SUPPLIED_PROPOSAL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-supplied-proposal-evidence.json"
+          bash scripts/test-supplied-template-proposal.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-portfolio-replay-slice'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-fresh-template-slice'
         with:
           name: isolated-go-candidate-evidence
           path: |
             ${{ runner.temp }}/nexus-go-evidence.json
             ${{ runner.temp }}/nexus-real-go-evidence.json
+            ${{ runner.temp }}/nexus-template-model-evidence.json
+            ${{ runner.temp }}/nexus-supplied-proposal-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Run fresh bounded CPU inference and test the resulting proposal
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-fresh-template-slice'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/test-fresh-template-inference.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")" \
+            "$RUNNER_TEMP/nexus-fresh-proposal.json" "$RUNNER_TEMP/nexus-fresh-test-receipt.json" "$RUNNER_TEMP/nexus-fresh-lineage.json"
+      - name: Review the actual fresh test evidence without executing it
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-fresh-template-slice'
+        shell: bash
+        run: |
+          set -euo pipefail
+          lineage="$RUNNER_TEMP/nexus-fresh-lineage.json"
+          args=(--revision "$GITHUB_SHA" --proposal "$RUNNER_TEMP/nexus-fresh-proposal.json" --receipt "$RUNNER_TEMP/nexus-fresh-test-receipt.json" --lineage "$lineage")
+          if python3 -I -B scripts/dot-review-template-evidence.py "${args[@]}" --expected-lineage-sha256 "$(printf '%064d' 0)"; then exit 1; fi
+          python3 -I -B scripts/dot-review-template-evidence.py "${args[@]}" --expected-lineage-sha256 "$(sha256sum "$lineage" | cut -d' ' -f1)" > "$RUNNER_TEMP/nexus-fresh-review.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-fresh-template-slice'
+        with:
+          name: isolated-fresh-template-evidence
+          path: |
+            ${{ runner.temp }}/nexus-fresh-proposal.json
+            ${{ runner.temp }}/nexus-fresh-test-receipt.json
+            ${{ runner.temp }}/nexus-fresh-lineage.json
+            ${{ runner.temp }}/nexus-fresh-review.json
           if-no-files-found: error
           retention-days: 7

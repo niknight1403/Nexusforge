@@ -1,0 +1,5 @@
+Predict the one Go standard-library expression that checks whether a template has no visible non-space content. Use a unary strings function, then compare to "".
+Examples:
+- To check whether whitespace surrounds label without changing label itself: strings.TrimSpace(label)!=label
+- For description with only tabs and Unicode spaces, determine whether anything remains after removing outer whitespace: strings.TrimSpace(description)==""
+Now repair the validation for variable content using analogous syntax. Answer only the expression.
