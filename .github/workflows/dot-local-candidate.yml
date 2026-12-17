@@ -1,0 +1,96 @@
+name: DOT isolated local Go candidate
+on:
+  pull_request:
+    paths:
+      - 'cmd/nexus-change/**'
+      - 'internal/ecosystem/change*.go'
+      - 'scripts/dot_stage_go.py'
+      - 'scripts/test-dot-stage-go.py'
+      - 'scripts/dot-verify-go-candidate.sh'
+      - 'scripts/test-isolated-go-runner.sh'
+      - '.github/workflows/dot-local-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify the bounded Git snapshot with real temporary repositories
+        run: python3 -B scripts/test-dot-stage-go.py
+      - name: Build a local scratch image from the runner toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          ctx="$(mktemp -d)"
+          mkdir -p "$ctx/go"
+          cp -a "$(go env GOROOT)/." "$ctx/go/"
+          printf 'FROM scratch\nCOPY go/ /go/\n' > "$ctx/Dockerfile"
+          docker build --network none --pull=false --iidfile "$RUNNER_TEMP/nexus-go-image" "$ctx"
+          rm -rf "$ctx"
+          go build -o "$RUNNER_TEMP/nexus-change" ./cmd/nexus-change
+      - name: Diagnose Go compilation with a trusted fixed fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$(mktemp -d)"
+          trap 'rm -rf -- "$stage"' EXIT
+          chmod 755 "$stage"
+          # Fixed CI-owned inputs only. Keep real project and candidate output suppressed.
+          printf 'module fixture.test/preflight\n\ngo 1.23\n' > "$stage/go.mod"
+          cat > "$stage/preflight_test.go" <<'GO'
+          package preflight
+
+          import (
+            "net"
+            "os"
+            "testing"
+          )
+
+          func TestIsolatedCompiler(t *testing.T) {
+            if err := os.WriteFile("/tmp/test-ok", []byte("ok"), 0600); err != nil {
+              t.Fatalf("temporary directory unavailable: %v", err)
+            }
+            if err := os.WriteFile("/work/should-not-be-writable", []byte("x"), 0600); err == nil {
+              t.Fatal("workspace is writable")
+            }
+            links, err := net.Interfaces()
+            if err != nil {
+              t.Fatalf("interface query failed: %v", err)
+            }
+            for _, link := range links {
+              if link.Flags & net.FlagLoopback == 0 { t.Fatal("external interface available") }
+            }
+          }
+          GO
+          image="$(cat "$RUNNER_TEMP/nexus-go-image")"
+          docker version --format '{{.Server.Version}}'
+          timeout 120s docker run --rm --pull=never --init \
+            --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
+            --user 65532:65532 --pids-limit 96 --memory 768m --cpus 1 --log-driver none \
+            --tmpfs /tmp:rw,nosuid,nodev,exec,size=256m --workdir /work \
+            --mount "type=bind,src=$stage,dst=/work,readonly,bind-propagation=rprivate,bind-recursive=readonly" \
+            -e HOME=/tmp -e TMPDIR=/tmp -e GOCACHE=/tmp/go-cache -e GOPATH=/tmp/go \
+            -e GOENV=off -e GOTOOLCHAIN=local -e GOPROXY=off -e GOSUMDB=off -e CGO_ENABLED=0 \
+            --entrypoint /go/bin/go "$image" test -v -p=2 -timeout=40s ./...
+      - name: Prove a real passing and failing isolated Go candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_RUNNER_EVIDENCE_OUT="$RUNNER_TEMP/nexus-go-evidence.json"
+          bash scripts/test-isolated-go-runner.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-verifier'
+        with:
+          name: isolated-go-candidate-evidence
+          path: ${{ runner.temp }}/nexus-go-evidence.json
+          if-no-files-found: error
+          retention-days: 7
