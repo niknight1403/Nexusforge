@@ -193,7 +193,7 @@ jobs:
           export NX_SUPPLIED_PROPOSAL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-supplied-proposal-evidence.json"
           bash scripts/test-supplied-template-proposal.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice' || (github.event.pull_request.number == 41 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'dot/nexus-local-development-main-candidate'))
         with:
           name: isolated-go-candidate-evidence
           path: |
@@ -205,14 +205,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Run fresh bounded CPU inference and test the resulting proposal
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice' || (github.event.pull_request.number == 41 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'dot/nexus-local-development-main-candidate'))
         shell: bash
         run: |
           set -euo pipefail
           bash scripts/test-fresh-template-inference.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")" \
             "$RUNNER_TEMP/nexus-fresh-proposal.json" "$RUNNER_TEMP/nexus-fresh-test-receipt.json" "$RUNNER_TEMP/nexus-fresh-lineage.json"
       - name: Start the fresh template proposal from the Linux desktop
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice' || (github.event.pull_request.number == 41 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'dot/nexus-local-development-main-candidate'))
         shell: bash
         run: |
           set -euo pipefail
@@ -227,7 +227,7 @@ jobs:
           cmp "$RUNNER_TEMP/nexus-fresh-test-receipt.json" "$RUNNER_TEMP/nexus-fresh-tk-receipt.json"
           echo 'PASS real Tk Start verified the same fresh proposal in Docker without changing the receipt.'
       - name: Review the actual fresh test evidence without executing it
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice' || (github.event.pull_request.number == 41 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'dot/nexus-local-development-main-candidate'))
         shell: bash
         run: |
           set -euo pipefail
@@ -236,7 +236,7 @@ jobs:
           if python3 -I -B scripts/dot-review-template-evidence.py "${args[@]}" --expected-lineage-sha256 "$(printf '%064d' 0)"; then exit 1; fi
           python3 -I -B scripts/dot-review-template-evidence.py "${args[@]}" --expected-lineage-sha256 "$(sha256sum "$lineage" | cut -d' ' -f1)" > "$RUNNER_TEMP/nexus-fresh-review.json"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'dot/nexus-dot-legacy-dom-slice' || (github.event.pull_request.number == 41 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'dot/nexus-local-development-main-candidate'))
         with:
           name: isolated-fresh-template-evidence
           path: |
