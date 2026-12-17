@@ -21,10 +21,12 @@ const indexHTML = `<!doctype html>
 <html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>NexusForge</title>
 <style>body{font-family:system-ui,sans-serif;background:#101827;color:#f5f7ff;max-width:780px;margin:0 auto;padding:20px}h1{letter-spacing:.5px}p{color:#bac6db}.panel{background:#1c2a40;border:1px solid #374763;border-radius:15px;padding:15px;margin:12px 0}input,textarea,button{font:inherit;border-radius:9px;padding:12px;box-sizing:border-box}input,textarea{background:#0d1423;color:#fff;border:1px solid #65748a;width:100%}textarea{min-height:110px}button{background:#5a87fc;color:white;border:0;margin-top:10px;cursor:pointer}button:disabled{opacity:.5}#history{white-space:pre-wrap;overflow-wrap:anywhere}.msg{margin:10px 0;padding:12px;border-radius:9px;background:#293b53}.small{font-size:13px}body{background:#06080d;color:#f8fafc;padding-bottom:90px} .panel{background:#101624;border-color:#263448} button{background:#00f0ff;color:#06080d;font-weight:650} button:focus-visible,input:focus-visible,#scanHeading:focus{outline:2px solid #8b5cf6;outline-offset:3px} .repo{padding:14px;border:1px solid #273449;border-radius:12px;margin:9px 0;background:#0b0f19;overflow-wrap:anywhere} .repo strong{color:#67e8f9} .repo p{font-size:13px;margin:7px 0} .tabs{position:sticky;bottom:0;background:#101624;display:flex;gap:8px;padding:12px;border:1px solid #263448;border-radius:12px;z-index:2} .tabs button{flex:1;margin:0} [hidden]{display:none!important} #inventoryStatus,#scanStatus{overflow-wrap:anywhere} pre{white-space:pre-wrap;overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}#networkCanvas{width:100%;height:auto;min-height:260px;background:#04050a;border:1px solid #263448;border-radius:12px;touch-action:pan-y}#networkCanvas text{fill:#e2e8f0;font-size:10px;pointer-events:none}#networkCanvas g[role=button]{cursor:pointer}#networkCanvas g[role=button]:focus{outline:none}#networkCanvas g[role=button]:focus circle{stroke:#fff;stroke-width:3}.networkControls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.networkControls button{margin:0}.networkControls select{font:inherit;background:#101624;color:#f8fafc;padding:10px;max-width:100%}.tabs button[aria-pressed=true]{box-shadow:inset 0 -3px #8b5cf6}.networkLegend{font-size:12px;color:#94a3b8} #matchForm label{display:block;margin:10px 0}#matchForm select{display:block;width:100%;padding:12px;background:#0b0f19;color:#f8fafc;border:1px solid #475569;border-radius:8px;font:inherit}.tabs{flex-wrap:wrap}.tabs button{min-width:65px}
 #dotPanel{background:#090b12;border-color:#26394b}#dotPanel button,#openDot{min-height:44px}
-#dotPanel .dotAlt{background:#f9a8d4}#dotPanel .dotOps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#dotPanel .dotReplayChoice{display:block;width:100%;margin-top:5px;min-height:44px;font:inherit;color:#f8fafc;background:#0d1423;border:1px solid #65748a;border-radius:8px;padding:8px}#dotPanel .dotAlt{background:#f9a8d4}#dotPanel .dotOps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #dotPanel h2:focus,#dotPanel summary:focus-visible,#openDot:focus-visible{outline:2px solid #f9a8d4;outline-offset:3px}
 #dotPanel details{margin:10px 0}#dotPanel summary{min-height:44px;display:list-item;padding-top:8px;box-sizing:border-box;cursor:pointer}
 #dotPanel code,#dotPanel .dotList{overflow-wrap:anywhere}#dotPanel textarea{min-height:110px}
+#dotResult{min-width:0;overflow-wrap:anywhere}
+#dotPanel input[type=file]{min-width:0;max-width:100%;box-sizing:border-box}
 #dotSelection li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;overflow-wrap:anywhere}
 #dotSelection li button{margin:0 0 4px}#dotPanel .dotMeta{color:#f9a8d4}
 
@@ -81,6 +83,13 @@ const indexHTML = `<!doctype html>
 </section>
 <div class="orbitDock"><button id="orbitPrepare" type="button" hidden>Auftrag vorbereiten <span aria-hidden="true">→</span></button><nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Projekte</span></button><button id="matchTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M9 5V3m6 2V3M8 11h8m-8 5h5"/></svg><span>Aufträge</span></button><button id="networkTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="m11 7-5 9m7-9 5 9M7 18h10"/></svg><span>Netzwerk</span></button><button id="chatTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a7 7 0 0 1-7 7h-5l-5 3 1-5a7 7 0 0 1 6-12h3a7 7 0 0 1 7 7Z"/><path d="M9 11h6"/></svg><span>KI-Chat</span></button></nav></div><script>
 const $=id=>document.getElementById(id), messages=[];
+// Older Android WebViews lack replaceChildren and Object.hasOwn.
+function setChildren(element,...children){
+ if(typeof element.replaceChildren==='function'){element.replaceChildren(...children);return}
+ while(element.firstChild)element.removeChild(element.firstChild);
+ for(const child of children)element.appendChild(child);
+}
+const hasOwn=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 let hunterCatalogRequest=null;
 function resetHunterCatalog(){
  hunterCatalogRequest?.abort();hunterCatalogRequest=null;
@@ -217,7 +226,7 @@ $('cancelChat').onclick=()=>{
 let repositories=[], scanGeneration=0, activeScan=null, repoPage=0;
 const repoPageSize=50;
 function cancelScan(){scanGeneration++;activeScan?.controller.abort();activeScan=null;$('scanResult').setAttribute('aria-busy','false')}
-function selectTab(tab){if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects();orbitPrepareState()}
+function selectTab(tab){if(tab!=='dot'&&!$('dotPanel').hidden)dotClearLocalReceipts();if(tab!=='hub'&&!$('projectHub').hidden)cancelCapabilityScan(true);if(tab!=='hub'&&!$('projectHub').hidden&&activeScan){cancelScan();$('scanStatus').textContent='Manifest-Analyse beim Tabwechsel abgebrochen. Erneut starten.'}if(tab!=='match'&&!$('matchPanel').hidden){cancelCandidateOnLeave();cancelRoadmapLoad(true);renderRoadmap()}$('dotPanel').hidden=tab!=='dot';for(const [id,panel,key] of [['hubTab','projectHub','hub'],['chatTab','chatPanel','chat'],['networkTab','networkPanel','network'],['matchTab','matchPanel','match']]){$(panel).hidden=tab!==key;$(id).setAttribute('aria-pressed',String(tab===key))}if(tab==='network')renderNetwork();if(tab==='match')refreshMatchProjects();orbitPrepareState()}
 $('hubTab').onclick=()=>selectTab('hub');
 $('chatTab').onclick=()=>selectTab('chat');
 $('networkTab').onclick=()=>selectTab('network');
@@ -236,7 +245,7 @@ $('orbitPrepare').onclick=()=>{
  $('matchSource').focus();
 };
 function renderRepos(){
- const list=$('repoList');list.replaceChildren();
+ const list=$('repoList');setChildren(list);
  const q=$('repoSearch').value.toLowerCase().trim();
  const filtered=repositories.filter(r=>[r.full_name,r.language,r.default_branch].some(v=>String(v||'').toLowerCase().includes(q)));
  const last=Math.max(0,Math.ceil(filtered.length/repoPageSize)-1);
@@ -418,7 +427,7 @@ function renderManifest(name,snapshot){
    paragraph('Manifest vorhanden, aber keine Abhängigkeiten für bekannte Fähigkeiten gefunden.');
   }
  }
- result.replaceChildren(content);
+ setChildren(result,content);
  $('scanStatus').textContent=snapshot.repository+' · '+snapshot.revision;
 }
 const capabilityRows=new Map();
@@ -454,7 +463,7 @@ function validCapabilityGraph(g, name){
  const count=(n,max=12000)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
  const r=g?.repo,h=r?.hygiene,o=g?.configOmissions;
  const knownOmissions=o===undefined||(o!==null&&typeof o==='object'&&!Array.isArray(o)
-  &&['scanLimit','size','encoding'].every(k=>Object.hasOwn(o,k)&&count(o[k]))
+  &&['scanLimit','size','encoding'].every(k=>hasOwn(o,k)&&count(o[k]))
   &&o.scanLimit+o.size+o.encoding===g.configsSkipped);
 
  return g?.schemaVersion==='1.0.0'&&str(g.parserVersion,20)&&['valid','partial'].includes(g.status)
@@ -467,7 +476,7 @@ function validCapabilityGraph(g, name){
   &&['hasReadme','hasGitignore','hasEnvExample','hasCiWorkflow'].every(k=>typeof h[k]==='boolean')
   &&Array.isArray(h.leakedEnvFiles)&&h.leakedEnvFiles.length<=2&&h.leakedEnvFiles.every(v=>['.env','.env.*'].includes(v));
 }
-function capabilityText(id){return Object.hasOwn(capabilityLabel,id)?capabilityLabel[id]:id}
+function capabilityText(id){return hasOwn(capabilityLabel,id)?capabilityLabel[id]:id}
 function capabilityNode(tag,msg,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=msg;return e;
 }
@@ -551,13 +560,13 @@ function renderCapabilityComparison(){
  let removed=false;
  for(const id of ['capCompareA','capCompareB']){
   const s=$(id),prior=s.value;
-  s.replaceChildren(new Option('Projekt wählen',''));
+  setChildren(s,new Option('Projekt wählen',''));
   for(const [key,row] of eligible)s.add(new Option(row.name,key));
   if(lookup.has(prior))s.value=prior;
   else if(prior)removed=true;
   s.disabled=eligible.length<2;
  }
- results.replaceChildren();
+ setChildren(results);
  const a=$('capCompareA').value,b=$('capCompareB').value;
  if(removed){status.textContent='Ein gewählter Befund ist nicht mehr aktuell und wurde abgewählt.';return}
  if(eligible.length<2){status.textContent='Lade mindestens zwei aktuelle Capability-Befunde.';return}
@@ -601,9 +610,9 @@ function capabilityExportGroup(entries){
  for(const [key] of [...entries].sort(([a],[b])=>a<b?-1:a>b?1:0)){
   const [kind,value]=JSON.parse(key);
   if(kind==='Stack'&&capabilityExportStacks.has(value))items.push({type:'stack',id:value});
-  if((kind==='Fähigkeit'||kind==='Konfiguration')&&Object.hasOwn(capabilityLabel,value))
+  if((kind==='Fähigkeit'||kind==='Konfiguration')&&hasOwn(capabilityLabel,value))
    items.push({type:kind==='Fähigkeit'?'capability':'configuration',id:value});
-  if(kind==='Abhängigkeit'&&capabilityExportPackages.has(value[0])&&Object.hasOwn(capabilityLabel,value[1]))
+  if(kind==='Abhängigkeit'&&capabilityExportPackages.has(value[0])&&hasOwn(capabilityLabel,value[1]))
    items.push({type:'dependency',id:value[0],category:value[1]});
  }
  return {items,omitted:entries.length-items.length};
@@ -637,7 +646,7 @@ function renderCapabilities(){
  renderCapabilityComparison();
  const rows=[...capabilityRows.values()].sort((a,b)=>a.name.localeCompare(b.name,'de'));
  const select=$('capabilityStack'),prior=select.value;
- select.replaceChildren(new Option('Alle Stacks',''));
+ setChildren(select,new Option('Alle Stacks',''));
  for(const name of [...new Set(rows.flatMap(r=>r.graph?.repo.stack||[]))].sort())select.add(new Option(name,name));
  if([...select.options].some(o=>o.value===prior))select.value=prior;
  const stack=select.value,state=$('capabilityState').value,hygiene=$('capabilityHygiene').value,q=$('capabilitySearch').value.toLowerCase().trim();
@@ -648,7 +657,7 @@ function renderCapabilities(){
     .some(term=>term.toLowerCase().includes(q)||capabilityText(term).toLowerCase().includes(q)));
  });
  $('capabilityCount').textContent=shown.length+' von '+rows.length+' geprüften oder angefragten Projekten angezeigt.';
- $('capabilityResults').replaceChildren(...shown.map(capabilityCard));
+ setChildren($('capabilityResults'),...shown.map(capabilityCard));
  if(!shown.length)$('capabilityResults').append(capabilityNode('p',rows.length?'Keine geladenen Befunde passen zu den Filtern.':'Noch keine Capability-Befunde geladen.'));
 }
 async function scanCapabilities(repo){
@@ -716,7 +725,7 @@ const palette=['#38bdf8','#a855f7','#2dd4bf','#fbbf24','#ec4899','#818cf8','#34d
 const language=r=>r.language||'Unbekannt';
 function refreshNetworkLanguages(){
  const select=$('networkLanguage'),previous=select.value;
- select.replaceChildren(new Option('Alle',''));
+ setChildren(select,new Option('Alle',''));
  for(const name of [...new Set(repositories.map(language))].sort())select.add(new Option(name,name));
  if([...select.options].some(o=>o.value===previous))select.value=previous;
 }
@@ -724,7 +733,7 @@ function svgEl(tag,attrs){const el=document.createElementNS('http://www.w3.org/2
 function focusRepo(r,control){selectedRepo=r;renderNetwork(document.activeElement===control?control:null)}
 function renderNetwork(previousControl=null){
  const svg=$('networkCanvas'),list=$('networkList'),filter=$('networkLanguage').value;
- svg.replaceChildren();list.replaceChildren();svg.hidden=networkListMode;list.hidden=!networkListMode;
+ setChildren(svg);setChildren(list);svg.hidden=networkListMode;list.hidden=!networkListMode;
  const query=$('networkSearch').value.trim().toLowerCase();
  const all=repositories.filter(r=>(!filter||language(r)===filter)
   &&(!query||[r.full_name,r.default_branch].some(v=>String(v||'').toLowerCase().includes(query))));
@@ -788,7 +797,7 @@ refreshNetworkLanguages();renderNetwork();
 let matchGeneration=0, matchRequest=null, promptPreviewRevision=0, promptCopyAttempt=0;
 function clearMatchResults(keepSaved=false){
  matchGeneration++;matchRequest?.abort();matchRequest=null;$('findMatches').disabled=false;
- $('matchResults').setAttribute('aria-busy','false');$('matchResults').replaceChildren();$('matchStatus').textContent='Noch keine aktuelle Analyse.';
+ $('matchResults').setAttribute('aria-busy','false');setChildren($('matchResults'));$('matchStatus').textContent='Noch keine aktuelle Analyse.';
  if(keepSaved&&roadmapExportSnapshot)return;
  roadmapExportSnapshot=null;renderRoadmapExportFreshness();
  promptPreviewRevision++;$('exportOrigin').textContent='';$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';
@@ -801,7 +810,7 @@ function cancelCandidateOnLeave(){
 function refreshMatchProjects(){
  for(const id of ['matchSource','matchTarget']){
   const el=$(id),prev=el.value;
-  el.replaceChildren(new Option('Projekt auswählen',''));
+  setChildren(el,new Option('Projekt auswählen',''));
   for(const r of repositories)el.add(new Option(r.full_name,r.full_name));
   if([...el.options].some(o=>o.value===prev))el.value=prev;
  }
@@ -1034,7 +1043,7 @@ function renderRoadmap(restoreFocus=false){
  const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
  const next=document.createDocumentFragment();
  for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;title.id='roadmapTitle-'+task.id;card.setAttribute('aria-labelledby',title.id);const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;revision.id='roadmapRevision-'+task.id;meta.id='roadmapMeta-'+task.id;card.setAttribute('aria-describedby',meta.id+' '+revision.id);const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.id='roadmapPrompt-'+task.id;if(outdatedRoadmapIDs.has(task.id))button.setAttribute('aria-disabled','true');button.setAttribute('aria-describedby',title.id);button.onclick=()=>openStoredRoadmapPrompt(task);const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';verify.id='roadmapVerify-'+task.id;const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',title.id+' '+receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.id='roadmapDownload-'+task.id;download.setAttribute('aria-describedby',title.id);download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
- list.replaceChildren(next);
+ setChildren(list,next);
  if(previousID){
   const replacement=$(previousID);
   const target=replacement&&!replacement.hidden&&!replacement.disabled?replacement:$(previousCard)||$('roadmapSearch');
@@ -1140,11 +1149,12 @@ const dotStrings=value=>Array.isArray(value)?value.filter(dotText):[];
 const dotNumber=value=>Number.isSafeInteger(value)&&value>=0?String(value):'unbekannt';
 const dotWarnings=(container,warnings)=>{for(const value of dotStrings(warnings))container.append(dotNode('p',value,'small'))};
 function dotInvalidateAction(){
+ dotClearLocalReceipts();dotLocalReceipts.clear();
  dotState.action?.abort();dotState.action=null;
- $('dotResult').replaceChildren();$('dotResult').removeAttribute('aria-busy');$('dotActionStatus').textContent='';
+ setChildren($('dotResult'));$('dotResult').removeAttribute('aria-busy');$('dotActionStatus').textContent='';
 }
 function dotRefreshSelection(){
- const list=$('dotSelection');list.replaceChildren();
+ const list=$('dotSelection');setChildren(list);
  for(const [key,name] of dotState.selected){
   const row=dotNode('li',name),remove=dotNode('button','Entfernen','dotAlt');
   remove.type='button';remove.setAttribute('aria-label',name+' aus Auswahl entfernen');
@@ -1171,7 +1181,7 @@ function dotSelectRepository(name,wanted){
 function resetDot(){
  dotState.portfolio?.abort();dotState.portfolio=null;
  dotState.selected.clear();dotInvalidateAction();dotRefreshSelection();
- $('dotPortfolio').replaceChildren();$('dotPortfolio').removeAttribute('aria-busy');$('dotPages').hidden=true;$('dotLoad').disabled=false;
+ setChildren($('dotPortfolio'));$('dotPortfolio').removeAttribute('aria-busy');$('dotPages').hidden=true;$('dotLoad').disabled=false;
  $('dotPrevious').onclick=null;$('dotNext').onclick=null;
  $('dotPortfolioStatus').textContent='Zugriff geändert: Portfolio erneut laden.';
 }
@@ -1216,7 +1226,7 @@ async function dotLoadPortfolio(offset=0){
   if(!Array.isArray(results?.repositories)||results.repositories.length>10||!results.repositories.every(r=>dotRepoID(r?.name))
     ||new Set(results.repositories.map(r=>r.name.toLowerCase())).size!==results.repositories.length)
    throw Error('Ungültige Portfolio-Antwort');
-  $('dotPortfolio').replaceChildren();
+  setChildren($('dotPortfolio'));
   status.textContent=dotNumber(results.total)+' sichtbare Repositories · '+(results.scope||'Lesende Analyse');
   if(!results.repositories.length)$('dotPortfolio').append(dotNode('p','Keine Repositories auf dieser Seite.'));
   for(const record of results.repositories)$('dotPortfolio').append(dotPortfolioCard(record));
@@ -1228,7 +1238,7 @@ async function dotLoadPortfolio(offset=0){
   $('dotNext').onclick=()=>{if(next!==null)dotLoadPortfolio(next)};
   dotRefreshSelection();
  }catch(e){if(ctrl===dotState.portfolio&&generation===accessGeneration){
-  $('dotPortfolio').replaceChildren();status.textContent=dotFail(e,'Portfolio-Analyse');
+  setChildren($('dotPortfolio'));status.textContent=dotFail(e,'Portfolio-Analyse');
  }}finally{if(ctrl===dotState.portfolio&&generation===accessGeneration){
   dotState.portfolio=null;$('dotLoad').disabled=false;$('dotPortfolio').removeAttribute('aria-busy');
  }}
@@ -1259,6 +1269,146 @@ function dotCopyBlock(out,label,text){
   catch{field.focus();field.select();state.textContent='Automatisches Kopieren nicht verfügbar. Text ist zur manuellen Kopie markiert.'}};
  out.append(field,copy,state);
 }
+// Only inspect a user-selected receipt. This does not start a runner, send bytes,
+// store a key, or attest to authorship: the expected digest must come from a trusted source.
+const dotLocalReceipts=new Set();
+function dotClearLocalReceipts(){
+ for(const reset of dotLocalReceipts)reset();
+}
+function dotTemplateReviewSummary(report,record,operation){
+ const keys=['applied','digest_chain_matched','expression','lineage_sha256','patch_sha256','producer_identity_verified',
+  'publish_allowed','reported_test','repository','revision','schema'];
+ if(operation!=='portfolio-template-replay')
+  throw Error('Vorlagen-Prüfbericht passt nicht zum ausgewählten Auftrag.');
+ if(report.repository!=='niknight1403/Nexusforge'||record.repository.toLowerCase()!=='niknight1403/nexusforge'
+    ||report.revision!==record.revision)
+  throw Error('Vorlagen-Prüfbericht gehört nicht zu diesem Projekt und Commit.');
+ const sha=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+ if(Object.keys(report).sort().join(',')!==keys.join(',')||report.digest_chain_matched!==true||
+    report.producer_identity_verified!==false||report.applied!==false||report.publish_allowed!==false||
+    report.reported_test!=='isolated_go_test_passed'||!sha(report.patch_sha256)||!sha(report.lineage_sha256)||
+    typeof report.expression!=='string'||!/^strings\.(?:TrimSpace|ToLower|ToUpper|Clone)\(content\)==""$/.test(report.expression))
+  throw Error('Ungültiger Vorlagen-Prüfbericht.');
+ return 'Vorlagen-Prüfbericht (nur lesend). Laut Bericht: isolierter Go-Test bestanden. Modellvorschlag: '+report.expression+
+  '. Herkunft nicht bestätigt. Kein Code ausgeführt oder angewendet. Keine Release-Freigabe.';
+}
+function dotLocalReceiptView(record){
+ const panel=dotNode('details','');
+ panel.append(dotNode('summary','Lokalen Go-Prüfbeleg prüfen'));
+ panel.append(dotNode('p','JSON-Prüfbeleg oder Vorlagen-Prüfbericht. Projekt und Commit müssen zu diesem Snapshot passen. SHA-256 aus vertrauenswürdiger Quelle verwenden. Keine Übertragung, Codeausführung oder Veröffentlichung.','small'));
+ const operations={
+  'portfolio-replay':['classification','2bd3928304505b5fa27a3ddb189d1b2aac3998932c8a240590d3703440430339'],
+  'portfolio-template-replay':['templates','fa23640d75adcc9ed649bea73c3575cc95f1d499f8baf1f3d5e4acae6705a49f'],
+ };
+ let choice=null,prepared=null;
+ if(record.repository.toLowerCase()==='niknight1403/nexusforge'){
+  choice=dotNode('select','','dotReplayChoice');
+  for(const [id,title] of [['portfolio-replay','Repository-Klassifizierung'],['portfolio-template-replay','Vorlagen prüfen']]){
+   const option=dotNode('option',title);option.value=id;choice.append(option);
+  }
+  choice.id='dot-replay-operation';
+  const choiceLabel=dotNode('label','Lokaler Prüfauftrag');choiceLabel.htmlFor=choice.id;
+  panel.append(choiceLabel,choice);
+  const prepare=dotNode('button','Lokalen Prüfauftrag speichern','dotAlt');
+  prepared=dotNode('p','','small');prepared.setAttribute('aria-live','polite');
+  prepare.type='button';
+  prepare.onclick=()=>{
+   if(!hasOwn(operations,choice.value))return;
+   const request={schema:'nexusforge-local-replay/v1',operation:choice.value,
+    source_repository:'niknight1403/Nexusforge',revision:record.revision};
+   const url=URL.createObjectURL(new Blob([JSON.stringify(request)+'\n'],{type:'application/json'}));
+   const a=document.createElement('a');a.href=url;
+   a.download=choice.value==='portfolio-template-replay'?'nexusforge-vorlagen-pruefauftrag.json':'nexusforge-pruefauftrag.json';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   prepared.textContent='Auftrag zum Speichern übergeben. Auf dem lokalen Computer ausdrücklich starten; die App führt nichts aus.';
+  };
+  panel.append(prepare,prepared);
+ }
+ const file=document.createElement('input');file.type='file';file.accept='.json,application/json';
+ const hash=document.createElement('input');hash.type='text';hash.maxLength=64;
+ hash.autocomplete='off';hash.spellcheck=false;hash.autocapitalize='none';
+ const fileLabel=dotNode('label','Prüfbeleg (JSON)');fileLabel.append(file);
+ const paste=document.createElement('textarea');paste.maxLength=16384;paste.rows=3;
+ paste.autocomplete='off';paste.spellcheck=false;paste.autocapitalize='none';
+ const pasteLabel=dotNode('label','JSON-Text statt Datei');pasteLabel.append(paste);
+ const pasteHelp=dotNode('p','Falls sich der Dateidialog nicht bedienen lässt: vollständigen JSON-Text unverändert einfügen, einschließlich abschließendem Zeilenumbruch.','small');
+ const hashLabel=dotNode('label','Erwartete SHA-256');hashLabel.append(hash);
+ const check=dotNode('button','Lokal prüfen'),stop=dotNode('button','Prüfung abbrechen','dotAlt');
+ const status=dotNode('p','','small');status.setAttribute('role','status');
+ check.type=stop.type='button';stop.hidden=true;
+ const buttons=dotNode('div','','dotOps');buttons.append(check,stop);
+ panel.append(fileLabel,pasteLabel,pasteHelp,hashLabel,buttons,status);
+ let sequence=0,reader=null;
+ function reset(message='',clear=false){
+  sequence++;
+  if(reader?.readyState===FileReader.LOADING)reader.abort();
+  reader=null;
+  if(clear){file.value='';paste.value='';hash.value=''}
+  check.disabled=false;stop.hidden=true;panel.removeAttribute('aria-busy');status.textContent=message;
+ }
+ const clear=()=>{if(choice){choice.value='portfolio-replay';prepared.textContent=''}reset('',true)};
+ if(choice)choice.onchange=()=>{prepared.textContent='';reset('',true)};
+ dotLocalReceipts.add(clear);
+ file.onchange=paste.oninput=hash.oninput=()=>reset();
+ stop.onclick=()=>{reset('Prüfung abgebrochen.',true);check.focus()};
+ check.onclick=async()=>{
+  reset();
+  const expected=hash.value.trim().toLowerCase(),selected=file.files[0],job=sequence,operation=choice?.value;
+  if(selected&&paste.value){status.textContent='Entweder eine Datei wählen oder JSON-Text einfügen.';return}
+  const typed=paste.value?new TextEncoder().encode(paste.value):null;
+  const bytes=selected?.size??typed?.byteLength??0;
+  if(!bytes||bytes>16384||!/^[a-f0-9]{64}$/.test(expected)){
+   status.textContent='JSON bis 16 KiB und eine gültige SHA-256 angeben.';return;
+  }
+  if(!globalThis.crypto?.subtle){
+   status.textContent='Lokale Prüfsummen benötigen HTTPS oder eine lokale sichere Verbindung.';return;
+  }
+  check.disabled=true;stop.hidden=false;panel.setAttribute('aria-busy','true');
+  status.textContent=selected?'Prüfe Datei lokal …':'Prüfe JSON-Text lokal …';
+  const current=()=>job===sequence&&panel.isConnected&&!$('dotPanel').hidden;
+  try{
+   const data=typed??await new Promise((resolve,reject)=>{
+    reader=new FileReader();reader.onload=()=>resolve(reader.result);
+    reader.onerror=reader.onabort=()=>reject(Error('Lesen der Datei beendet.'));
+    reader.readAsArrayBuffer(selected);
+   });
+   if(!current())return;
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+   if(!current())return;
+   if(digest!==expected)throw Error('SHA-256 stimmt nicht überein.');
+   let receipt;
+   try{receipt=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data))}
+   catch{throw Error('Ungültiger JSON-Prüfbeleg.')}
+   if(receipt?.schema==='nexusforge-template-review/v1'){
+    status.textContent=dotTemplateReviewSummary(receipt,record,operation);
+    return;
+   }
+   if(!dotRepoID(receipt?.source_repository)||receipt.source_repository.toLowerCase()!==record.repository.toLowerCase()||receipt.revision!==record.revision)
+    throw Error('Prüfbeleg gehört nicht zu diesem Projekt und Commit.');
+   const sha=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+   const paths=receipt.changed_paths;
+   if(receipt.source_scope!=='actual_project_checkout'||receipt.state!=='isolated_go_test_passed'
+      ||receipt.tested_package!=='./internal/portfolio'||receipt.network!=='none'||receipt.publish_allowed!==false
+      ||receipt.tests_executed!==true||receipt.baseline_nonzero!==true||receipt.source_checkout_unchanged!==true
+      ||receipt.edit_origin!=='recorded_local_model_response'||receipt.live_inference_in_ci!==false
+      ||!sha(receipt.patch_sha256)||!sha(receipt.response_sha256)
+      ||!Array.isArray(paths)||!paths.length||paths.length>10||new Set(paths).size!==paths.length
+      ||!paths.every(p=>typeof p==='string'&&/^internal\/portfolio\/[A-Za-z0-9_]+\.go$/.test(p)))
+    throw Error('Kein vollständiger Beleg für den isolierten Go-Pakettest.');
+   if(operation){
+    const definition=hasOwn(operations,operation)&&operations[operation];
+    const submitted=hasOwn(receipt,'operation')?receipt.operation:'portfolio-replay';
+    if(!definition||submitted!==operation||receipt.response_sha256!==definition[1]||paths.length!==2
+       ||!paths.includes('internal/portfolio/'+definition[0]+'.go')
+       ||!paths.includes('internal/portfolio/'+definition[0]+'_test.go'))
+     throw Error('Prüfbeleg passt nicht zum ausgewählten Auftrag.');
+   }
+   status.textContent='Datei und Projektstand stimmen überein. Laut Beleg: Go-Pakettest ohne Netzwerk bestanden. Aufgezeichnete Modellantwort, keine Live-Ausführung. Keine Release-Freigabe.';
+  }catch(e){if(current())status.textContent=e.message||'Prüfbeleg nicht lesbar.'}
+  finally{if(current()){reader=null;check.disabled=false;stop.hidden=true;panel.removeAttribute('aria-busy')}}
+ };
+ return panel;
+}
 function dotWorkspaceView(result,data,selection){
  if(data?.mode!=='read-only-snapshot'||!Array.isArray(data.repositories)||data.repositories.length!==selection.length||
   !data.repositories.every(r=>dotRepoID(r?.repository)&&selection.some(v=>v.toLowerCase()===r.repository.toLowerCase())
@@ -1275,7 +1425,7 @@ function dotWorkspaceView(result,data,selection){
    detail.append(dotNode('p','Die Anzeige ist begrenzt; weitere Dateien dürfen nicht als geprüft gelten.','small'));
   const list=dotNode('ul','','dotList');
   for(const f of record.files.slice(0,250)){if(dotText(f?.path))list.append(dotNode('li',f.path+' · '+dotNumber(f.size)+' Bytes','small'))}
-  detail.append(list);card.append(detail);
+  detail.append(list);card.append(detail,dotLocalReceiptView(record));
   for(const suggestion of record.suggestions){
    const item=dotNode('details','');item.append(dotNode('summary',[suggestion.kind,suggestion.title].filter(dotText).join(' · ')));
    dotDetailValues(item,'Nachweise',suggestion.evidence);
@@ -1291,7 +1441,7 @@ async function dotAction(kind){
  if(dotState.action||!dotState.selected.size)return;
  const ctrl=new AbortController(),generation=accessGeneration,status=$('dotActionStatus'),result=$('dotResult');
  const selection=[...dotState.selected.values()];dotState.action=ctrl;dotRefreshSelection();
- result.replaceChildren();result.setAttribute('aria-busy','true');
+ dotClearLocalReceipts();dotLocalReceipts.clear();setChildren(result);result.setAttribute('aria-busy','true');
  status.textContent=kind==='plan'?'Erstelle lesende Vorschau …':'Lade revisionsgebundene Dateiübersicht …';
  try{
   const path=kind==='plan'?'/api/dot/cleanup/plan':'/api/dot/workspace';
@@ -1299,7 +1449,7 @@ async function dotAction(kind){
   if(ctrl!==dotState.action||generation!==accessGeneration)return;
   const output=document.createDocumentFragment();
   if(kind==='plan')dotCleanupView(output,data);else dotWorkspaceView(output,data,selection);
-  result.replaceChildren(output);
+  setChildren(result,output);
   status.textContent=kind==='plan'?'Vorschau bereit. Keine GitHub-Änderungen ausgeführt.':'Lesende DOT-Snapshots bereit.';
  }catch(e){if(ctrl===dotState.action&&generation===accessGeneration)status.textContent=dotFail(e,'DOT-Anfrage')}
  finally{if(ctrl===dotState.action&&generation===accessGeneration){
@@ -1316,7 +1466,7 @@ $('token').addEventListener('input',()=>{
  resetHunterCatalog();
  sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();resetCapabilities();repositories=[];selectedRepo=null;orbitRepoId=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
- $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
+ $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';setChildren($('history'));$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
  clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
  $('repoList').removeAttribute('aria-busy');
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
