@@ -22,7 +22,7 @@ type Message struct { Role string `json:"role"`; Content string `json:"content"`
 type ChatRequest struct { Messages []Message `json:"messages"` }
 type ChatResponse struct { Provider string `json:"provider"`; Model string `json:"model"`; Content string `json:"content"` }
 type Router struct { Providers []Provider; Client *http.Client }
-type API struct { Router Router; Token string; githubHTTP *http.Client; gateway *liteGateway }
+type API struct { Router Router; Token string; githubHTTP *http.Client; gateway *liteGateway; deploymentRevision string }
 var errUnavailable = errors.New("all configured routes unavailable")
 
 func configured() []Provider {
@@ -48,7 +48,7 @@ func configured() []Provider {
 func isLoopback(host string) bool { return strings.EqualFold(host,"localhost") || (net.ParseIP(host)!=nil && net.ParseIP(host).IsLoopback()) }
 func env(k, fallback string) string { if v := os.Getenv(k); v != "" { return v }; return fallback }
 func New() *API {
- a:=&API{Token:os.Getenv("NEXUSFORGE_ACCESS_TOKEN")}
+ a:=&API{Token:os.Getenv("NEXUSFORGE_ACCESS_TOKEN"),deploymentRevision:renderDeploymentRevision()}
  // A Hunter selection is exclusive, including invalid or incomplete settings.
  if central, selected:=centralProvider();selected {
   if central.Name!="" { a.Router=Router{Providers:[]Provider{central},Client:&http.Client{Timeout:25*time.Second}} }
@@ -67,7 +67,7 @@ func New() *API {
 
 func (a *API) Handler() http.Handler {
  mux := http.NewServeMux()
- mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request){ reply(w, 200, map[string]any{"status":"ok"}) })
+ mux.HandleFunc("GET /healthz", a.health)
  mux.HandleFunc("GET /api/ping", a.dotProtected(func(w http.ResponseWriter, r *http.Request){
   reply(w, http.StatusOK, map[string]string{"status":"pong"})
  }))

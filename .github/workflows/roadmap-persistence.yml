@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Verify the roadmap receipt and deployment gate against loopback
+        run: python3 scripts/test-roadmap-receipt.py -v
       - name: Build and verify non-root persistent storage
         shell: bash
         run: |
