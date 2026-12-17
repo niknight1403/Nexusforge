@@ -42,6 +42,15 @@ fehlendes Feld, ein anderer Commit oder ein bloßes HTTP 200 genügen nicht.
 Das Feld ist keine Binärattestierung und ersetzt weder Anmeldung noch
 Funktions- und Geräteabnahme.
 
+Bei einer separat autorisierten, dedizierten HTTPS-Testinstanz
+verlangt `scripts/live-roadmap-check.py` zusätzlich
+`NEXUSFORGE_TEST_EXPECTED_REVISION` (vollständige Commit-SHA). Vor Übertragung
+des Zugangstokens und vor dem Anlegen oder Lesen des Testplans prüft das Skript
+den öffentlichen Healthcheck auf exakt diese Revision. Die Docker-Abnahme
+auf Loopback bleibt davon unabhängig. Die Vorprüfung ist keine Garantie gegen
+einen gleichzeitig ausgelösten Rollout; während der Abnahme nicht deployen.
+Das Testskript schreibt Testpläne und ist kein Produktions-Smoke-Test.
+
 ## Auf dem Gerät abnehmen
 
 Server-Adresse in der App eintragen und Verbindung, Anmeldung, Projekt-Hub, Chat

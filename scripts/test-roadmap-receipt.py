@@ -31,6 +31,7 @@ class ReceiptTest(unittest.TestCase):
         self.single_task = copy.deepcopy(TASK)
         self.list_unavailable = False
         self.calls = []
+        self.health = {"status": "ok"}
         test = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -41,15 +42,17 @@ class ReceiptTest(unittest.TestCase):
                 path = self.path.split("?", 1)[0]
                 authorized = self.headers.get("X-NexusForge-Token") == TOKEN
                 test.calls.append((self.command, path, authorized))
+                if path == "/healthz":
+                    test.health_token_header = self.headers.get("X-NexusForge-Token")
                 status = 200
                 payload = {}
-                if not authorized:
+                if path == "/healthz":
+                    payload = test.health
+                elif not authorized:
                     status = 401
                 elif self.command == "POST":
                     self.rfile.read(int(self.headers["Content-Length"]))
                     payload = TASK
-                elif path == "/healthz":
-                    payload = {"status": "ok"}
                 elif path == "/api/ecosystem/repositories":
                     payload = {"repositories": [{"full_name": BLUEPRINT[k]} for k in ("source", "target")]}
                 elif path == "/api/ecosystem/candidates":
@@ -78,9 +81,13 @@ class ReceiptTest(unittest.TestCase):
         self.addCleanup(self.thread.join)
         self.addCleanup(self.server.shutdown)
 
-    def cli(self, mode, accepted=False):
+    def cli(self, mode, accepted=False, expected=None, origin=None):
         env = {"NEXUSFORGE_TEST_URL": f"http://127.0.0.1:{self.server.server_port}",
                "NEXUSFORGE_ACCESS_TOKEN": TOKEN}
+        if expected is not None:
+            env["NEXUSFORGE_TEST_EXPECTED_REVISION"] = expected
+        if origin is not None:
+            env["NEXUSFORGE_TEST_URL"] = origin
         if accepted:
             env.update(NEXUSFORGE_TEST_SOURCE=BLUEPRINT["source"],
                        NEXUSFORGE_TEST_TARGET=BLUEPRINT["target"],
@@ -101,6 +108,42 @@ class ReceiptTest(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stderr)
         self.assertEqual(self.calls, [("GET", "/api/ecosystem/roadmap/" + TASK["id"], True)])
         self.calls.clear()
+
+    def test_remote_requires_full_revision_before_network(self):
+        for expected in (None, "a" * 7, "A" * 40):
+            with self.subTest(expected=expected):
+                result = self.cli("--write-receipt", True, expected, "https://127.0.0.1:1")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Expected full deployment revision", result.stderr)
+        self.assertFalse(self.receipt.exists())
+        self.assertEqual(self.calls, [])
+
+    def test_nonmatching_health_never_sends_token_or_writes(self):
+        self.record()
+        for mode in ("--write-receipt", "--verify-receipt"):
+            for health in ({"status": "ok"}, {"status": "ok", "deployment_revision": "e" * 40},
+                           {"status": "degraded", "deployment_revision": "a" * 40}):
+                with self.subTest(mode=mode, health=health):
+                    self.health = health
+                    result = self.cli(mode, True, "a" * 40)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("did not confirm the expected deployment revision", result.stderr)
+                    self.assertEqual(self.calls, [("GET", "/healthz", False)])
+                    self.assertIsNone(self.health_token_header)
+                    self.calls.clear()
+
+    def test_matching_revision_permits_original_plan_and_verify(self):
+        self.health["deployment_revision"] = "a" * 40
+        result = self.cli("--write-receipt", True, "a" * 40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls[0], ("GET", "/healthz", False))
+        self.assertEqual(sum(call[0] == "POST" for call in self.calls), 2)
+        self.calls.clear()
+        result = self.cli("--verify-receipt", expected="a" * 40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls, [("GET", "/healthz", False),
+                                      ("GET", "/api/ecosystem/roadmap/" + TASK["id"], True)])
+        self.assertIsNone(self.health_token_header)
 
     def test_round_trip_accepts_reordered_keys_without_rediscovery(self):
         self.record()

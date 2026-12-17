@@ -59,6 +59,9 @@ def main():
         raise RuntimeError("Use a server origin without credentials or path")
     if parsed.scheme != "https" and not (parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1", "::1")):
         raise RuntimeError("HTTPS required outside loopback")
+    expected = os.environ.get("NEXUSFORGE_TEST_EXPECTED_REVISION", "")
+    if parsed.scheme == "https" or expected:
+        check(re.fullmatch(r"[a-f0-9]{40}", expected), "Expected full deployment revision is required")
     token = require("NEXUSFORGE_ACCESS_TOKEN")
 
     class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -66,11 +69,12 @@ def main():
             return None
 
     opener = urllib.request.build_opener(NoRedirect())
-    def call(path, payload=None):
+    def call(path, payload=None, authenticated=True):
         data = None if payload is None else json.dumps(payload).encode()
-        req = urllib.request.Request(base + path, data=data, headers={
-            "X-NexusForge-Token": token, "Content-Type": "application/json"
-        })
+        headers = {"Content-Type": "application/json"}
+        if authenticated:
+            headers["X-NexusForge-Token"] = token
+        req = urllib.request.Request(base + path, data=data, headers=headers)
         with opener.open(req, timeout=45) as res:
             raw = res.read(8 * 1024 * 1024 + 1)
             if len(raw) > 8 * 1024 * 1024:
@@ -79,6 +83,14 @@ def main():
 
     if args.verify_receipt:
         receipt = read_receipt(args.verify_receipt)
+
+    if expected:
+        health = call("/healthz", authenticated=False)
+        check(isinstance(health, dict) and health.get("status") == "ok"
+              and health.get("deployment_revision") == expected,
+              "Health check did not confirm the expected deployment revision")
+
+    if args.verify_receipt:
         # Probe only the receipt's exact task, not inventory or unrelated stored plans.
         # read_receipt has already restricted the ID to 64 lowercase hex characters.
         task = call("/api/ecosystem/roadmap/" + receipt["id"])
@@ -100,7 +112,8 @@ def main():
             except urllib.error.HTTPError as exc:
                 if exc.code not in (401, 403):
                     raise RuntimeError("Unexpected authentication response: HTTP " + str(exc.code)) from None
-    check(call("/healthz").get("status") == "ok", "Health check failed")
+    if not expected:
+        check(call("/healthz", authenticated=False).get("status") == "ok", "Health check failed")
     inventory = call("/api/ecosystem/repositories")
     names = {r["full_name"].casefold() for r in inventory["repositories"]}
     check({source.casefold(), target.casefold()} <= names, "Repositories inaccessible")
