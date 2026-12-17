@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -24,6 +26,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Verify the local Android review-file policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$(mktemp -d)"
+          javac -d "$classes" android-app/app/src/main/java/dev/nexusforge/app/ReviewFilePolicy.java scripts/android-tests/ReviewFilePolicyTest.java
+          java -cp "$classes" dev.nexusforge.app.ReviewFilePolicyTest
       - name: Build and lint debug APK
         working-directory: android-app
         run: gradle --no-daemon --stacktrace assembleDebug lintDebug
@@ -32,10 +41,59 @@ jobs:
         run: |
           set -euo pipefail
           test -s android-app/app/build/outputs/apk/debug/app-debug.apk
-          sha256sum android-app/app/build/outputs/apk/debug/app-debug.apk | tee android-app/app/build/outputs/apk/debug/SHA256SUMS
+          (cd android-app/app/build/outputs/apk/debug && sha256sum app-debug.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: success()
         with:
           name: NexusForge-debug-apk
           path: android-app/app/build/outputs/apk/debug/
           if-no-files-found: error
+  picker-emulator:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dot/nexus-isolated-go-runner'
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: NexusForge-debug-apk
+          path: picker-apk
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Verify the standard APK and prepare the isolated runner
+        run: |
+          set -euo pipefail
+          (cd picker-apk && sha256sum -c SHA256SUMS)
+          if ! dpkg-query -W -f='${db:Status-Status}' libpulse0 2>/dev/null | grep -Fxq installed; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          mkdir -p "$RUNNER_TEMP/nexus-picker-evidence"
+      - name: Run real Android system picker against loopback HTTPS
+        run: |
+          bash scripts/android-tests/review-picker-emulator.sh \
+            "$PWD/picker-apk/app-debug.apk" "$RUNNER_TEMP/nexus-picker-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NexusForge-picker-emulator-evidence
+          path: ${{ runner.temp }}/nexus-picker-evidence/*
+          if-no-files-found: warn
+          retention-days: 7

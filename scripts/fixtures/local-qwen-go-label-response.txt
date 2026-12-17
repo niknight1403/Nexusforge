@@ -1,0 +1,3 @@
+return strings.TrimSpace(name) [end of text]
+
+

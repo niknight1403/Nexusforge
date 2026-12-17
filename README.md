@@ -190,6 +190,70 @@ scripts/dot-computer.sh diff /pfad/zum/checkout
 
 ### Planung: Mobile IDE mit Termux
 
+### Lokaler, freiwilliger Go-Replay
+
+Der Replay prüft genau den aufgezeichneten Qwen-Vorschlag für das
+NexusForge-Portfolio-Paket am angegebenen sauberen Git-Commit. Er erzeugt
+keine neue Modellantwort und ändert den Checkout nicht. Nutze das Skript
+und das `nexus-change`-Binary aus einer vertrauenswürdigen NexusForge-Revision.
+Voraussetzung ist ein bereits vorhandenes, lokal vorbereitetes Go-Image mit
+unveränderlicher ID. Der Test lädt kein Image und hat keinen Netzwerkzugriff.
+
+```sh
+bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay \
+  /pfad/zum/checkout <voller-commit> /pfad/zu/nexus-change \
+  sha256:<lokale-image-id> /pfad/ausserhalb/des/checkouts/pruefbeleg.json
+```
+
+Alternativ kannst du im NexusForge-DOT-Snapshot **Lokalen Prüfauftrag speichern** wählen und den Commit-Parameter oben durch `--request /pfad/zum/nexusforge-pruefauftrag.json` ersetzen. Die Datei enthält ausschließlich Projekt, Commit und die fest vorgegebene Replay-Operation; sie führt nichts aus. Der lokale Aufruf bleibt ausdrücklich erforderlich.
+
+Für die Vorlagenprüfung kann die ausdrücklich freigegebene lokale
+Auftragsdatei stattdessen `operation: "portfolio-template-replay"` verwenden.
+Die Datei bleibt an dasselbe NexusForge-Repository und den exakten Commit
+gebunden. Sie wählt nur zwischen zwei fest hinterlegten Modellvorschlägen;
+zusätzliche Anweisungen oder Befehle werden abgewiesen. Im mobilen DOT-Snapshot kannst du beide Aufträge explizit auswählen.
+Ein Beleg einer anderen Auftragsart wird auch bei korrektem SHA-256 abgewiesen.
+
+
+**Neue Modellantwort für die Vorlagenprüfung:** Das optionale Werkzeug
+`scripts/dot-record-template-proposal.py --record-template` nimmt denselben
+Vorlagen-Prüfauftrag, einen exakten lokalen Checkout, das offizielle CPU-Archiv
+`llama-b13304-bin-ubuntu-x64.tar.gz` und die dazu festgelegte
+Qwen2.5-Coder-0.5B Q4_K_M GGUF entgegen. Gib diese Dateien über `--checkout`,
+`--request`, `--runtime-archive` und `--model` an. `--new-proposal` erwartet
+einen neuen JSON-Pfad außerhalb des Checkouts. Es gibt keinen Modell-API-Aufruf
+und keinen automatischen Download. Die Ausgabe ist ausdrücklich ein
+**ungeprüfter Vorschlag**; sie ändert keine Dateien im Repo, führt keinen Patch
+aus und wird nicht als erfolgreicher Prüfbeleg akzeptiert. Der bestehende
+Replay nutzt weiterhin seine separat aufgezeichnete Modellantwort.
+
+Für denselben festen Replay gibt es auf einem Linux-Desktop mit Python/Tk
+ein lokales Start-/Stopp-Fenster. Es öffnet keinen Server und führt nichts
+aus, bis du auf **Offline-Test starten** klickst:
+
+```bash
+python3 scripts/dot-replay-desktop.py \
+  --checkout /pfad/zum/nexusforge-checkout \
+  --request /pfad/zum/nexusforge-pruefauftrag.json \
+  --trusted-binary /pfad/zum/nexus-change \
+  --local-go-image sha256:<lokale-image-id> \
+  --new-receipt /pfad/ausserhalb-des-checkouts/ergebnis.json
+```
+
+Die Voraussetzungen und Schutzgrenzen sind dieselben wie bei der CLI.
+**Stoppen** (oder das Fenster schließen) wartet auf das Ende des zuständigen
+lokalen Prozesses. Nach Erfolg zeigt das Fenster die SHA-256-Prüfsumme des
+geschriebenen Belegs. Das Fenster läuft weder im gehosteten DOT noch in der
+Android-App.
+
+
+Der Beleg wird nur nach beiden Tests geschrieben: Die Regression muss
+ohne Änderung scheitern und mit dem Vorschlag bestehen. Das Skript
+überschreibt keine Dateien. Ein laufender lokaler Replay kann mit Strg+C abgebrochen werden; dabei wird der Docker-Test beendet und kein Erfolgsbeleg geschrieben. Für die lokale Browserprüfung in **Portfolio
+& DOT** müssen Projekt und Snapshot-Commit übereinstimmen. Verwende die
+ausgegebene SHA-256 aus deiner vertrauenswürdigen Laufumgebung.
+Die UI startet den Runner nicht und es wird nichts veröffentlicht.
+
 Der [Masterprompt für NexusForge Mobile IDE](docs/development/NexusForge-Termux-DOT-Masterprompt.md) beschreibt den geplanten DOT-Chat, den lokalen Job-Runner und die Android-/Termux-Abnahme. Die Termux-Anbindung und das manuelle PTY sind damit noch nicht implementiert.
 
 ### Optional: exklusiver Free Route Hunter

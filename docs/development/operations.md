@@ -67,3 +67,24 @@ Installationen, LLM- oder GitHub-Aktionen aus. Der JSON-Beleg enthält
 Quelltext enthalten und bleibt privat. Vor einer Übernahme muss der Patch
 separat geprüft und in einer freigegebenen isolierten Umgebung getestet
 werden. Diese CLI ist kein freigeschalteter autonomer Server-Runner.
+
+### Isoliertes Testprofil für einen Go-Änderungskandidaten
+
+Das getrennte Kommando `bash scripts/dot-verify-go-candidate.sh CHECKOUT EDITS_JSON NEXUS_CHANGE_BINARY LOCAL_GO_IMAGE_ID`
+akzeptiert ausschließlich eine lokal vorbereitete unveränderliche Image-ID,
+ein ausdrücklich ausgewähltes Checkout und eine konkrete Änderung ohne
+Netzwerkzugriff. Es testet nur kompakte Go-Projekte ohne Fremdmodule und
+nicht-Go-Testdaten. Der Runner lädt nichts selbst nach. Die CI baut ihr
+Scratch-Image aus der dort installierten Go-Toolchain. Nur bei bestandenem
+Container-Test entsteht ein Beleg; er erlaubt keine Veröffentlichung.
+Kein Browser-Terminal, Modellaufruf oder automatisches Plugin-Setup.
+
+### Modellnachweis am echten NexusForge-Checkout
+
+Der schmale Portfolio-Test nimmt eine tatsächlich lokal auf CPU erzeugte und
+per SHA-256 gebundene Qwen-Antwort für eine einzelne Go-Bedingung entgegen.
+Der Compiler und die Regressionstests laufen im bestehenden Netzwerk-losen
+Docker-Profil; die Negativkontrolle läuft ohne Modelländerung. Das Modell
+läuft nicht in CI. Der Test verändert weder Checkout noch Remote-Branch und
+erteilt keine Freigabe. Andere Projektarten und frei konfigurierbare Befehle
+sind nicht Bestandteil dieses Nachweises.

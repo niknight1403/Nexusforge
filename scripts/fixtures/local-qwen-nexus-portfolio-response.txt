@@ -1,0 +1,3 @@
+strings.TrimSpace(repo.FullName)=="" [end of text]
+
+

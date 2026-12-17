@@ -1,0 +1,272 @@
+name: DOT isolated local Go candidate
+on:
+  pull_request:
+    paths:
+      - 'cmd/nexus-change/**'
+      - 'internal/ecosystem/change*.go'
+      - 'scripts/dot_stage_go.py'
+      - 'scripts/test-dot-stage-go.py'
+      - 'internal/server/ui.go'
+      - 'scripts/test-dot-ui.mjs'
+      - 'scripts/dot-verify-go-candidate.sh'
+      - 'scripts/test-isolated-go-runner.sh'
+      - 'scripts/dot-replay-portfolio.sh'
+      - 'scripts/dot-replay-desktop.py'
+      - 'scripts/test-dot-replay-desktop.py'
+      - 'scripts/test-dot-replay-tk-docker.py'
+      - 'scripts/test-template-model-replay.sh'
+      - 'scripts/dot-record-template-proposal.py'
+      - 'scripts/dot-validate-template-proposal.py'
+      - 'scripts/test-supplied-template-proposal.sh'
+      - 'scripts/test-fresh-template-inference.sh'
+      - 'scripts/dot-review-template-evidence.py'
+      - 'scripts/test-dot-record-template-proposal.py'
+      - 'scripts/fixtures/local-qwen-nexus-template-*'
+      - 'scripts/fixtures/local-qwen-nexus-portfolio-response.txt'
+      - '.github/workflows/dot-local-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify the bounded Git snapshot with real temporary repositories
+        run: python3 -B scripts/test-dot-stage-go.py
+      - name: Verify the desktop replay process controls
+        run: python3 -B scripts/test-dot-replay-desktop.py
+      - name: Verify the local proposal input and output bounds
+        run: python3 -B scripts/test-dot-record-template-proposal.py
+      - name: Build a local scratch image from the runner toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          ctx="$(mktemp -d)"
+          mkdir -p "$ctx/go"
+          cp -a "$(go env GOROOT)/." "$ctx/go/"
+          printf 'FROM scratch\nCOPY go/ /go/\n' > "$ctx/Dockerfile"
+          docker build --network none --pull=false --iidfile "$RUNNER_TEMP/nexus-go-image" "$ctx"
+          rm -rf "$ctx"
+          go build -o "$RUNNER_TEMP/nexus-change" ./cmd/nexus-change
+      - name: Diagnose Go compilation with a trusted fixed fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$(mktemp -d)"
+          trap 'rm -rf -- "$stage"' EXIT
+          chmod 755 "$stage"
+          # Fixed CI-owned inputs only. Keep real project and candidate output suppressed.
+          printf 'module fixture.test/preflight\n\ngo 1.23\n' > "$stage/go.mod"
+          cat > "$stage/preflight_test.go" <<'GO'
+          package preflight
+
+          import (
+            "net"
+            "os"
+            "testing"
+          )
+
+          func TestIsolatedCompiler(t *testing.T) {
+            if err := os.WriteFile("/tmp/test-ok", []byte("ok"), 0600); err != nil {
+              t.Fatalf("temporary directory unavailable: %v", err)
+            }
+            if err := os.WriteFile("/work/should-not-be-writable", []byte("x"), 0600); err == nil {
+              t.Fatal("workspace is writable")
+            }
+            links, err := net.Interfaces()
+            if err != nil {
+              t.Fatalf("interface query failed: %v", err)
+            }
+            for _, link := range links {
+              if link.Flags & net.FlagLoopback == 0 { t.Fatal("external interface available") }
+            }
+          }
+          GO
+          image="$(cat "$RUNNER_TEMP/nexus-go-image")"
+          docker version --format '{{.Server.Version}}'
+          timeout 120s docker run --rm --pull=never --init \
+            --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
+            --user 65532:65532 --pids-limit 96 --memory 768m --cpus 1 --log-driver none \
+            --tmpfs /tmp:rw,nosuid,nodev,exec,size=256m --workdir /work \
+            --mount "type=bind,src=$stage,dst=/work,readonly,bind-propagation=rprivate,bind-recursive=readonly" \
+            -e HOME=/tmp -e TMPDIR=/tmp -e GOCACHE=/tmp/go-cache -e GOPATH=/tmp/go \
+            -e GOENV=off -e GOTOOLCHAIN=local -e GOPROXY=off -e GOSUMDB=off -e CGO_ENABLED=0 \
+            --entrypoint /go/bin/go "$image" test -v -p=2 -timeout=40s ./...
+      - name: Prove a real passing and failing isolated Go candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_RUNNER_EVIDENCE_OUT="$RUNNER_TEMP/nexus-go-evidence.json"
+          bash scripts/test-isolated-go-runner.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - name: Replay a real locally generated model edit in Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_RUNNER_MODEL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-model-go-evidence.json"
+          bash scripts/test-model-go-candidate.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - name: Replay a local model proposal on the actual NexusForge portfolio package
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/nexus-real-go-evidence.json"
+          request="$RUNNER_TEMP/nexus-replay-request.json"
+          python3 -c 'import json,sys; print(json.dumps(dict(schema="nexusforge-local-replay/v1",operation="portfolio-replay",source_repository="niknight1403/Nexusforge",revision=sys.argv[1])))' "$GITHUB_SHA" > "$request"
+          replay=(bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay "$GITHUB_WORKSPACE" --request "$request" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")")
+          if bash scripts/dot-replay-portfolio.sh; then exit 1; fi
+          if "${replay[@]}" "$GITHUB_WORKSPACE/.nexus-forbidden-receipt.json"; then exit 1; fi
+          "${replay[@]}" "$receipt"
+          digest="$(sha256sum "$receipt")"
+          if "${replay[@]}" "$receipt"; then exit 1; fi
+          test "$digest" = "$(sha256sum "$receipt")"
+          test "$(stat -c '%a' "$receipt")" = 600
+      - name: Cancel an actual running portfolio replay via its local entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/nexus-cancel.XXXXXX")"
+          replay_pid=
+          cleanup() {
+            if [[ -n "$replay_pid" ]]; then
+              kill -TERM "$replay_pid" 2>/dev/null || true
+              wait "$replay_pid" 2>/dev/null || true
+            fi
+            rm -rf -- "$scratch"
+          }
+          trap cleanup EXIT
+          TMPDIR="$scratch" bash scripts/dot-replay-portfolio.sh --run-local-portfolio-replay "$GITHUB_WORKSPACE" --request "$RUNNER_TEMP/nexus-replay-request.json" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")" "$RUNNER_TEMP/nexus-cancelled-evidence.json" > "$RUNNER_TEMP/nexus-cancelled-stdout" 2> "$RUNNER_TEMP/nexus-cancelled-stderr" &
+          replay_pid=$!
+          container=
+          deadline=$((SECONDS+25))
+          while (( SECONDS < deadline )) && kill -0 "$replay_pid" 2>/dev/null; do
+            while read -r candidate; do
+              [[ -n "$candidate" ]] || continue
+              mount="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/work"}}{{println .Source}}{{end}}{{end}}' "$candidate" 2>/dev/null || true)"
+              case "$mount" in "$scratch"/*/stage) container="$candidate"; break ;; esac
+            done < <(docker ps --filter 'name=nexus-go-' --format '{{.Names}}')
+            [[ -z "$container" ]] || break
+            sleep .2
+          done
+          [[ -n "$container" ]]
+          kill -TERM "$replay_pid"
+          cancel_status=0
+          wait "$replay_pid" || cancel_status=$?
+          replay_pid=
+          test "$cancel_status" -eq 143
+          test ! -s "$RUNNER_TEMP/nexus-cancelled-stdout"
+          test ! -e "$RUNNER_TEMP/nexus-cancelled-evidence.json"
+          grep -Fxq 'Local portfolio replay cancelled. No success receipt written.' "$RUNNER_TEMP/nexus-cancelled-stderr"
+          test -z "$(docker ps -a --filter "name=^/${container}$" --format '{{.Names}}')"
+          test -z "$(find "$scratch" -mindepth 1 -maxdepth 1 -print -quit)"
+          git diff --exit-code
+          echo 'PASS local replay cancelled the actual Docker child and left no receipt or workspace.'
+      - name: Test real desktop Start, Stop and completion against the isolated replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null || ! /usr/bin/python3 -c 'import tkinter'; then
+            sudo apt-get -o Acquire::Retries=2 update -qq
+            sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends xvfb xauth python3-tk
+          fi
+          scratch="$(mktemp -d "$RUNNER_TEMP/nexus-tk-cancel.XXXXXX")"
+          trap 'rmdir -- "$scratch" || true' EXIT
+          xvfb-run -a /usr/bin/python3 -B scripts/test-dot-replay-tk-docker.py stop \
+            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/nexus-replay-request.json" "$RUNNER_TEMP/nexus-change" \
+            "$(cat "$RUNNER_TEMP/nexus-go-image")" "$scratch" "$RUNNER_TEMP/nexus-tk-cancelled-evidence.json"
+          xvfb-run -a /usr/bin/python3 -B scripts/test-dot-replay-tk-docker.py complete \
+            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/nexus-replay-request.json" "$RUNNER_TEMP/nexus-change" \
+            "$(cat "$RUNNER_TEMP/nexus-go-image")" "$scratch" "$RUNNER_TEMP/nexus-tk-success-evidence.json"
+          cmp "$RUNNER_TEMP/nexus-real-go-evidence.json" "$RUNNER_TEMP/nexus-tk-success-evidence.json"
+      - name: Replay a second actual portfolio model proposal in isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_TEMPLATE_EVIDENCE_OUT="$RUNNER_TEMP/nexus-template-model-evidence.json"
+          bash scripts/test-template-model-replay.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - name: Test a supplied template proposal in the isolated Go runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NX_SUPPLIED_PROPOSAL_EVIDENCE_OUT="$RUNNER_TEMP/nexus-supplied-proposal-evidence.json"
+          bash scripts/test-supplied-template-proposal.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-go-candidate-evidence
+          path: |
+            ${{ runner.temp }}/nexus-go-evidence.json
+            ${{ runner.temp }}/nexus-model-go-evidence.json
+            ${{ runner.temp }}/nexus-real-go-evidence.json
+            ${{ runner.temp }}/nexus-tk-success-evidence.json
+            ${{ runner.temp }}/nexus-template-model-evidence.json
+            ${{ runner.temp }}/nexus-supplied-proposal-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Run fresh bounded CPU inference and test the resulting proposal
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-runner'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/test-fresh-template-inference.sh "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")" \
+            "$RUNNER_TEMP/nexus-fresh-proposal.json" "$RUNNER_TEMP/nexus-fresh-test-receipt.json" "$RUNNER_TEMP/nexus-fresh-lineage.json"
+      - name: Start the fresh template proposal from the Linux desktop
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-runner'
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/nexus-tk-fresh.XXXXXX")"
+          trap 'rmdir -- "$scratch" || true' EXIT
+          request="$RUNNER_TEMP/nexus-tk-template-request.json"
+          printf '{"schema":"nexusforge-local-replay/v1","operation":"portfolio-template-replay","source_repository":"niknight1403/Nexusforge","revision":"%s"}\n' "$GITHUB_SHA" > "$request"
+          proposal="$RUNNER_TEMP/nexus-fresh-proposal.json"
+          xvfb-run -a /usr/bin/python3 -B scripts/test-dot-replay-tk-docker.py complete \
+            "$GITHUB_WORKSPACE" "$request" "$RUNNER_TEMP/nexus-change" "$(cat "$RUNNER_TEMP/nexus-go-image")" \
+            "$scratch" "$RUNNER_TEMP/nexus-fresh-tk-receipt.json" "$proposal" "$(sha256sum "$proposal" | cut -d' ' -f1)"
+          cmp "$RUNNER_TEMP/nexus-fresh-test-receipt.json" "$RUNNER_TEMP/nexus-fresh-tk-receipt.json"
+          echo 'PASS real Tk Start verified the same fresh proposal in Docker without changing the receipt.'
+      - name: Review the actual fresh test evidence without executing it
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-runner'
+        shell: bash
+        run: |
+          set -euo pipefail
+          lineage="$RUNNER_TEMP/nexus-fresh-lineage.json"
+          args=(--revision "$GITHUB_SHA" --proposal "$RUNNER_TEMP/nexus-fresh-proposal.json" --receipt "$RUNNER_TEMP/nexus-fresh-test-receipt.json" --lineage "$lineage")
+          if python3 -I -B scripts/dot-review-template-evidence.py "${args[@]}" --expected-lineage-sha256 "$(printf '%064d' 0)"; then exit 1; fi
+          python3 -I -B scripts/dot-review-template-evidence.py "${args[@]}" --expected-lineage-sha256 "$(sha256sum "$lineage" | cut -d' ' -f1)" > "$RUNNER_TEMP/nexus-fresh-review.json"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/nexus-isolated-go-runner'
+        with:
+          name: isolated-fresh-template-evidence
+          path: |
+            ${{ runner.temp }}/nexus-fresh-proposal.json
+            ${{ runner.temp }}/nexus-fresh-test-receipt.json
+            ${{ runner.temp }}/nexus-fresh-lineage.json
+            ${{ runner.temp }}/nexus-fresh-review.json
+            ${{ runner.temp }}/nexus-fresh-tk-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify the actual runner receipt in the mobile DOT view
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_dir="$RUNNER_TEMP/nexusforge-runner-browser"
+          npm install --prefix "$browser_dir" --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000 playwright@1.58.2
+          chrome="$(command -v google-chrome || command -v google-chrome-stable)"
+          test -x "$chrome"
+          receipt="$RUNNER_TEMP/nexus-tk-success-evidence.json"
+          export NX_DOT_REAL_RECEIPT="$receipt"
+          export NX_DOT_REAL_REVISION="$GITHUB_SHA"
+          export NX_DOT_REAL_RECEIPT_SHA256="$(sha256sum "$receipt" | cut -d' ' -f1)"
+          export NX_DOT_TEMPLATE_RECEIPT="$RUNNER_TEMP/nexus-template-model-evidence.json"
+          export NX_DOT_TEMPLATE_SHA256="$(sha256sum "$NX_DOT_TEMPLATE_RECEIPT" | cut -d' ' -f1)"
+          if [[ -f "$RUNNER_TEMP/nexus-fresh-review.json" ]]; then
+            export NX_DOT_FRESH_REVIEW="$RUNNER_TEMP/nexus-fresh-review.json"
+            export NX_DOT_FRESH_REVIEW_SHA256="$(sha256sum "$NX_DOT_FRESH_REVIEW" | cut -d' ' -f1)"
+          fi
+          CHROMIUM_EXECUTABLE="$chrome" PLAYWRIGHT_MODULE="$browser_dir/node_modules/playwright" DOT_VIEWPORT_WIDTH=320 node scripts/test-dot-ui.mjs
