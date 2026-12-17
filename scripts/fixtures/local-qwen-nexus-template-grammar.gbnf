@@ -1,0 +1,1 @@
+root ::= "strings." [A-Z] [a-zA-Z]* "(content)" "==" "\"\""
