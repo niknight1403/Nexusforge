@@ -81,6 +81,13 @@ const indexHTML = `<!doctype html>
 </section>
 <div class="orbitDock"><button id="orbitPrepare" type="button" hidden>Auftrag vorbereiten <span aria-hidden="true">→</span></button><nav class="tabs" aria-label="Hauptnavigation"><button id="hubTab" aria-pressed="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Projekte</span></button><button id="matchTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M9 5V3m6 2V3M8 11h8m-8 5h5"/></svg><span>Aufträge</span></button><button id="networkTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="m11 7-5 9m7-9 5 9M7 18h10"/></svg><span>Netzwerk</span></button><button id="chatTab" aria-pressed="false"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a7 7 0 0 1-7 7h-5l-5 3 1-5a7 7 0 0 1 6-12h3a7 7 0 0 1 7 7Z"/><path d="M9 11h6"/></svg><span>KI-Chat</span></button></nav></div><script>
 const $=id=>document.getElementById(id), messages=[];
+// Older Android WebViews lack replaceChildren and Object.hasOwn.
+function setChildren(element,...children){
+ if(typeof element.replaceChildren==='function'){element.replaceChildren(...children);return}
+ while(element.firstChild)element.removeChild(element.firstChild);
+ for(const child of children)element.appendChild(child);
+}
+const hasOwn=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 let hunterCatalogRequest=null;
 function resetHunterCatalog(){
  hunterCatalogRequest?.abort();hunterCatalogRequest=null;
@@ -236,7 +243,7 @@ $('orbitPrepare').onclick=()=>{
  $('matchSource').focus();
 };
 function renderRepos(){
- const list=$('repoList');list.replaceChildren();
+ const list=$('repoList');setChildren(list);
  const q=$('repoSearch').value.toLowerCase().trim();
  const filtered=repositories.filter(r=>[r.full_name,r.language,r.default_branch].some(v=>String(v||'').toLowerCase().includes(q)));
  const last=Math.max(0,Math.ceil(filtered.length/repoPageSize)-1);
@@ -418,7 +425,7 @@ function renderManifest(name,snapshot){
    paragraph('Manifest vorhanden, aber keine Abhängigkeiten für bekannte Fähigkeiten gefunden.');
   }
  }
- result.replaceChildren(content);
+ setChildren(result,content);
  $('scanStatus').textContent=snapshot.repository+' · '+snapshot.revision;
 }
 const capabilityRows=new Map();
@@ -454,7 +461,7 @@ function validCapabilityGraph(g, name){
  const count=(n,max=12000)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
  const r=g?.repo,h=r?.hygiene,o=g?.configOmissions;
  const knownOmissions=o===undefined||(o!==null&&typeof o==='object'&&!Array.isArray(o)
-  &&['scanLimit','size','encoding'].every(k=>Object.hasOwn(o,k)&&count(o[k]))
+  &&['scanLimit','size','encoding'].every(k=>hasOwn(o,k)&&count(o[k]))
   &&o.scanLimit+o.size+o.encoding===g.configsSkipped);
 
  return g?.schemaVersion==='1.0.0'&&str(g.parserVersion,20)&&['valid','partial'].includes(g.status)
@@ -467,7 +474,7 @@ function validCapabilityGraph(g, name){
   &&['hasReadme','hasGitignore','hasEnvExample','hasCiWorkflow'].every(k=>typeof h[k]==='boolean')
   &&Array.isArray(h.leakedEnvFiles)&&h.leakedEnvFiles.length<=2&&h.leakedEnvFiles.every(v=>['.env','.env.*'].includes(v));
 }
-function capabilityText(id){return Object.hasOwn(capabilityLabel,id)?capabilityLabel[id]:id}
+function capabilityText(id){return hasOwn(capabilityLabel,id)?capabilityLabel[id]:id}
 function capabilityNode(tag,msg,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=msg;return e;
 }
@@ -551,13 +558,13 @@ function renderCapabilityComparison(){
  let removed=false;
  for(const id of ['capCompareA','capCompareB']){
   const s=$(id),prior=s.value;
-  s.replaceChildren(new Option('Projekt wählen',''));
+  setChildren(s,new Option('Projekt wählen',''));
   for(const [key,row] of eligible)s.add(new Option(row.name,key));
   if(lookup.has(prior))s.value=prior;
   else if(prior)removed=true;
   s.disabled=eligible.length<2;
  }
- results.replaceChildren();
+ setChildren(results);
  const a=$('capCompareA').value,b=$('capCompareB').value;
  if(removed){status.textContent='Ein gewählter Befund ist nicht mehr aktuell und wurde abgewählt.';return}
  if(eligible.length<2){status.textContent='Lade mindestens zwei aktuelle Capability-Befunde.';return}
@@ -601,9 +608,9 @@ function capabilityExportGroup(entries){
  for(const [key] of [...entries].sort(([a],[b])=>a<b?-1:a>b?1:0)){
   const [kind,value]=JSON.parse(key);
   if(kind==='Stack'&&capabilityExportStacks.has(value))items.push({type:'stack',id:value});
-  if((kind==='Fähigkeit'||kind==='Konfiguration')&&Object.hasOwn(capabilityLabel,value))
+  if((kind==='Fähigkeit'||kind==='Konfiguration')&&hasOwn(capabilityLabel,value))
    items.push({type:kind==='Fähigkeit'?'capability':'configuration',id:value});
-  if(kind==='Abhängigkeit'&&capabilityExportPackages.has(value[0])&&Object.hasOwn(capabilityLabel,value[1]))
+  if(kind==='Abhängigkeit'&&capabilityExportPackages.has(value[0])&&hasOwn(capabilityLabel,value[1]))
    items.push({type:'dependency',id:value[0],category:value[1]});
  }
  return {items,omitted:entries.length-items.length};
@@ -637,7 +644,7 @@ function renderCapabilities(){
  renderCapabilityComparison();
  const rows=[...capabilityRows.values()].sort((a,b)=>a.name.localeCompare(b.name,'de'));
  const select=$('capabilityStack'),prior=select.value;
- select.replaceChildren(new Option('Alle Stacks',''));
+ setChildren(select,new Option('Alle Stacks',''));
  for(const name of [...new Set(rows.flatMap(r=>r.graph?.repo.stack||[]))].sort())select.add(new Option(name,name));
  if([...select.options].some(o=>o.value===prior))select.value=prior;
  const stack=select.value,state=$('capabilityState').value,hygiene=$('capabilityHygiene').value,q=$('capabilitySearch').value.toLowerCase().trim();
@@ -648,7 +655,7 @@ function renderCapabilities(){
     .some(term=>term.toLowerCase().includes(q)||capabilityText(term).toLowerCase().includes(q)));
  });
  $('capabilityCount').textContent=shown.length+' von '+rows.length+' geprüften oder angefragten Projekten angezeigt.';
- $('capabilityResults').replaceChildren(...shown.map(capabilityCard));
+ setChildren($('capabilityResults'),...shown.map(capabilityCard));
  if(!shown.length)$('capabilityResults').append(capabilityNode('p',rows.length?'Keine geladenen Befunde passen zu den Filtern.':'Noch keine Capability-Befunde geladen.'));
 }
 async function scanCapabilities(repo){
@@ -716,7 +723,7 @@ const palette=['#38bdf8','#a855f7','#2dd4bf','#fbbf24','#ec4899','#818cf8','#34d
 const language=r=>r.language||'Unbekannt';
 function refreshNetworkLanguages(){
  const select=$('networkLanguage'),previous=select.value;
- select.replaceChildren(new Option('Alle',''));
+ setChildren(select,new Option('Alle',''));
  for(const name of [...new Set(repositories.map(language))].sort())select.add(new Option(name,name));
  if([...select.options].some(o=>o.value===previous))select.value=previous;
 }
@@ -724,7 +731,7 @@ function svgEl(tag,attrs){const el=document.createElementNS('http://www.w3.org/2
 function focusRepo(r,control){selectedRepo=r;renderNetwork(document.activeElement===control?control:null)}
 function renderNetwork(previousControl=null){
  const svg=$('networkCanvas'),list=$('networkList'),filter=$('networkLanguage').value;
- svg.replaceChildren();list.replaceChildren();svg.hidden=networkListMode;list.hidden=!networkListMode;
+ setChildren(svg);setChildren(list);svg.hidden=networkListMode;list.hidden=!networkListMode;
  const query=$('networkSearch').value.trim().toLowerCase();
  const all=repositories.filter(r=>(!filter||language(r)===filter)
   &&(!query||[r.full_name,r.default_branch].some(v=>String(v||'').toLowerCase().includes(query))));
@@ -788,7 +795,7 @@ refreshNetworkLanguages();renderNetwork();
 let matchGeneration=0, matchRequest=null, promptPreviewRevision=0, promptCopyAttempt=0;
 function clearMatchResults(keepSaved=false){
  matchGeneration++;matchRequest?.abort();matchRequest=null;$('findMatches').disabled=false;
- $('matchResults').setAttribute('aria-busy','false');$('matchResults').replaceChildren();$('matchStatus').textContent='Noch keine aktuelle Analyse.';
+ $('matchResults').setAttribute('aria-busy','false');setChildren($('matchResults'));$('matchStatus').textContent='Noch keine aktuelle Analyse.';
  if(keepSaved&&roadmapExportSnapshot)return;
  roadmapExportSnapshot=null;renderRoadmapExportFreshness();
  promptPreviewRevision++;$('exportOrigin').textContent='';$('exportPrompt').value='';$('copyPrompt').disabled=true;$('handoffChat').disabled=true;$('exportStatus').textContent='';
@@ -801,7 +808,7 @@ function cancelCandidateOnLeave(){
 function refreshMatchProjects(){
  for(const id of ['matchSource','matchTarget']){
   const el=$(id),prev=el.value;
-  el.replaceChildren(new Option('Projekt auswählen',''));
+  setChildren(el,new Option('Projekt auswählen',''));
   for(const r of repositories)el.add(new Option(r.full_name,r.full_name));
   if([...el.options].some(o=>o.value===prev))el.value=prev;
  }
@@ -1034,7 +1041,7 @@ function renderRoadmap(restoreFocus=false){
  const offset=roadmapPage*roadmapPageSize, rows=matches.slice(offset,offset+roadmapPageSize);
  const next=document.createDocumentFragment();
  for(const task of rows){const b=task.blueprint,card=document.createElement('article');card.className='repo';const title=document.createElement('strong');title.tabIndex=-1;title.textContent=b.source+' → '+b.target;title.id='roadmapTitle-'+task.id;card.setAttribute('aria-labelledby',title.id);const meta=document.createElement('p');meta.textContent=task.status+' · '+b.category+' · '+new Date(task.created_at).toLocaleString('de-DE');const revision=document.createElement('p');revision.textContent='Quellrevision: '+b.revision;revision.id='roadmapRevision-'+task.id;meta.id='roadmapMeta-'+task.id;card.setAttribute('aria-describedby',meta.id+' '+revision.id);const button=document.createElement('button');button.textContent='Gespeicherten Prompt öffnen';button.id='roadmapPrompt-'+task.id;if(outdatedRoadmapIDs.has(task.id))button.setAttribute('aria-disabled','true');button.setAttribute('aria-describedby',title.id);button.onclick=()=>openStoredRoadmapPrompt(task);const verify=document.createElement('button');verify.textContent='Speicherbeleg prüfen';verify.id='roadmapVerify-'+task.id;const receipt=document.createElement('p');receipt.id='roadmapReceipt-'+task.id;receipt.setAttribute('role','status');verify.setAttribute('aria-describedby',title.id+' '+receipt.id);const download=document.createElement('button');download.textContent='Prüfbeleg als JSON speichern';download.id='roadmapDownload-'+task.id;download.setAttribute('aria-describedby',title.id);download.hidden=true;verify.onclick=()=>verifyRoadmapReceipt(task,verify,receipt,download);card.append(title,meta,revision,button,verify,receipt,download);next.append(card)}
- list.replaceChildren(next);
+ setChildren(list,next);
  if(previousID){
   const replacement=$(previousID);
   const target=replacement&&!replacement.hidden&&!replacement.disabled?replacement:$(previousCard)||$('roadmapSearch');
@@ -1141,10 +1148,10 @@ const dotNumber=value=>Number.isSafeInteger(value)&&value>=0?String(value):'unbe
 const dotWarnings=(container,warnings)=>{for(const value of dotStrings(warnings))container.append(dotNode('p',value,'small'))};
 function dotInvalidateAction(){
  dotState.action?.abort();dotState.action=null;
- $('dotResult').replaceChildren();$('dotResult').removeAttribute('aria-busy');$('dotActionStatus').textContent='';
+ setChildren($('dotResult'));$('dotResult').removeAttribute('aria-busy');$('dotActionStatus').textContent='';
 }
 function dotRefreshSelection(){
- const list=$('dotSelection');list.replaceChildren();
+ const list=$('dotSelection');setChildren(list);
  for(const [key,name] of dotState.selected){
   const row=dotNode('li',name),remove=dotNode('button','Entfernen','dotAlt');
   remove.type='button';remove.setAttribute('aria-label',name+' aus Auswahl entfernen');
@@ -1171,7 +1178,7 @@ function dotSelectRepository(name,wanted){
 function resetDot(){
  dotState.portfolio?.abort();dotState.portfolio=null;
  dotState.selected.clear();dotInvalidateAction();dotRefreshSelection();
- $('dotPortfolio').replaceChildren();$('dotPortfolio').removeAttribute('aria-busy');$('dotPages').hidden=true;$('dotLoad').disabled=false;
+ setChildren($('dotPortfolio'));$('dotPortfolio').removeAttribute('aria-busy');$('dotPages').hidden=true;$('dotLoad').disabled=false;
  $('dotPrevious').onclick=null;$('dotNext').onclick=null;
  $('dotPortfolioStatus').textContent='Zugriff geändert: Portfolio erneut laden.';
 }
@@ -1216,7 +1223,7 @@ async function dotLoadPortfolio(offset=0){
   if(!Array.isArray(results?.repositories)||results.repositories.length>10||!results.repositories.every(r=>dotRepoID(r?.name))
     ||new Set(results.repositories.map(r=>r.name.toLowerCase())).size!==results.repositories.length)
    throw Error('Ungültige Portfolio-Antwort');
-  $('dotPortfolio').replaceChildren();
+  setChildren($('dotPortfolio'));
   status.textContent=dotNumber(results.total)+' sichtbare Repositories · '+(results.scope||'Lesende Analyse');
   if(!results.repositories.length)$('dotPortfolio').append(dotNode('p','Keine Repositories auf dieser Seite.'));
   for(const record of results.repositories)$('dotPortfolio').append(dotPortfolioCard(record));
@@ -1228,7 +1235,7 @@ async function dotLoadPortfolio(offset=0){
   $('dotNext').onclick=()=>{if(next!==null)dotLoadPortfolio(next)};
   dotRefreshSelection();
  }catch(e){if(ctrl===dotState.portfolio&&generation===accessGeneration){
-  $('dotPortfolio').replaceChildren();status.textContent=dotFail(e,'Portfolio-Analyse');
+  setChildren($('dotPortfolio'));status.textContent=dotFail(e,'Portfolio-Analyse');
  }}finally{if(ctrl===dotState.portfolio&&generation===accessGeneration){
   dotState.portfolio=null;$('dotLoad').disabled=false;$('dotPortfolio').removeAttribute('aria-busy');
  }}
@@ -1291,7 +1298,7 @@ async function dotAction(kind){
  if(dotState.action||!dotState.selected.size)return;
  const ctrl=new AbortController(),generation=accessGeneration,status=$('dotActionStatus'),result=$('dotResult');
  const selection=[...dotState.selected.values()];dotState.action=ctrl;dotRefreshSelection();
- result.replaceChildren();result.setAttribute('aria-busy','true');
+ setChildren(result);result.setAttribute('aria-busy','true');
  status.textContent=kind==='plan'?'Erstelle lesende Vorschau …':'Lade revisionsgebundene Dateiübersicht …';
  try{
   const path=kind==='plan'?'/api/dot/cleanup/plan':'/api/dot/workspace';
@@ -1299,7 +1306,7 @@ async function dotAction(kind){
   if(ctrl!==dotState.action||generation!==accessGeneration)return;
   const output=document.createDocumentFragment();
   if(kind==='plan')dotCleanupView(output,data);else dotWorkspaceView(output,data,selection);
-  result.replaceChildren(output);
+  setChildren(result,output);
   status.textContent=kind==='plan'?'Vorschau bereit. Keine GitHub-Änderungen ausgeführt.':'Lesende DOT-Snapshots bereit.';
  }catch(e){if(ctrl===dotState.action&&generation===accessGeneration)status.textContent=dotFail(e,'DOT-Anfrage')}
  finally{if(ctrl===dotState.action&&generation===accessGeneration){
@@ -1316,7 +1323,7 @@ $('token').addEventListener('input',()=>{
  resetHunterCatalog();
  sessionStorage.removeItem('nf-token');accessGeneration++;cancelProviderCheck();cancelInventoryRefresh();cancelRoadmapLoad();resetChatRequest();$('syncRepos').disabled=false;cancelScan();resetCapabilities();repositories=[];selectedRepo=null;orbitRepoId=null;repoPage=0;messages.length=0;
  clearMatchResults();refreshMatchProjects();refreshNetworkLanguages();$('repoSearch').value='';$('networkSearch').value='';renderNetwork();renderRepos();
- $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';$('history').replaceChildren();$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
+ $('scanPanel').hidden=true;$('scanStatus').textContent='';$('scanResult').textContent='';setChildren($('history'));$('exportChat').disabled=true;$('prompt').value='';$('chatStatus').textContent='';$('chatContextStatus').textContent='';
  clearRoadmapAccess();$('roadmapStatus').textContent='Zugriff geändert: Aufgaben erneut laden.';
  $('repoList').removeAttribute('aria-busy');
  $('inventoryStatus').textContent='Zugriff geändert: Projekte erneut synchronisieren.';
