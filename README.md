@@ -33,6 +33,7 @@ The Android app connects to an existing HTTPS server and contains neither the ba
 ## Quality checks
 
 See [Betrieb & Abnahme](docs/development/operations.md) for the offline browser gate, storage requirements and the separate live acceptance.
+The repository-specific autonomous completion prompt is documented in [NexusForge-Completion-Prompt.md](docs/development/NexusForge-Completion-Prompt.md).
 
 ```sh
 go test -race ./...
