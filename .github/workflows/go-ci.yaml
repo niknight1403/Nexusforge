@@ -21,13 +21,17 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/nexus-change" ./cmd/nexus-change
           bash scripts/test-change-cli.sh "$RUNNER_TEMP/nexus-change"
+      - name: Build all Go packages
+        run: go build ./...
       - name: Checkout capability graph smoke
         shell: bash
         run: |
           set -euo pipefail
           graph="$RUNNER_TEMP/nexus-graph.json"
           go run ./cmd/nexus-scan -out "$graph" "niknight1403/Nexusforge=$PWD"
-          python3 -c 'import json,sys,os; g=json.load(open(sys.argv[1])); assert g["schemaVersion"] == "1.0.0"; assert len(g["repos"]) == 1; assert g["repos"][0]["revision"] == sys.argv[2]; assert "dependencyEvidence" in g["repos"][0]; assert "llm-routing" in g["repos"][0]["capabilities"]; assert os.stat(sys.argv[1]).st_mode & 0o777 == 0o600; assert "capabilities" in g["summary"]' "$graph" "$(git rev-parse HEAD)"
+          python3 -c 'import json,sys,os; g=json.load(open(sys.argv[1])); assert g["schemaVersion"] == "1.0.0"; assert len(g["repos"]) == 1; assert g["repos"][0]["revision"] == sys.argv[2]; assert "Go" in g["repos"][0]["stack"]; assert "dependencyEvidence" in g["repos"][0]; assert "llm-routing" in g["repos"][0]["capabilities"]; assert os.stat(sys.argv[1]).st_mode & 0o777 == 0o600; assert "capabilities" in g["summary"]' "$graph" "$(git rev-parse HEAD)"
+          git check-ignore data/nexus-graph.json data/nexus-github-graph.json
+          test -z "$(git status --porcelain --untracked-files=normal)"
       - name: Run offline browser logic and roadmap receipt regressions
         shell: bash
         run: |
