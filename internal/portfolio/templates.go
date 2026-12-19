@@ -3,6 +3,7 @@ package portfolio
 import (
  "fmt"
  "sort"
+ "strings"
 )
 
 type TemplateAction struct {
@@ -17,7 +18,7 @@ func PlanTemplates(existing map[string]bool, templates map[string]string) ([]Tem
  allowed:=map[string]bool{"README.md":true,".env.example":true,".gitignore":true}
  actions:=[]TemplateAction{}
  for path,content:=range templates {
-  if !allowed[path]||content=="" {return nil,fmt.Errorf("invalid template")}
+  if !allowed[path]||strings.TrimSpace(content)=="" {return nil,fmt.Errorf("invalid template")}
   if _,present:=existing[path];present{continue}
   actions=append(actions,TemplateAction{Path:path,Content:content})
  }
